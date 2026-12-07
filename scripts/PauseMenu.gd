@@ -104,6 +104,7 @@ func _build() -> void:
 	diff.selected = Game.difficulty
 	diff.item_selected.connect(func(i): Game.difficulty = i; Game.save_settings())
 	_box.add_child(diff)
+	_row("Tutorial (Ray's lesson at camp)", _toggle("tutorial"))
 	_title("Controls", 22)
 	_row("Look sensitivity", _slider("sens", 0.3, 2.5))
 	_row("Invert look up/down", _toggle("invert_y"))

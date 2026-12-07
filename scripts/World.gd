@@ -114,7 +114,11 @@ func _ready() -> void:
 			continue
 		Loot.place(self, Vector3(bx, height_at(bx, bz), bz), "box")
 		placed_boxes += 1
-	Loot.place(self, Vector3(3.5, height_at(3.5, -3.0), -3.0), "box")   # one at camp to start
+	var camp_box := Loot.place(self, Vector3(3.5, height_at(3.5, -3.0), -3.0), "box")   # one at camp to start
+	if Game.setting("tutorial", 1.0) > 0.5 and not Engine.has_meta("autoplay"):
+		var tut: Node = load("res://scripts/Tutorial.gd").new()
+		tut.world = self; tut.player = player; tut.box = camp_box
+		add_child(tut)
 	# opening shamblers
 	for i in 3:
 		_spawn_at("walker", Vector2(randf_range(-14, 14), randf_range(-26, -18)))

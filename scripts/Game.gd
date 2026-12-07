@@ -18,7 +18,7 @@ var low_spec := false     # phones: lighter graphics
 var recruited := {}
 var difficulty := 1        # 0 easy, 1 normal, 2 hard
 var settings := {"sens": 1.0, "shake": 1.0, "aim_assist": 1.0, "invert_y": 0.0, "toggle_aim": 0.0,
-	"sub_size": 1.0, "music": 0.7, "sfx": 1.0, "flash": 1.0, "seen_warning": 0.0}
+	"sub_size": 1.0, "music": 0.7, "sfx": 1.0, "flash": 1.0, "seen_warning": 0.0, "tutorial": 1.0}
 const SETTINGS_PATH := "user://settings.cfg"
 signal crafted(id: String)
 var _hitstop_until := 0
