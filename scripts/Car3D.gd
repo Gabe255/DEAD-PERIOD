@@ -201,6 +201,9 @@ func _first_touch() -> void:
 # ---- the alarm ------------------------------------------------------------------------------
 func _start_alarm() -> void:
 	_alarm = true
+	var bt = get_tree().current_scene.get("banter")
+	if bt: bt.react("alarm")
+	Game.push_style(0.15)
 	_alarm_p = AudioStreamPlayer3D.new()
 	_alarm_p.stream = Sfx.looped("car_alarm")
 	_alarm_p.volume_db = 2.0

@@ -143,9 +143,17 @@ func _ready() -> void:
 		var tut: Node = load("res://scripts/Tutorial.gd").new()
 		tut.world = self; tut.player = player; tut.box = start_box
 		add_child(tut)
+	Game.loading(false)
+	daynight.dawn.connect(func(d: int):
+		if d - 1 > Game.days_best:
+			Game.days_best = d - 1
+			Game.save_progress()
+		Game.stat("days", 1)
+		Game.toast.emit("Survived day %d   (best: %d)" % [d - 1, Game.days_best]))
 	Game.inventory["ammo"] = 24
 	Game.inventory["fruit"] = 1
-	Game.toast.emit("Main Street. Get home to Bella on Maple Street - help who you can on the way.")
+	if not Game.tutorial:
+		Game.toast.emit("Main Street. Get home to Bella on Maple Street - help who you can on the way.")
 
 
 # ---- terrain --------------------------------------------------------------------------------

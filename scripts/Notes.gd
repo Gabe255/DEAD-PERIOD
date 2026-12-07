@@ -49,4 +49,6 @@ static func read(id: int) -> void:
 	var hud := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("hud")
 	var lines := ["NOTE: %s   (%d / %d found)\n\"%s\"" % [n[0], Game.notes_found.size(), ALL.size(), n[1]]]
 	if hud:
-		hud.dialogue(lines, func(): pass)
+		hud.dialogue(lines, func():
+			var bt = (Engine.get_main_loop() as SceneTree).current_scene.get("banter")
+			if bt and first: bt.react("note"))

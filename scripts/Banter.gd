@@ -23,7 +23,7 @@ const IDLE_DUO := [
 	["Mina", "When this is over I'm sleeping for a week. Maybe two."],
 	["Bella", "*wags at Mina*"],
 	["Mina", "...she likes me. I'm keeping her. Joking. Mostly."],
-	["Jordan", "Bro, if I die, tell my mom I didn't eat the last Pop-Tart. Lie to her."],
+	["Jordan", "Bro, if I die, tell my mom I didn't eat the last toaster pastry. Lie to her."],
 	["Elijah", "You've been doing that same dumb dance since the third grade."],
 	["Jordan", "And it's been FIRE since the third grade."],
 	["Jordan", "This bat used to be the gym teacher's. Coach Reyes, if you see this, I'm sorry."],
@@ -32,18 +32,27 @@ const IDLE_DUO := [
 	["Jordan", "Anna said a whole sentence. Somebody write it down."],
 	["Anna", "...I talk when there's something to say, Jordan."],
 	["Mina", "This nail gun is NOT rated for zombies. Works anyway."],
-	["Jordan", "Elijah, remember when you cried at Toy Story 3? ...Just checking we still alive."],
+	["Jordan", "Elijah, remember when you cried at that toy movie? ...Just checking we still alive."],
 	["Elijah", "You cried harder, bro."],
 	["Jordan", "...We don't talk about it."],
 ]
 const REACT := {
-	"kill_streak": [["Jordan", "AYO! He's cooking!"], ["Jordan", "Okay Call of Duty, calm down."], ["Mina", "Okay, okay, show-off!"], ["Elijah", "Did you see that?!"], ["Mina", "Nice! Keep 'em coming!"]],
+	"kill_streak": [["Jordan", "AYO! He's cooking!"], ["Jordan", "Okay, action movie, calm down."], ["Mina", "Okay, okay, show-off!"], ["Elijah", "Did you see that?!"], ["Mina", "Nice! Keep 'em coming!"]],
 	"tank": [["Mina", "Uh. That one's BIG. Back up and shoot!"], ["Elijah", "Nope. Nope nope nope. Okay - shooting."],
 		["Mina", "Big guy! When he winds up red - MOVE!"]],
 	"low_hp": [["Mina", "You're hurt! Eat something or bandage up!"], ["Elijah", "I need a minute... (Q eat, F bandage)"]],
 	"no_ammo": [["Elijah", "I'm dry! Punch 'em and find ammo!"], ["Mina", "Check the green boxes for ammo!"]],
 	"mina_join": [["Mina", "Alright, Elijah. Lead the way. I've got your back."]],
 	"gun": [["Elijah", "Ohhh, this changes things."], ["Mina", "Now THAT'S a gun."]],
+	"rain": [["Jordan", "Great. Wet AND scared. Love that."], ["Mina", "Rain's good. Covers our footsteps."], ["Anna", "...I like the rain. It's quieter."]],
+	"storm": [["Jordan", "That thunder made me jump more than the zombies."], ["Elijah", "Stay close, Bella. It's just thunder."]],
+	"fog": [["Anna", "I can't see anything. ...Neither can they, I guess."], ["Mina", "Fog. Stay tight, eyes open."]],
+	"takedown": [["Jordan", "Yo. YO. Silent assassin over here."], ["Mina", "Clean. Nobody heard a thing."], ["Anna", "...That was quiet. Good."]],
+	"throw": [["Jordan", "Bottle went crazy. They all looked."], ["Mina", "Nice. Go, while they're looking."]],
+	"alarm": [["Jordan", "WHO TOUCHED THE CAR?!"], ["Mina", "Alarm! Get away from it, they're coming!"], ["Anna", "...Too loud. Too loud."]],
+	"note": [["Anna", "Keep that. Ray will want it for the wall."], ["Jordan", "Creepy. Pin it on the wall, bro."]],
+	"guts": [["Jordan", "Bro you SMELL. I'm walking over here now."], ["Mina", "...Genius. Disgusting. But genius."], ["Anna", "Don't touch me. Please."]],
+	"hide": [["Jordan", "(whispering) bro there's no room in here"], ["Anna", "(whispering) ...shh."]],
 	"house": [["Elijah", "Sorry, whoever lives here. Emergency."], ["Elijah", "Knock knock. ...Yeah, nobody's home."],
 		["Mina", "Check the kitchen. People always hide snacks in the kitchen."], ["Elijah", "Mom would KILL me for kicking a door."]],
 }
@@ -54,7 +63,30 @@ const CALLOUT := {
 	"runner": [["Mina", "Runner! Fast one!"], ["Mina", "That one's sprinting - head!"], ["Mina", "Runner, left side!"]],
 	"many": [["Mina", "There's a bunch of 'em!"], ["Mina", "Group coming - pick your shots!"]],
 }
-const PITCH := {"Elijah": 1.0, "Jordan": 0.88, "Anna": 1.2, "Mina": 1.35, "Ray": 0.75, "Bella": 1.8, "TV": 0.9}
+## Little back-and-forths between everybody. Only plays when everyone in it is with you.
+const CONVOS := [
+	[["Jordan", "Anna. Rate my zombie impression. Out of ten."], ["Anna", "...Two."], ["Jordan", "TWO?!"], ["Anna", "The groan was okay."]],
+	[["Mina", "When we find a working car, I'm driving."], ["Jordan", "Bet. Shotgun."], ["Elijah", "Bella gets shotgun."], ["Jordan", "...Fair."]],
+	[["Anna", "My mom says you can tell a lot about people by how they act when they're scared."], ["Jordan", "What's it say about me?"], ["Anna", "...That you talk a lot."]],
+	[["Elijah", "Mina, how'd you learn all the car stuff?"], ["Mina", "My dad. Every Saturday under the hood. I hated it. ...I miss it."]],
+	[["Jordan", "Ava's gonna be so mad I took her flashlight."], ["Elijah", "She's seven, bro."], ["Jordan", "She's seven and TERRIFYING."]],
+	[["Anna", "Elijah. Your mom works dispatch, right?"], ["Elijah", "Yeah. She's okay. She has to be."], ["Anna", "...Mine's a nurse. They're both the kind that doesn't stop."]],
+	[["Mina", "Jordan, if you whistle one more time-"], ["Jordan", "It's a DISTRACTION technique."], ["Mina", "It's a distraction to ME."]],
+	[["Jordan", "Real talk. Top three snacks you'd kill for right now."], ["Elijah", "Hot chips. Hot chips. Hot chips."], ["Anna", "...Grapes."], ["Jordan", "Anna. Grapes?? In the apocalypse??"]],
+	[["Elijah", "Bella's been sniffing everything."], ["Mina", "Follow her nose. She found more stuff than any of us."], ["Bella", "*proud sneeze*"]],
+	[["Anna", "Do you think they remember? Who they were?"], ["Elijah", "...I hope not."], ["Jordan", "Can we talk about something else. Please."]],
+]
+## At camp: Ray, and Jordan's little brother and sister.
+const CAMP_CONVOS := [
+	[["Ben", "Elijah! Elijah! Can Bella sleep in our tent?"], ["Elijah", "If Ray says yes."], ["Ray", "...Fine. Keep her off my boots."]],
+	[["Ava", "Jordan, you took my flashlight."], ["Jordan", "I BORROWED it. For survival."], ["Ava", "I'm telling Mom."]],
+	[["Ray", "Fence held last night. Barely. We need more scrap."], ["Mina", "I'll see what I can pull off the cars."]],
+	[["Ben", "Are the monsters gonna come in here?"], ["Ray", "Not while I'm around, little man."], ["Ben", "...Okay."]],
+	[["Ava", "Anna, can you braid my hair?"], ["Anna", "...Sure. Sit still."], ["Ava", "Jordan does it bad."], ["Jordan", "I'm RIGHT HERE."]],
+	[["Ray", "Your mom radioed me before the lines went down, Elijah. She said you'd make it."], ["Elijah", "...She was right."]],
+	[["Ben", "Bella licked my whole face."], ["Ava", "That means she likes you. Or you have food."]],
+]
+const PITCH := {"Elijah": 1.0, "Jordan": 0.88, "Anna": 1.2, "Mina": 1.35, "Ray": 0.75, "Bella": 1.8, "TV": 0.9, "Ava": 1.5, "Ben": 1.6}
 
 var _idle_t := 18.0
 var _react_cd := 0.0
@@ -81,15 +113,16 @@ func _ready() -> void:
 
 
 func say(who: String, text: String) -> void:
+	if Game.tutorial:
+		return   # the tutorial is talking: nobody interrupts
 	_queue.append([who, text])
 
 
 func react(kind: String) -> void:
-	if _react_cd > 0.0 or not REACT.has(kind):
+	if Game.tutorial or _react_cd > 0.0 or not REACT.has(kind):
 		return
 	var pool: Array = REACT[kind]
-	var mina := Game.recruited.has("mina")
-	var ok := pool.filter(func(l): return l[0] != "Mina" or mina)
+	var ok := pool.filter(func(l): return _here(l[0]))
 	if ok.is_empty():
 		return
 	var l: Array = ok[randi() % ok.size()]
@@ -98,8 +131,26 @@ func react(kind: String) -> void:
 	_idle_t = maxf(_idle_t, 14.0)
 
 
+## Is this person with you right now?
+func _here(who: String) -> bool:
+	match who:
+		"Elijah", "Bella", "TV":
+			return true
+		"Ray":
+			return _at_camp()
+		"Ava", "Ben":
+			return _at_camp() and get_tree().get_first_node_in_group("kids") != null   # they move into camp later
+	return Game.recruited.has(who.to_lower())
+
+
+func _at_camp() -> bool:
+	var pl := get_tree().get_first_node_in_group("player")
+	return pl != null and Vector2(pl.global_position.x, pl.global_position.z).length() < 18.0 \
+		and get_tree().current_scene.get("quest") != null and int(get_tree().current_scene.get("quest")) >= 0
+
+
 func callout(kind: String) -> void:
-	if _call_cd > 0.0 or not Game.recruited.has("mina"):
+	if Game.tutorial or _call_cd > 0.0 or not Game.recruited.has("mina"):
 		return
 	var pool: Array = CALLOUT[kind]
 	var l: Array = pool[randi() % pool.size()]
@@ -131,7 +182,7 @@ func _process(delta: float) -> void:
 			_sub.say(l[0], l[1])
 			_sub_t = 2.2 + l[1].length() * 0.045
 
-	if Game.busy:
+	if Game.busy or Game.tutorial:
 		return
 	var pl: Node = get_tree().get_first_node_in_group("player")
 	if pl == null:
@@ -182,8 +233,14 @@ func _process(delta: float) -> void:
 	_idle_t -= delta
 	if _idle_t <= 0.0 and _queue.is_empty():
 		_idle_t = randf_range(30.0, 55.0)
-		var pool := IDLE_DUO if mina else IDLE_SOLO
+		# a little conversation half the time, if everybody in it is here
+		var convos: Array = (CAMP_CONVOS if _at_camp() else CONVOS).filter(func(c): return c.all(func(l): return _here(l[0])))
+		if not convos.is_empty() and randf() < 0.55:
+			for l in convos[randi() % convos.size()]:
+				say(l[0], l[1])
+			return
+		var pool: Array = (IDLE_DUO if mina else IDLE_SOLO).filter(func(l): return _here(l[0]))
+		if pool.is_empty():
+			return
 		var i := randi() % pool.size()
 		say(pool[i][0], pool[i][1])
-		if mina and pool[i][0] == "Bella":   # Mina answers Bella's wag
-			say(IDLE_DUO[i + 1][0], IDLE_DUO[i + 1][1])

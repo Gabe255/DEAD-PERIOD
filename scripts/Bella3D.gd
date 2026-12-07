@@ -17,6 +17,23 @@ var _head: Node3D
 var _spr: SpriteRig
 var _bite_t := 0.0
 var _still_since := 0.0
+var quiet := false        # "stay quiet": hold the Bella button
+var _hold := -1.0
+var _growl_cd := 0.0
+
+
+func stealthy() -> bool:
+	return quiet or Game.style < -0.35 or Game.guts > 0.0
+
+
+## Bella barks: loud enough that idle zombies close by turn to look.
+func _bark(vol: float) -> void:
+	if stealthy():
+		return
+	Sfx.play("bark" if randf() < 0.6 else "bark1", global_position, vol)
+	for z in get_tree().get_nodes_in_group("enemies"):
+		if z.has_method("hear") and z.get("ai") == "idle" and z.global_position.distance_to(global_position) < 11.0:
+			z.hear(global_position, 0.3)
 
 
 func _ready() -> void:
@@ -151,7 +168,20 @@ func _physics_process(delta: float) -> void:
 		_spr.rotation.y = _yaw
 		return
 	if Input.is_action_just_pressed("bella"):
-		_sic()
+		_hold = 0.0
+	if _hold >= 0.0:
+		_hold += delta
+		if _hold > 0.6:
+			_hold = -1.0
+			quiet = not quiet
+			target = null
+			Sfx.play("whine" if quiet else "bark1", global_position, -6.0)
+			Game.toast.emit("Bella: stay quiet (she won't bark or chase)" if quiet else "Bella: back to normal")
+		elif not Input.is_action_pressed("bella"):
+			_hold = -1.0
+			_sic()
+	_growl_cd -= delta
+	_warn_growl()
 	if _sniffing(delta):
 		return
 	if target and (not is_instance_valid(target) or target.dead):
@@ -252,15 +282,37 @@ func _pick_target() -> void:
 		var d: float = e.global_position.distance_to(player.global_position)
 		if d < 10.0 and not Sight.sees(self, e):
 			continue   # she only goes after what she can see (or smell, right up close)
-		if d < 7.0 and e.small:
+		if stealthy():
+			continue   # quiet mode: no chasing, no barking
+		if d < 7.0 and (e.small or (Game.style > 0.35 and e.get("ai") in ["chase", "windup", "swing"])):
 			target = e
 			return
 		if d < 10.0 and _bark_cd <= 0.0:
 			_bark_cd = 4.0
-			Sfx.play("bark", global_position, 2.0)
+			_bark(2.0)
+
+
+## Something's close and hasn't seen you yet: a low growl, a heads-up.
+func _warn_growl() -> void:
+	if _growl_cd > 0.0 or target:
+		return
+	for z in get_tree().get_nodes_in_group("enemies"):
+		if z.dead or not z.get("ai") in ["idle", "search"]:
+			continue
+		var d: float = z.global_position.distance_to(global_position)
+		if d < 16.0 and d > 4.0:
+			_growl_cd = 14.0
+			Sfx.play("growl", global_position, -4.0 if stealthy() else 0.0)
+			_spr._play("sniff")
+			Game.toast.emit("Bella's growling - something's close")
+			return
+	_growl_cd = 1.0
 
 
 func _sic() -> void:
+	if quiet:
+		quiet = false
+		Game.toast.emit("Bella: back to normal")
 	var t: Node3D = player.get("lock_target")
 	if t == null:
 		var best := 15.0

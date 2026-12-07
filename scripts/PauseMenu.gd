@@ -130,7 +130,7 @@ func _refresh_progress() -> void:
 	for c in _prog.get_children():
 		c.queue_free()
 	var t := Label.new()
-	t.text = "Achievements  %d / %d" % [Game.unlocked.size(), Game.ACH.size()]
+	t.text = "Achievements  %d / %d        Best: %d days survived" % [Game.unlocked.size(), Game.ACH.size(), Game.days_best]
 	t.add_theme_font_size_override("font_size", 22)
 	t.add_theme_color_override("font_color", Color("ffd8a0"))
 	_prog.add_child(t)

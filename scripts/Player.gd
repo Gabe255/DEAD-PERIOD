@@ -243,6 +243,10 @@ func _physics_process(delta: float) -> void:
 	# noise: how far a zombie can hear your feet
 	var fl := Vector2(velocity.x, velocity.z).length()
 	noise = 0.0 if fl < 0.5 else (2.0 if crouched else (16.0 if sprinting else (10.0 if jogging else 6.5)))
+	if fl >= 0.5 and crouched:
+		Game.push_style(-0.008 * delta * 10.0)
+	else:
+		Game.style = move_toward(Game.style, 0.0, delta * 0.004)
 	if fl >= 0.5 and not holstered and not unarmed:
 		noise += 1.0 if crouched else 2.5   # the gun and gear rattle
 	if Game.raining > 0.5:
@@ -367,6 +371,7 @@ func _fire() -> void:
 	var g: Dictionary = GUNS[gun]
 	mag[gun] -= 1
 	fired_t = 0.0
+	Game.push_style(0.06)
 	_cd = g["rate"]
 	var kills := 0
 	var any_head := false
@@ -662,6 +667,8 @@ func take_hit(damage: float, knock: Vector3, _from: Node = null, _unblockable :=
 func _die() -> void:
 	state = S.DEAD
 	Game.toast.emit("You got bit... back to the last campfire")
+	Game.push_style(-0.3)
+	get_tree().create_timer(2.6).timeout.connect(func(): Game.toast.emit(Game.tip()))
 	var tw := create_tween()
 	tw.tween_property(head, "position:y", 0.3, 0.6)
 	await get_tree().create_timer(2.4).timeout
@@ -963,6 +970,10 @@ var takedown_style := ""   # knife / heavy / hands: picks the viewmodel animatio
 func takedown(z: Node3D) -> void:
 	var weapon := melee_id if holstered or melee_id == "knife" else ""
 	takedown_style = "knife" if weapon == "knife" else ("heavy" if weapon != "" else "hands")
+	Game.push_style(-0.15)
+	var bt = get_tree().current_scene.get("banter")
+	if bt and randf() < 0.35:
+		bt.react("takedown")
 	var t: float = {"knife": 0.55, "heavy": 0.8, "hands": 1.2}[takedown_style]
 	if not begin_act("takedown", t, func():
 		if is_instance_valid(z) and not z.dead:
@@ -1002,6 +1013,9 @@ func hide_in(spot: Node3D) -> void:
 		if z.get("ai") == "chase":
 			z.set("_lost_t", 3.5)   # out of sight: it gives up soon
 	Game.stat("hid", 1)
+	var bt = get_tree().current_scene.get("banter")
+	if bt and randf() < 0.3:
+		bt.react("hide")
 
 
 func leave_hiding() -> void:

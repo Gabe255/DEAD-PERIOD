@@ -56,6 +56,9 @@ func set_weather(s: String, announce := true) -> void:
 	_want_fog = STATES[s][1]
 	if announce and SAY.has(s):
 		Game.toast.emit(SAY[s])
+		var b = get_tree().current_scene.get("banter")
+		if b and s in ["rain", "storm", "fog"]:
+			b.react(s)
 	if s == "storm":
 		_was_storm = true
 		_bolt_t = randf_range(3.0, 8.0)

@@ -93,11 +93,18 @@ func throw() -> void:
 			drop_glass(b.get_parent(), at)
 		distract(at, 22.0 if k == "bottle" else 14.0)
 		Game.stat("thrown", 1)
+		var bt = get_tree().current_scene.get("banter")
+		if bt and randf() < 0.4:
+			bt.react("throw")
 		if k == "bottle":
 			b.queue_free()
 	b.body_entered.connect(func(_n): land.call())
-	get_tree().create_timer(2.5).timeout.connect(func(): land.call())
-	get_tree().create_timer(30.0).timeout.connect(func(): if is_instance_valid(b): b.queue_free())
+	var tl := Timer.new(); tl.wait_time = 2.5; tl.one_shot = true; tl.autostart = true
+	b.add_child(tl)
+	tl.timeout.connect(land)   # timers live on the bottle, so they go away with it
+	var tg := Timer.new(); tg.wait_time = 30.0; tg.one_shot = true; tg.autostart = true
+	b.add_child(tg)
+	tg.timeout.connect(b.queue_free)
 
 
 ## Every zombie in range that isn't already chasing goes to check out `at`.

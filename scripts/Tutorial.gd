@@ -90,6 +90,7 @@ func _ready() -> void:
 	_start_pos = player.global_position
 	_start_yaw = player.yaw
 	_food = Game.count("fruit")
+	Game.tutorial = true
 
 
 func _done(i: int) -> bool:
@@ -143,6 +144,9 @@ func _process(delta: float) -> void:
 
 
 func _finish() -> void:
+	if Game.tutorial:
+		Game.tutorial = false
+		Game.toast.emit("Tutorial done. Get home to Bella on Maple Street - help who you can on the way.")
 	if Game.setting("tutorial", 1.0) > 0.5:
 		Game.settings["tutorial"] = 0.0
 		Game.save_settings()

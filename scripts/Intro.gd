@@ -97,6 +97,7 @@ func _ready() -> void:
 			Game.new_game()
 			Game.settings["tutorial"] = 0.0
 			Engine.set_meta("dbg", q)
+			Game.loading(true)
 			get_tree().change_scene_to_file.call_deferred("res://scenes/Main.tscn")
 			return
 		if q.contains("dbg=pro"):
@@ -587,4 +588,5 @@ func _input(e: InputEvent) -> void:
 func _end() -> void:
 	set_process(false)
 	Game.cutscene = false
+	Game.loading(true)
 	get_tree().change_scene_to_file("res://scenes/Main.tscn")

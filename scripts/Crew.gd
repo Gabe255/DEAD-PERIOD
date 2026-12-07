@@ -335,8 +335,10 @@ func _choose_target() -> void:
 		target = focus_target
 		return
 	focus_target = null
+	var sneaky := Game.style < -0.35 or Game.guts > 0.0
 	if target and is_instance_valid(target) and not target.dead \
-			and target.global_position.distance_to(player.global_position) < 16.0 and Sight.sees(self, target):
+			and target.global_position.distance_to(player.global_position) < 16.0 and Sight.sees(self, target) \
+			and not (sneaky and not target.get("ai") in ["chase", "windup", "swing", "scream"]):
 		return
 	target = null
 	var range_from := hold_pos if Game.crew_hold else player.global_position
@@ -350,8 +352,10 @@ func _choose_target() -> void:
 		if e.dead:
 			continue
 		var d: float = e.global_position.distance_to(range_from)
-		if d > reach or not Sight.sees(self, e):
+		if d > reach * (1.35 if Game.style > 0.35 else 1.0) or not Sight.sees(self, e):
 			continue   # can't shoot what she can't see
+		if sneaky and not e.get("ai") in ["chase", "windup", "swing", "scream"] and d > 3.0:
+			continue   # you're sneaking: leave the ones that haven't noticed us
 		var score := d + (5.0 if taken.has(e) else 0.0)
 		if score < best:
 			best = score

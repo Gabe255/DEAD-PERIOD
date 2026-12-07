@@ -22,6 +22,8 @@ var night := 0.0          # 0..1, set by the day/night cycle
 var guts := 0.0           # seconds of zombie-guts disguise left (rain washes it off faster)
 var flash_batt := 100.0   # flashlight battery %
 var days_best := 0        # most days survived (saved)
+var style := 0.0          # how you play: -1 sneaky .. +1 loud. Bella and the crew follow your lead
+var tutorial := false     # the tutorial panel is up: keep the world quiet so it's not confusing
 var photos := {}          # family photos found on Maple Street (owner -> true)
 var photos_seen := {}     # ...and already shown to their owner at camp
 var weapon_level := 0
@@ -159,6 +161,86 @@ func _bind_inputs() -> void:
 			InputMap.action_add_event(action, ev)
 
 
+const TIPS := [
+	"Crouch to move quietly. Zombies hear running from a long way off.",
+	"Throw a bottle to send zombies the wrong way.",
+	"Get behind a zombie that hasn't seen you for a silent takedown.",
+	"Holster your gun: you move quieter with just a knife or a bat.",
+	"A bleeding wound leaves a blood trail. Zombies follow it. Hold bandage to stop it.",
+	"Hide in a closet. If they didn't see you get in, they walk right past.",
+	"Zombie guts on your clothes make you smell like one of them. Rain washes it off.",
+	"Kicking a door in is LOUD. Pry it open with a knife or crowbar instead.",
+	"Close the door behind you. Barricade it with scrap if they're hunting you.",
+	"Hold the Bella button to tell her to stay quiet. Tap it to send her after something.",
+	"Bella and your crew copy how you play: sneak and they sneak, go loud and they go loud.",
+	"Your flashlight helps you see - and helps them see you.",
+	"Car alarms die when the battery runs out. Or let Mina cut them.",
+	"Bella can sniff out hidden stashes in houses. Follow her when she starts sniffing.",
+	"Leg shots knock zombies down into crawlers.",
+	"Rain covers the sound of your footsteps, but it washes the guts off too.",
+	"Read notes in houses and cars, then check the theory wall at camp.",
+	"Family photos on Maple Street bookshelves mean a lot to people at camp.",
+	"Walking on broken glass is loud. Watch your step.",
+	"The rain barrel at camp fills up when it rains.",
+]
+var _load_layer: CanvasLayer
+
+
+func tip() -> String:
+	return "TIP: " + TIPS[randi() % TIPS.size()]
+
+
+## A loading card with a tip, shown while the big map builds.
+func loading(on: bool) -> void:
+	if on:
+		if _load_layer:
+			return
+		_load_layer = CanvasLayer.new()
+		_load_layer.layer = 50
+		add_child(_load_layer)
+		var bg := ColorRect.new()
+		bg.color = Color(0.03, 0.03, 0.04)
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_load_layer.add_child(bg)
+		var v := VBoxContainer.new()
+		v.set_anchors_preset(Control.PRESET_CENTER)
+		v.offset_left = -360; v.offset_right = 360; v.offset_top = -60; v.offset_bottom = 60
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		_load_layer.add_child(v)
+		var h := Label.new()
+		h.text = "LOADING..."
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.add_theme_font_size_override("font_size", 30)
+		h.add_theme_color_override("font_color", Color("e8a050"))
+		v.add_child(h)
+		var l := Label.new()
+		l.text = tip()
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 720
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 22)
+		v.add_child(l)
+	elif _load_layer:
+		var lay := _load_layer
+		_load_layer = null
+		var bg: ColorRect = lay.get_child(0)
+		var tw := create_tween()
+		tw.tween_interval(1.2)
+		for c in lay.get_children():
+			tw.parallel().tween_property(c, "modulate:a", 0.0, 0.6)
+		tw.tween_callback(lay.queue_free)
+
+
+## Nudge the play-style meter (gunshots and kicks push it loud, takedowns and sneaking push it quiet).
+func push_style(v: float) -> void:
+	var was := style
+	style = clampf(style + v, -1.0, 1.0)
+	if was > -0.35 and style <= -0.35:
+		toast.emit("Your crew's following your lead: staying quiet")
+	elif was < 0.35 and style >= 0.35:
+		toast.emit("Your crew's following your lead: going loud")
+
+
 ## Fresh start (from the title screen).
 func new_game() -> void:
 	calm = false
@@ -173,6 +255,8 @@ func new_game() -> void:
 	flash_batt = 100.0
 	photos = {}
 	photos_seen = {}
+	tutorial = false
+	style = 0.0
 	inventory = {"bottle": 1}
 	weapon_level = 0
 	recruited = {}
@@ -412,6 +496,14 @@ func wound(dmg: float) -> void:
 const PROGRESS_PATH := "user://progress.cfg"
 ## id -> [title, description, stat, needed]
 const ACH := {
+	"thrown": ["Over There!", "Distract zombies with 10 throws", "thrown", 10],
+	"guts": ["One Of Them", "Wear the zombie-guts disguise", "guts", 1],
+	"hid": ["Hide And Seek", "Hide in a closet", "hid", 1],
+	"cat": ["It Was Just A Cat", "Find the cat in the cabinet", "cat", 1],
+	"photos": ["Memories", "Bring back all 3 family photos", "photos", 3],
+	"days3": ["Still Here", "Survive 3 days", "days", 3],
+	"pried": ["Quiet Entry", "Pry open 5 doors", "pried", 5],
+	"barricade": ["Not Tonight", "Barricade a door", "barricades", 1],
 	"first_car": ["Window Shopping", "Open your first car", "cars", 1],
 	"cars10": ["Car Lot", "Search 10 cars", "cars", 10],
 	"alarm": ["Wake The Neighborhood", "Set off a car alarm", "alarms", 1],

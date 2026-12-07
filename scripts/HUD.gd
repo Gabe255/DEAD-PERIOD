@@ -59,7 +59,7 @@ func _ready() -> void:
 	_prompt = _label(22, Color("fff0c8"))
 	_prompt.anchor_left = 0.0; _prompt.anchor_right = 1.0
 	_prompt.anchor_top = 0.5; _prompt.anchor_bottom = 0.5
-	_prompt.offset_top = 120.0; _prompt.offset_bottom = 150.0
+	_prompt.offset_top = 70.0; _prompt.offset_bottom = 100.0   # just under the crosshair, clear of the subtitles
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_crew_lbl = _label(17, Color("c8ffe0"))
 	_crew_lbl.anchor_left = 1.0; _crew_lbl.anchor_right = 1.0

@@ -72,6 +72,7 @@ var _los_t := 0.0
 var alert := 0.0            # 0..1: how sure it is something's there. 1 = it's coming for you
 var _heard := Vector3.ZERO
 var _lost_t := 0.0
+var _distract_t := 0.0   # busy staring at where the bottle smashed
 var _corpse_t := 0.0      # > 0 while the body's fresh enough to use as a disguise
 var _mark: Label3D
 var _mark_t := 0.0
@@ -83,8 +84,17 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 	if not player_alive():
 		return
 	var p := _me()
+	if Game.tutorial:
+		alert = 0.0
+		return   # learning the buttons: they leave you alone
 	if p and p.hidden_in:
 		return   # in a closet: nothing to see, nothing to hear
+	if p == null:
+		return
+	dist = p.global_position.distance_to(global_position)   # the real player, not whoever it's chasing
+	if _distract_t > 0.0:
+		_distract_t -= delta
+		keen *= 0.25
 	var crouch: bool = p != null and p.crouched
 	var disguised: bool = Game.guts > 0.0 and p != null and not p.sprinting and p.fired_t > 3.0
 	if disguised and dist > 1.0:
@@ -100,8 +110,8 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 		_los_t -= delta
 		if _los_t <= 0.0:
 			_los_t = 0.3
-			var front := facing_vec().dot((player.global_position - global_position).normalized()) > -0.2
-			if Sight.sees(self, player) and (front or dist < 6.0):
+			var front := facing_vec().dot((p.global_position - global_position).normalized()) > -0.2
+			if Sight.sees(self, p) and (front or dist < 6.0):
 				var k := (1.25 - dist / aggro_range) * 1.4 * keen
 				k *= 0.35 if crouch else 1.0
 				k *= 1.0 - 0.45 * Game.night * (0.2 if p and p.stealth.light_on else 1.0)
@@ -109,10 +119,11 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 				k *= 1.0 - 0.5 * Game.fog
 				k *= [0.7, 1.0, 1.3][Game.difficulty]
 				alert += k * 0.3
-				_heard = player.global_position
-	if p and p.noise > dist:
+				if _distract_t <= 0.0 or alert > 0.7:
+					_heard = p.global_position
+	if p.noise > dist:
 		alert += delta * (p.noise - dist) * 0.12
-		_heard = player.global_position
+		_heard = p.global_position
 		if ai == "idle" and alert > 0.25:
 			set_ai("search")
 	if alert >= 1.0:
@@ -133,6 +144,7 @@ func distract(at: Vector3) -> void:
 	_mark_t = 1.0
 	set_ai("search")
 	_state_t = 0.0
+	_distract_t = 7.0
 
 
 ## Something loud over there (a gunshot, an alarm).
@@ -193,6 +205,8 @@ func interact(p: Node) -> void:
 				Sfx.play("squelch", global_position, 0.0)
 				Game.toast.emit("Covered in guts - zombies think you're one of them. Don't run, don't shoot. Rain washes it off.")
 				Game.stat("guts", 1)
+				var bt = get_tree().current_scene.get("banter")
+				if bt: bt.react("guts")
 				var b = get_tree().current_scene.get("banter")
 				if b:
 					b.say("Elijah", ["This is the worst thing I've ever done.", "Oh that SMELLS. Okay. Okay. Don't throw up.", "Smells like the school cafeteria."][randi() % 3])

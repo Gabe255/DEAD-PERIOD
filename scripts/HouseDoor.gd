@@ -70,6 +70,7 @@ func interact(p: Node) -> void:
 		if p.begin_act("kick", 0.5):
 			await get_tree().create_timer(0.22).timeout   # boot connects partway through
 			house.kick_in(p)
+			Game.push_style(0.2)
 	else:
 		house.kick_in(p)
 
