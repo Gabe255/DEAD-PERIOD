@@ -32,7 +32,17 @@ const REACT := {
 	"no_ammo": [["Elijah", "I'm dry! Shove 'em and find ammo!"], ["Mina", "Check the green boxes for ammo!"]],
 	"mina_join": [["Mina", "Alright, Elijah. Lead the way. I've got your back."]],
 	"gun": [["Elijah", "Ohhh, this changes things."], ["Mina", "Now THAT'S a gun."]],
+	"house": [["Elijah", "Sorry, whoever lives here. Emergency."], ["Elijah", "Knock knock. ...Yeah, nobody's home."],
+		["Mina", "Check the kitchen. People always hide snacks in the kitchen."], ["Elijah", "Mom would KILL me for kicking a door."]],
 }
+## Mina's battle callouts: short, quick, their own cooldown so they don't wait behind chatter.
+const CALLOUT := {
+	"reload": [["Mina", "Reloading? I got you!"], ["Mina", "Covering you - reload!"], ["Mina", "Go, I'm on it!"]],
+	"behind": [["Mina", "Behind you!"], ["Mina", "Elijah - six o'clock!"], ["Mina", "Turn around, turn around!"]],
+	"runner": [["Mina", "Runner! Fast one!"], ["Mina", "That one's sprinting - head!"], ["Mina", "Runner, left side!"]],
+	"many": [["Mina", "There's a bunch of 'em!"], ["Mina", "Group coming - pick your shots!"]],
+}
+const PITCH := {"Elijah": 1.0, "Mina": 1.35, "Ray": 0.75, "Bella": 1.8, "TV": 0.9}
 
 var _idle_t := 18.0
 var _react_cd := 0.0
@@ -44,6 +54,13 @@ var _guns := 1
 var _sub: Label
 var _sub_t := 0.0
 var _queue: Array = []
+var _call_cd := 0.0
+var _seen_runners := {}
+var _was_reloading := false
+var _blip: AudioStreamPlayer
+var _blips_left := 0
+var _blip_t := 0.0
+var _speaker := ""
 
 
 func _ready() -> void:
@@ -59,6 +76,10 @@ func _ready() -> void:
 	_sub.add_theme_constant_override("outline_size", 8)
 	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_sub)
+	_blip = AudioStreamPlayer.new()
+	_blip.stream = load("res://assets/sfx/blip.wav")
+	_blip.volume_db = -14.0
+	add_child(_blip)
 
 
 func say(who: String, text: String) -> void:
@@ -79,6 +100,16 @@ func react(kind: String) -> void:
 	_idle_t = maxf(_idle_t, 14.0)
 
 
+func callout(kind: String) -> void:
+	if _call_cd > 0.0 or not Game.recruited.has("mina"):
+		return
+	var pool: Array = CALLOUT[kind]
+	var l: Array = pool[randi() % pool.size()]
+	_queue.push_front(l)
+	_sub_t = minf(_sub_t, 0.0)
+	_call_cd = 6.0
+
+
 func on_kill() -> void:
 	var now := Time.get_ticks_msec()
 	_kills_window.append(now)
@@ -90,7 +121,14 @@ func on_kill() -> void:
 
 func _process(delta: float) -> void:
 	_react_cd -= delta
+	_call_cd -= delta
 	_sub_t -= delta
+	_blip_t -= delta
+	if _blips_left > 0 and _blip_t <= 0.0:
+		_blips_left -= 1
+		_blip_t = 0.085
+		_blip.pitch_scale = float(PITCH.get(_speaker, 1.0)) * randf_range(0.9, 1.12)
+		_blip.play()
 	_sub.add_theme_font_size_override("font_size", int(24 * Game.setting("sub_size", 1.0)))
 	if _sub_t <= 0.0:
 		if _queue.is_empty():
@@ -101,6 +139,10 @@ func _process(delta: float) -> void:
 			_sub.text = "%s: %s" % [l[0], l[1]] if l[0] != "Bella" else "Bella %s" % l[1]
 			_sub.add_theme_color_override("font_color", Color(col))
 			_sub_t = 2.2 + l[1].length() * 0.045
+			# little "talking" blips instead of voice acting
+			_speaker = l[0]
+			_blips_left = clampi(l[1].length() / 7, 2, 7)
+			_blip_t = 0.0
 	if Game.busy:
 		return
 	var pl: Node = get_tree().get_first_node_in_group("player")
@@ -126,10 +168,29 @@ func _process(delta: float) -> void:
 	var g: Dictionary = pl.GUNS[pl.gun]
 	if pl.mag[pl.gun] == 0 and Game.count(g["ammo"]) == 0 and Input.is_action_just_pressed("fire"):
 		react("no_ammo")
+	var near := 0
+	var fwd: Vector3 = pl.facing_vec()
+	var reloading: bool = pl.reload_t > 0.0
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e.get("kind") == "tank" and not _seen_tanks.has(e) and e.global_position.distance_to(pl.global_position) < 28.0:
+		var to: Vector3 = e.global_position - pl.global_position
+		var dist := to.length()
+		if e.get("kind") == "tank" and not _seen_tanks.has(e) and dist < 28.0:
 			_seen_tanks[e] = true
 			react("tank")
+		if e.get("ai") in ["chase", "windup", "swing"]:
+			if dist < 14.0:
+				near += 1
+			to.y = 0
+			if dist < 5.0 and to.normalized().dot(fwd) < -0.3:
+				callout("behind")
+			if e.get("kind") == "runner" and dist < 22.0 and not _seen_runners.has(e):
+				_seen_runners[e] = true
+				callout("runner")
+	if reloading and not _was_reloading and near > 0:
+		callout("reload")
+	_was_reloading = reloading
+	if near >= 5:
+		callout("many")
 	_idle_t -= delta
 	if _idle_t <= 0.0 and _queue.is_empty():
 		_idle_t = randf_range(30.0, 55.0)

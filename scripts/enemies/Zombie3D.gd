@@ -4,6 +4,7 @@ extends Enemy3D
 ## Shuffles toward the nearest living thing, rears back (YELLOW) and swipes. Headshots do 2.5x.
 
 var kind := "walker"
+var horde := false        # horde-night zombies ignore the camp fence
 var _cd := 0.0
 var _speed := 1.8
 var _dmg := 12.0
@@ -35,7 +36,9 @@ func setup(k: String) -> Zombie3D:
 	radius = st["r"]
 	poise = st["poise"]
 	weight = st["w"]
-	_speed = randf_range(st["speed"][0], st["speed"][1])
+	# Hard is tougher and quicker, Easy a bit softer
+	max_hp *= [0.8, 1.0, 1.3][Game.difficulty]
+	_speed = randf_range(st["speed"][0], st["speed"][1]) * [0.9, 1.0, 1.15][Game.difficulty]
 	_dmg = st["dmg"]
 	stagger_time = 0.3 if k != "tank" else 0.5
 	if k == "tank":
@@ -121,6 +124,8 @@ func _animate() -> void:
 
 
 func _player_safe() -> bool:
+	if horde:
+		return false
 	if Game.busy:
 		return true
 	if player == null or not is_instance_valid(player):

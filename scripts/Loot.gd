@@ -28,6 +28,12 @@ func _ready() -> void:
 		_box(Vector3(0.94, 0.08, 0.64), Vector3(0, 0.5, 0), Color("4a5a34"))
 		_box(Vector3(0.2, 0.2, 0.02), Vector3(0, 0.3, -0.31), Color("e8e0c8"))    # label
 		rotation.y = randf() * TAU
+	elif kind.begins_with("melee:"):
+		var mid := kind.substr(6)
+		var c: Color = {"bat": Color("b88a50"), "machete": Color("8a8e96"), "crowbar": Color("8a1e1a")}.get(mid, Color.GRAY)
+		_box(Vector3(0.08, 0.08, 0.95), Vector3(0, 0.55, 0), c)
+		_box(Vector3(0.1, 0.1, 0.25), Vector3(0, 0.55, 0.45), Color("2a2420"))
+		_label(Player.MELEE[mid]["name"].to_upper())
 	elif kind == "part":
 		_box(Vector3(0.4, 0.26, 0.3), Vector3(0, 0.5, 0), Color("3a3a40"))       # radio part: a little box
 		_box(Vector3(0.3, 0.04, 0.2), Vector3(0, 0.64, 0), Color("2a8a4a"))      # circuit board
@@ -72,6 +78,9 @@ func _box(size: Vector3, pos: Vector3, c: Color) -> void:
 	var b := BoxMesh.new(); b.size = size
 	mi.mesh = b
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
+	if kind == "box" and size.y > 0.3:
+		Tex.apply(m, "crate", 1.0, false)
+		m.uv1_scale = Vector3(3, 2, 1)   # one crate face per box side
 	mi.material_override = m
 	mi.position = pos
 	_mesh.add_child(mi)
@@ -91,6 +100,8 @@ func prompt() -> String:
 		return "E  Open supply box"
 	if kind == "part":
 		return "E  Take the radio part"
+	if kind.begins_with("melee:"):
+		return "E  Pick up " + Player.MELEE[kind.substr(6)]["name"].to_lower()
 	return "E  Pick up " + Player.GUNS[kind.substr(4)]["name"]
 
 
@@ -113,6 +124,9 @@ func interact(p: Node) -> void:
 		tw.tween_property(_mesh, "scale", Vector3(1.1, 0.2, 1.1), 0.25)
 		tw.tween_interval(20.0)
 		tw.tween_callback(queue_free)
+	elif kind.begins_with("melee:"):
+		p.give_melee(kind.substr(6))
+		queue_free()
 	elif kind == "part":
 		Game.add_item("part", 1)
 		Sfx.play("pickup", global_position)

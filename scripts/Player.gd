@@ -25,6 +25,12 @@ const GUNS := {
 		"pellets": 1, "kick": 0.016, "sfx": "gunshot", "ammo": "rifle"},
 }
 const ORDER := ["pistol", "shotgun", "ar"]
+## Melee weapons you find in houses. Without one, V is a shove.
+const MELEE := {
+	"bat": {"name": "Baseball bat", "dmg": 40.0, "knock": 13.0, "cd": 0.6, "reach": 1.35},
+	"crowbar": {"name": "Crowbar", "dmg": 48.0, "knock": 9.0, "cd": 0.55, "reach": 1.25},
+	"machete": {"name": "Machete", "dmg": 60.0, "knock": 5.0, "cd": 0.5, "reach": 1.3},
+}
 
 signal fired(gun: String)
 signal hit_marker(headshot: bool, kill: bool)
@@ -42,6 +48,7 @@ var hit_streak := 0
 var crit_hit := false
 var gun := "pistol"
 var owned := {"pistol": true, "shotgun": false, "ar": false}
+var melee_id := ""            # "" = bare-handed shove
 var mag := {"pistol": 12, "shotgun": 6, "ar": 30}
 var reload_t := 0.0
 var aiming := false
@@ -345,12 +352,19 @@ func swap_next() -> void:
 			return
 
 
+func give_melee(id: String) -> void:
+	melee_id = id
+	Game.toast.emit("Picked up a %s! (V / R3 / SHOVE to swing)" % MELEE[id]["name"].to_lower())
+	Sfx.play("pickup", global_position)
+
+
 func _shove() -> void:
-	_melee_cd = 0.6
-	get_tree().call_group("vm", "on_shove")
+	var m: Dictionary = MELEE.get(melee_id, {})
+	_melee_cd = float(m.get("cd", 0.6))
+	get_tree().call_group("vm", "on_shove", melee_id)
 	Sfx.play("whoosh", global_position, -4.0)
 	var center := global_position + facing_vec() * 1.2 + Vector3(0, 1.1, 0)
-	var shape := SphereShape3D.new(); shape.radius = 1.0
+	var shape := SphereShape3D.new(); shape.radius = float(m.get("reach", 1.0))
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
 	q.transform = Transform3D(Basis(), center)
@@ -363,10 +377,12 @@ func _shove() -> void:
 		if t and t.has_method("take_hit"):
 			var d: Vector3 = (t as Node3D).global_position - global_position
 			d.y = 0
-			t.take_hit(12.0, d.normalized() * 9.0 + Vector3(0, 2.0, 0), self)
+			t.take_hit(float(m.get("dmg", 12.0)), d.normalized() * float(m.get("knock", 9.0)) + Vector3(0, 2.0, 0), self)
 			n += 1
+			if not m.is_empty():
+				Fx.burst(get_parent(), (t as Node3D).global_position + Vector3(0, 1.4, 0), Color("7a1a14"), 8, 3.0)
 	if n > 0:
-		Sfx.play("hit_heavy", global_position)
+		Sfx.play("hit_heavy" if m.is_empty() else "punch_heavy", global_position)
 		shake(0.25)
 		Game.hit_stop(0.05)
 

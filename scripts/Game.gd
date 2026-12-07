@@ -105,6 +105,19 @@ func _bind_inputs() -> void:
 			InputMap.action_add_event(action, ev)
 
 
+## Fresh start (from the title screen).
+func new_game() -> void:
+	hp = max_hp
+	stamina = max_stamina
+	hunger = 100.0
+	inventory = {}
+	weapon_level = 0
+	recruited = {}
+	crew_hold = false
+	busy = false
+	Engine.time_scale = 1.0
+
+
 # ---- settings ---------------------------------------------------------------------------------
 func setting(k: String, def := 0.0) -> float:
 	return float(settings.get(k, def))

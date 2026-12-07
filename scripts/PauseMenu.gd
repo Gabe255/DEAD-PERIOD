@@ -6,6 +6,7 @@ extends CanvasLayer
 var _panel: PanelContainer
 var _box: VBoxContainer
 var _first: Control
+var in_game := true      # false on the title screen: just settings, no pausing with Esc
 
 
 func _ready() -> void:
@@ -80,13 +81,22 @@ func _toggle(key: String) -> CheckButton:
 
 
 func _build() -> void:
-	_title("PAUSED")
+	_title("PAUSED" if in_game else "SETTINGS")
 	var resume := Button.new()
-	resume.text = "Resume"
+	resume.text = "Resume" if in_game else "Back"
 	resume.add_theme_font_size_override("font_size", 24)
 	resume.pressed.connect(close)
 	_box.add_child(resume)
 	_first = resume
+	if in_game:
+		var quit := Button.new()
+		quit.text = "Quit to title screen"
+		quit.add_theme_font_size_override("font_size", 20)
+		quit.pressed.connect(func():
+			get_tree().paused = false
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			get_tree().change_scene_to_file("res://scenes/Intro.tscn"))
+		_box.add_child(quit)
 	_title("Difficulty", 22)
 	var diff := OptionButton.new()
 	for d in ["Easy - zombies hit softer, more loot", "Normal", "Hard - zombies hit harder, less loot"]:
@@ -109,6 +119,8 @@ func _build() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if not in_game and not visible:
+		return
 	if e.is_action_pressed("pause"):
 		if visible:
 			close()
@@ -127,5 +139,5 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	get_tree().paused = false
-	if Game.input_mode == "kb":
+	if Game.input_mode == "kb" and in_game:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

@@ -19,6 +19,11 @@ var _look := Vector2.ZERO
 var _music: AudioStreamPlayer
 var _show_snd: AudioStreamPlayer
 var _bella: Node3D
+var _menu: VBoxContainer
+var _diffbox: VBoxContainer
+var _diff_first: Button
+var _settings: Node
+var _skip_story := false
 
 const BEATS := [
 	[0.5, "sub", "Elijah", "Finally. Episode six. Nobody talk to me."],
@@ -183,50 +188,90 @@ func _build_ui() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_fade)
-	# heads-up + difficulty
+	# title screen over the living room, then heads-up + difficulty
 	_warn = ColorRect.new()
-	(_warn as ColorRect).color = Color("0c0d10")
+	(_warn as ColorRect).color = Color(0.03, 0.03, 0.05, 0.72)
 	_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui.add_child(_warn)
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_warn.add_child(cc)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	v.custom_minimum_size.x = 640
-	cc.add_child(v)
+	_menu = _vbox(cc)
 	var title := Label.new()
 	title.text = "LOST SIGNAL"
-	title.add_theme_font_size_override("font_size", 64)
+	title.add_theme_font_size_override("font_size", 84)
 	title.add_theme_color_override("font_color", Color("ffb860"))
+	title.add_theme_color_override("font_outline_color", Color("1a0e04"))
+	title.add_theme_constant_override("outline_size", 14)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
+	_menu.add_child(title)
+	var tag := Label.new()
+	tag.text = "a zombie survival story"
+	tag.add_theme_font_size_override("font_size", 20)
+	tag.modulate = Color(1, 1, 1, 0.7)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_menu.add_child(tag)
+	var b_new := _button(_menu, "NEW GAME", func(): _skip_story = false; _show_diff())
+	_button(_menu, "NEW GAME - skip the story", func(): _skip_story = true; _show_diff())
+	_button(_menu, "SETTINGS", func(): _settings.open())
+	_settings = load("res://scripts/PauseMenu.gd").new()
+	_settings.in_game = false
+	_settings.visibility_changed.connect(func(): if not _settings.visible and _menu.visible: b_new.grab_focus())
+	add_child(_settings)
+	b_new.call_deferred("grab_focus")
+	_diffbox = _vbox(cc)
+	_diffbox.visible = false
 	var note := Label.new()
 	note.text = "Heads up: this game has zombies and gun violence. It's an action survival game - not horror, nothing jumps out at you.\n\nIt has bright muzzle flashes and screen shake. You can turn both down, plus subtitles, aim assist and more, any time in Settings (Esc / Options / II)."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 19)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(note)
+	_diffbox.add_child(note)
 	var pick := Label.new()
-	pick.text = "Pick a difficulty to start:"
+	pick.text = "Pick a difficulty:"
 	pick.add_theme_font_size_override("font_size", 20)
 	pick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(pick)
-	var first: Button
+	_diffbox.add_child(pick)
 	for i in 3:
-		var bt := Button.new()
-		bt.text = ["EASY - chill, more loot", "NORMAL", "HARD - zombies hit way harder"][i]
-		bt.add_theme_font_size_override("font_size", 24)
-		bt.custom_minimum_size.y = 52
-		bt.pressed.connect(_start.bind(i))
-		v.add_child(bt)
+		var bt := _button(_diffbox, ["EASY - chill, more loot, small hordes", "NORMAL - a fair fight",
+			"HARD - zombies are tougher and faster, hordes are brutal"][i], _start.bind(i))
 		if i == Game.difficulty:
-			first = bt
-	first.call_deferred("grab_focus")
+			_diff_first = bt
+	_button(_diffbox, "Back", func(): _diffbox.visible = false; _menu.visible = true; b_new.grab_focus())
+
+
+func _vbox(parent: Control) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	v.custom_minimum_size.x = 640
+	parent.add_child(v)
+	return v
+
+
+func _button(parent: Control, text: String, cb: Callable) -> Button:
+	var bt := Button.new()
+	bt.text = text
+	bt.add_theme_font_size_override("font_size", 24)
+	bt.custom_minimum_size.y = 52
+	bt.pressed.connect(cb)
+	parent.add_child(bt)
+	return bt
+
+
+func _show_diff() -> void:
+	_menu.visible = false
+	_diffbox.visible = true
+	_diff_first.grab_focus()
 
 
 func _start(diff: int) -> void:
+	Game.new_game()
 	Game.difficulty = diff
+	if _skip_story:
+		Game.settings["seen_warning"] = 1.0
+		Game.save_settings()
+		_end()
+		return
 	Game.settings["seen_warning"] = 1.0
 	Game.save_settings()
 	_warn.visible = false
@@ -243,6 +288,7 @@ func _say(who: String, text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_skip_lbl.visible = _t >= 0.0
 	if _t < 0.0:
 		return
 	_t += delta

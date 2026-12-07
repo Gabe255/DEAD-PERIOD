@@ -4,6 +4,8 @@ extends CanvasLayer
 
 var player: Node
 var gun_rect: TextureRect
+var melee_rect: TextureRect   # bat / machete / crowbar swing
+var _melee_id := ""
 var lh_rect: TextureRect      # Elijah's left hand: grips, drops to grab a mag, pumps, shoves
 var _tex := {}
 var _pump := 0.0
@@ -11,9 +13,9 @@ var _last_gun := ""
 ## Pixel layout on a 320 x 220 virtual screen. base: where the gun layer's top-left goes.
 ## tip: muzzle inside the gun image. grip: where the left hand holds on. k: extra scale.
 const LAYOUT := {
-	"pistol": {"base": Vector2(85, 93), "tip": Vector2(60, 26), "grip": Vector2(52, 80), "mag": Vector2(60, 96), "k": 1.25, "behind": true},
-	"shotgun": {"base": Vector2(112, 102), "tip": Vector2(53, 40), "grip": Vector2(97, 69), "mag": Vector2(140, 92), "k": 1.0, "behind": false},
-	"ar": {"base": Vector2(112, 102), "tip": Vector2(53, 40), "grip": Vector2(94, 68), "mag": Vector2(118, 98), "k": 1.0, "behind": false},
+	"pistol": {"base": Vector2(85, 93), "tip": Vector2(60, 26), "grip": Vector2(52, 80), "mag": Vector2(60, 96), "k": 1.25, "behind": false, "lh": "lhand_grip"},
+	"shotgun": {"base": Vector2(112, 102), "tip": Vector2(53, 40), "grip": Vector2(97, 69), "mag": Vector2(140, 92), "k": 1.0, "behind": false, "lh": "lhand_pump"},
+	"ar": {"base": Vector2(112, 102), "tip": Vector2(53, 40), "grip": Vector2(94, 68), "mag": Vector2(118, 98), "k": 1.0, "behind": false, "lh": "lhand_pump"},
 }
 const LH_CENTER := Vector2(46, 16)   # the hand inside the left-hand images
 var _draw: Control
@@ -38,10 +40,12 @@ var _muzzle := Vector2.ZERO
 func _ready() -> void:
 	layer = 5
 	add_to_group("vm")
-	for k in ["pistol", "shotgun", "ar", "lhand_grip", "lhand_mag", "lhand_palm"]:
+	for k in ["pistol", "shotgun", "ar", "lhand_grip", "lhand_pump", "lhand_mag", "lhand_palm", "bat", "machete", "crowbar"]:
 		_tex[k] = load("res://assets/sprites/vm_%s.png" % k)
 	lh_rect = _layer()
 	gun_rect = _layer()
+	melee_rect = _layer()
+	melee_rect.visible = false
 	_draw = Control.new()
 	_draw.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -89,8 +93,9 @@ func hurt_flash() -> void:
 
 
 ## V / R3 / SHOVE: Elijah jabs the gun forward and to the side.
-func on_shove() -> void:
+func on_shove(id := "") -> void:
 	_shove = 1.0
+	_melee_id = id
 
 
 func _on_fired(g: String) -> void:
@@ -141,7 +146,7 @@ func _process(delta: float) -> void:
 	off += Vector2(2.0, 10.0) * _kick + Vector2(0, 14.0) * _sprint - Vector2(4.0, 6.0) * _aim
 	var rot := -_kick * 0.06 + _sprint * 0.35
 	# reload: tilt the gun, left hand drops away, comes back with a mag, slaps it in, back to the grip
-	var lh_tex := "lhand_grip"
+	var lh_tex: String = L["lh"]
 	var lh_off := Vector2.ZERO
 	var lh_scale := 1.0
 	if player.reload_t > 0.0:
@@ -161,6 +166,7 @@ func _process(delta: float) -> void:
 			lh_tex = "lhand_mag"
 			lh_off = magp + Vector2(0, -6.0 * sin((p - 0.5) / 0.12 * PI))   # slap
 		else:
+			lh_tex = L["lh"]
 			lh_off = magp.lerp(Vector2.ZERO, clampf((p - 0.62) / 0.2, 0.0, 1.0))
 	# shotgun pump after each shot
 	_pump = move_toward(_pump, 0.0, delta * 2.6)
@@ -169,7 +175,23 @@ func _process(delta: float) -> void:
 	# shove: gun swings out of the way, open left hand pushes into the middle
 	_shove = move_toward(_shove, 0.0, delta * 2.2)
 	var sp := sin(_shove * PI)
-	if _shove > 0.0:
+	melee_rect.visible = _shove > 0.0 and _melee_id != "" and player.state == 0
+	if melee_rect.visible:
+		# gun drops away, the weapon swings from upper right across to the lower left
+		off += Vector2(30.0, 70.0) * sp
+		var sw: float = 1.0 - _shove                       # 0 -> 1 through the swing
+		var arc: float = clampf((sw - 0.15) / 0.5, 0.0, 1.0)
+		arc = arc * arc * (3.0 - 2.0 * arc)
+		var mt: Texture2D = _tex[_melee_id]
+		var ms := 1.35
+		melee_rect.texture = mt
+		melee_rect.size = mt.get_size() * S * ms
+		melee_rect.pivot_offset = Vector2(62, 118) * S * ms
+		var hand: Vector2 = Vector2(250, 150).lerp(Vector2(130, 205), arc) + Vector2(0, 40.0 * (1.0 - sp))
+		melee_rect.position = origin + hand * S - melee_rect.pivot_offset
+		melee_rect.rotation = lerpf(0.5, -1.5, arc)
+		lh_off = Vector2(-10, 90) * sp
+	elif _shove > 0.0:
 		lh_tex = "lhand_palm"
 		off += Vector2(40.0, 30.0) * sp
 		rot += 0.3 * sp
@@ -214,6 +236,13 @@ func _process(delta: float) -> void:
 		_hint.text = ""
 	var w := get_tree().current_scene
 	_obj.text = ("GOAL: " + w.objective()) if w and w.has_method("objective") else ""
+	if w and w.get("daynight"):
+		var dnl: String = w.daynight.label()
+		if w.horde and w.horde.active:
+			dnl += "   HORDE!"
+		elif w.daynight.f > 0.5 and w.horde and w.horde.horde_tonight(w.daynight.day):
+			dnl += "   horde tonight"
+		_obj.text += "\n" + dnl
 	_draw.queue_redraw()
 
 

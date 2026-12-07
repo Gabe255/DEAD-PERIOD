@@ -11,6 +11,9 @@ const PART_SPOTS := [
 ]
 const ARENAS := PART_SPOTS
 const ROAD_Z := -78.0
+## Maple Street: a little neighborhood east of camp with houses you can break into.
+const STREET := Vector2(66, 46)
+const HOUSE_X := [42.0, 58.0, 74.0, 90.0]
 
 var noise := FastNoiseLite.new()
 var detail := FastNoiseLite.new()
@@ -18,6 +21,11 @@ var player: Player
 var quest := 0            # 0 talk to Ray, 1 find Mina, 2 get radio parts, 3 bring them back, 4 done
 var kills := 0
 var banter: Node
+var daynight: Node
+var horde: Node
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+var sun: DirectionalLight3D
 var _spawn_t := 3.0
 var _flatten: Array = []      # [Vector2 center, radius, height]
 var trees: Array = []
@@ -40,6 +48,12 @@ func _ready() -> void:
 			_flatten.append([cp, 14.0, _raw_height(cp.x, cp.y) * 0.5])
 	for a in ARENAS:
 		_flatten.append([a["pos"], a["r"] + 4.0, _raw_height(a["pos"].x, a["pos"].y) * 0.4])
+	var sh := _raw_height(STREET.x, STREET.y) * 0.4
+	for x in range(int(STREET.x) - 34, int(STREET.x) + 36, 8):
+		_flatten.append([Vector2(x, STREET.y), 9.0, sh])
+	for hx in HOUSE_X:
+		_flatten.append([Vector2(hx, STREET.y - 12.0), 8.0, sh])
+		_flatten.append([Vector2(hx, STREET.y + 12.0), 8.0, sh])
 	_environment()
 	_terrain()
 	_props()
@@ -71,6 +85,13 @@ func _ready() -> void:
 	add_child(hud)
 	for a in PART_SPOTS:
 		_part_spot(a)
+	_maple_street()
+	daynight = load("res://scripts/DayNight.gd").new()
+	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
+	add_child(daynight)
+	horde = load("res://scripts/Horde.gd").new()
+	horde.world = self; horde.dn = daynight
+	add_child(horde)
 	_camp_fence()
 	for k in CREW_SPOTS:
 		var c := Crew.new()
@@ -172,6 +193,7 @@ func _terrain() -> void:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.roughness = 0.95
+	Tex.apply(m, "grass", 0.4)
 	mi.material_override = m
 	add_child(mi)
 	var body := StaticBody3D.new()
@@ -217,6 +239,8 @@ func _props() -> void:
 	var crown_x := []
 	var crown_c := []
 	var shroom_x := []
+	var flower_x := []
+	var flower_c := []
 	var shroom_c := []
 	var rock_x := []
 	var bodies := StaticBody3D.new()
@@ -267,6 +291,10 @@ func _props() -> void:
 		var s := randf_range(0.4, 1.2)
 		shroom_x.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(s, s, s)), Vector3(x, y, z)))
 		shroom_c.append([Color("4a6a2a"), Color("5a7a30"), Color("6a7a3a"), Color("8a8040")][randi() % 4])
+		if randf() < 0.35:   # a few wildflowers next to the grass
+			var fx := x + randf_range(-0.6, 0.6); var fz := z + randf_range(-0.6, 0.6)
+			flower_x.append(Transform3D(Basis().scaled(Vector3.ONE * randf_range(0.7, 1.1)), Vector3(fx, height_at(fx, fz) + 0.18, fz)))
+			flower_c.append([Color("f0e8d0"), Color("f0c840"), Color("b890e0"), Color("e86a5a")][randi() % 4])
 	for i in 160:
 		var x := randf_range(-half, half)
 		var z := randf_range(-half, half)
@@ -297,21 +325,28 @@ func _props() -> void:
 		bush_x.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(bs * 1.3, bs * 0.8, bs * 1.3)), Vector3(x, y + bs * 0.3, z)))
 		bush_c.append(Color("2e5a26").lerp(Color("44602a"), randf()) if not fruit else Color("3a5a24"))
 	var trunk := CylinderMesh.new(); trunk.top_radius = 0.35; trunk.bottom_radius = 0.6; trunk.height = 1.0; trunk.radial_segments = 6; trunk.rings = 1
-	var tm := StandardMaterial3D.new(); tm.albedo_color = Color("4a3a2c"); tm.roughness = 1.0
+	var tm := StandardMaterial3D.new(); tm.albedo_color = Color("5a4634"); tm.roughness = 1.0
+	Tex.apply(tm, "bark", 0.9)
 	var trunk_mm := _mm(trunk, tm, trunk_x)
 	var crown := CylinderMesh.new(); crown.top_radius = 0.0; crown.bottom_radius = 1.0; crown.height = 1.6; crown.radial_segments = 7; crown.rings = 1
 	var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = 0.9
 	cm.rim_enabled = false
+	Tex.apply(cm, "needles", 0.55)
 	var crown_mm := _mm(crown, cm, crown_x, crown_c)
 	var shroom := CylinderMesh.new(); shroom.top_radius = 0.05; shroom.bottom_radius = 0.22; shroom.height = 0.25; shroom.radial_segments = 6; shroom.rings = 1
 	var smat := StandardMaterial3D.new(); smat.vertex_color_use_as_albedo = true
 	_mm(shroom, smat, shroom_x, shroom_c)
+	var flower := SphereMesh.new(); flower.radius = 0.07; flower.height = 0.1; flower.radial_segments = 5; flower.rings = 2
+	var fmat := StandardMaterial3D.new(); fmat.vertex_color_use_as_albedo = true; fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mm(flower, fmat, flower_x, flower_c)
 	var rock := SphereMesh.new(); rock.radius = 0.5; rock.height = 1.0; rock.radial_segments = 6; rock.rings = 3
-	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("6a6862"); rm.roughness = 1.0
+	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("74726a"); rm.roughness = 1.0
+	Tex.apply(rm, "rock", 0.9)
 	var rock_mm := _mm(rock, rm, rock_x)
 	var bush := SphereMesh.new(); bush.radius = 0.6; bush.height = 1.0; bush.radial_segments = 8; bush.rings = 4
 	var bm2 := StandardMaterial3D.new(); bm2.vertex_color_use_as_albedo = true; bm2.roughness = 0.9
 	bm2.rim_enabled = true; bm2.rim = 0.4
+	Tex.apply(bm2, "needles", 1.2)
 	var bush_mm := _mm(bush, bm2, bush_x, bush_c)
 	# make them all hittable
 	for t in trees:
@@ -391,6 +426,37 @@ func _props() -> void:
 		add_child(bulb)
 
 
+func _maple_street() -> void:
+	var y := height_at(STREET.x, STREET.y)
+	var road := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = Vector3(76, 0.1, 6)
+	road.mesh = bm
+	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("4a4a4e"); rm.roughness = 1.0
+	Tex.apply(rm, "asphalt", 0.3)
+	road.material_override = rm
+	road.position = Vector3(STREET.x, y + 0.02, STREET.y)
+	add_child(road)
+	for hx in HOUSE_X:
+		for side in [-1, 1]:
+			var h := House.new()
+			h.world = self
+			add_child(h)
+			var hz: float = STREET.y + side * 12.0
+			h.global_position = Vector3(hx + randf_range(-1.5, 1.5), height_at(hx, hz), hz)
+			h.rotation.y = 0.0 if side < 0 else PI      # front door faces the street
+			h.stock()
+	var sign := Label3D.new()
+	sign.text = "MAPLE ST"
+	sign.font_size = 64; sign.outline_size = 14
+	sign.modulate = Color("ffffff"); sign.outline_modulate = Color("1a5a2a")
+	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.pixel_size = 0.014
+	sign.position = Vector3(STREET.x - 40, y + 3.4, STREET.y)
+	add_child(sign)
+	for i in 3:
+		_spawn_at("walker", Vector2(STREET.x + randf_range(-30, 30), STREET.y + randf_range(-3, 3)))
+
+
 ## A crashed van or a little shack with the radio part inside, and some zombies around it.
 func _part_spot(a: Dictionary) -> void:
 	var p: Vector2 = a["pos"]
@@ -441,6 +507,7 @@ func _part_spot(a: Dictionary) -> void:
 func _camp_fence() -> void:
 	var r := 17.0
 	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("7a5636"); wood.roughness = 1.0
+	Tex.apply(wood, "planks", 0.9)
 	var n := 34
 	for i in n:
 		var a := TAU * (i + 0.5) / n
@@ -481,6 +548,7 @@ func _camp() -> void:
 		var lc := CylinderMesh.new(); lc.top_radius = 0.22; lc.bottom_radius = 0.22; lc.height = 1.8; lc.radial_segments = 6
 		lg.mesh = lc
 		var lm := StandardMaterial3D.new(); lm.albedo_color = Color("4a3428")
+		Tex.apply(lm, "bark", 1.2)
 		lg.material_override = lm
 		lg.position = p + Vector3(0, y + 0.22, 0)
 		lg.rotation = Vector3(0, randf() * TAU, PI / 2)
@@ -615,6 +683,7 @@ func _environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
+	sky_mat = sm
 	sm.sky_top_color = Color("4a78b0")
 	sm.sky_horizon_color = Color("cfe0ea")
 	sm.ground_horizon_color = Color("7a7060")
@@ -633,10 +702,11 @@ func _environment() -> void:
 	env.glow_enabled = not Game.low_spec
 	env.glow_intensity = 0.9
 	env.glow_bloom = 0.1
+	self.env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.light_color = Color("fff0d8")
 	sun.light_energy = 1.3
 	sun.rotation = Vector3(-0.35, 2.4, 0)
@@ -666,7 +736,8 @@ func _process(delta: float) -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.aggro_range < 30.0:
 			wild += 1
-	if wild >= 10:
+	var cap: int = [6, 10, 16][Game.difficulty] + (4 if daynight and daynight.is_night() else 0)
+	if wild >= cap:
 		return
 	var a := randf() * TAU
 	var r := randf_range(24.0, 40.0)
@@ -704,7 +775,8 @@ func ray_talk() -> Array:
 				"Ray: Mina - girl who works the gas station up the road - she knows radios. Find her first.",
 				"Ray: Take what ammo you need. And aim for the head. Trust me."], func(): _set_quest(1)]
 		1:
-			return [["Ray: Gas station's north-west, past the clearing. Go get Mina."], func(): pass]
+			return [["Ray: Gas station's north-west, past the clearing. Go get Mina.",
+				"Ray: Need supplies? Houses on Maple Street, east of here. Kick the doors in - nobody's coming back for that stuff."], func(): pass]
 		2:
 			return [["Ray: One part's in the crashed news van, just north of camp.",
 				"Ray: The other's in the ranger shack up past the highway, north-east. Watch for the big one there.",
