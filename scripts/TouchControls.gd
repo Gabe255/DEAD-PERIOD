@@ -205,8 +205,8 @@ func _axis(neg: String, pos: String, x: float) -> void:
 
 
 func _process(_d: float) -> void:
-	_draw.visible = active
-	if active:
+	_draw.visible = active and not Game.cutscene   # no buttons over cutscenes
+	if _draw.visible:
 		_draw.queue_redraw()
 
 

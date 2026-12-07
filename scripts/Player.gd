@@ -84,7 +84,7 @@ func _aim_assist(delta: float) -> void:
 	if Game.setting("aim_assist", 1.0) < 0.5 or Game.input_mode == "kb":
 		return
 	var best: Node3D = null
-	var best_a := 0.08
+	var best_a := 0.05      # only enemies right near the crosshair
 	var fwd := forward()
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.dead:
@@ -100,7 +100,7 @@ func _aim_assist(delta: float) -> void:
 		return
 	var tp: Vector3 = best.global_position - cam.global_position
 	var want_yaw := atan2(-tp.x, -tp.z)
-	var k := (3.0 if aiming else 1.2) * delta
+	var k := (1.2 if aiming else 0.45) * delta * Game.setting("aim_assist", 1.0)   # a gentle nudge, not a lock-on
 	yaw = lerp_angle(yaw, want_yaw, k)
 
 

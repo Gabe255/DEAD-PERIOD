@@ -456,14 +456,7 @@ func _make_home(h: House) -> void:
 	bella = Bella3D.new()
 	bella.waiting = true
 	add_child(bella)
-	bella.global_position = h.to_global(Vector3(-1.6, 0.4, -1.2))
-	var note := MeshInstance3D.new()
-	var nb := BoxMesh.new(); nb.size = Vector3(0.3, 0.01, 0.22)
-	note.mesh = nb
-	var nm := StandardMaterial3D.new(); nm.albedo_color = Color("f4f0e0")
-	note.material_override = nm
-	add_child(note)
-	note.global_position = h.to_global(Vector3(1.0, 0.79, 0.2))
+	bella.global_position = h.to_global(Vector3(-4.7, 0.55, -0.2))   # curled up on her bed
 
 
 func _maple_street() -> void:
@@ -480,6 +473,7 @@ func _maple_street() -> void:
 		for side in [-1, 1]:
 			var h := House.new()
 			h.world = self
+			h.home = hx == HOUSE_X[0] and side > 0
 			add_child(h)
 			var hz: float = STREET.y + side * 12.0
 			h.global_position = Vector3(hx + randf_range(-1.5, 1.5), height_at(hx, hz), hz)

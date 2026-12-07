@@ -15,6 +15,7 @@ var crew_hold := false
 var busy := false        # dialogue / crafting open
 var jog := false
 var calm := false
+var cutscene := false   # true while a cutscene plays: touch buttons hide
 var saved: Array = []   # survivors you helped downtown; they live at camp     # the school-day prologue: no bars, no gun buttons         # phones: stick pushed all the way = jog
 var input_mode := "kb"    # kb / pad / touch: which hints and prompts to show
 var low_spec := false     # phones: lighter graphics
@@ -111,6 +112,7 @@ func _bind_inputs() -> void:
 ## Fresh start (from the title screen).
 func new_game() -> void:
 	calm = false
+	cutscene = false
 	hp = max_hp
 	stamina = max_stamina
 	hunger = 100.0

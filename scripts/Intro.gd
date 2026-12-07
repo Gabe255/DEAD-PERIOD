@@ -483,6 +483,7 @@ func _say(who: String, text: String) -> void:
 
 func _process(delta: float) -> void:
 	_skip_lbl.visible = _t >= 0.0
+	Game.cutscene = _t >= 0.0
 	_bars_k = move_toward(_bars_k, 1.0 if _t >= 0.0 else 0.0, delta * 2.0)
 	Cine.set_bars(_bars, _bars_k)
 	if _t < 0.0:
@@ -585,4 +586,5 @@ func _input(e: InputEvent) -> void:
 
 func _end() -> void:
 	set_process(false)
+	Game.cutscene = false
 	get_tree().change_scene_to_file("res://scenes/Main.tscn")

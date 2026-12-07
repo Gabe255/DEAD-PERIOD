@@ -87,7 +87,7 @@ func _process(delta: float) -> bool:
 					if s.id == "tyler": print("tyler prompt: ", s.prompt()); s._saved()
 				print("saved: ", root.get_node("/root/Game").saved)
 				var h = w.home
-				w.player.global_position = h.to_global(Vector3(0, 0.4, 5.5))
+				w.player.global_position = h.to_global(Vector3(3.0, 0.4, 3.2))
 				var d: Vector3 = h.global_position - w.player.global_position
 				w.player.yaw = atan2(-d.x, -d.z)
 				step = 14; t = 0

@@ -230,7 +230,8 @@ func _physics_process(delta: float) -> void:
 			var dur: float = 0.55 if info["role"] != "tank" else 0.75
 			_swing += delta / dur
 			if info["role"] == "zapper":
-				rig.pose_locomotion(_t, 0.0, true, false)   # stands and aims; the shot itself kicks her back
+				if not rig._drive("shoot", _swing):          # rifle up, flash and kick on the shot
+					rig.pose_locomotion(_t, 0.0, true, false)
 			else:
 				rig.pose_attack(_swing_kind, _swing)
 			if _swing >= 0.45 and _swing - delta / dur < 0.45:
@@ -240,7 +241,10 @@ func _physics_process(delta: float) -> void:
 				_cd = float(info["cd"]) * randf_range(0.85, 1.2)
 		else:
 			var flat := Vector2(velocity.x, velocity.z).length()
-			rig.pose_locomotion(_t, clampf(flat / 6.5, 0.0, 1.0), target != null, false)
+			if target and info["role"] == "zapper" and flat < 0.5 and rig.has_anim("aim"):
+				rig._play("aim")                              # in range: rifle up, waiting for the next shot
+			else:
+				rig.pose_locomotion(_t, clampf(flat / 6.5, 0.0, 1.0), target != null, false)
 			_idle_bits(delta, flat)
 	rig.rotation.y = _yaw
 	rig.apply(delta, 18.0)

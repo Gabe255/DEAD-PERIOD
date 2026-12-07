@@ -100,6 +100,8 @@ var _stuck_t := 0.0
 var waiting := false
 var eat_at := Vector3.INF   # walk to this bowl and eat for eat_t seconds
 var eat_t := 0.0   # home alone on Maple Street until Elijah gets there
+var eat_via := Vector3.INF   # a doorway to walk through first on the way to the bowl
+var _crunch_t := 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -122,16 +124,27 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("bark", global_position, 0.0)
 		return
 	if eat_at != Vector3.INF:
-		var to := eat_at - global_position; to.y = 0
-		if to.length() > 0.45:
+		var goal := eat_at if eat_via == Vector3.INF else eat_via
+		var to := goal - global_position; to.y = 0
+		if eat_via != Vector3.INF and to.length() < 0.5:
+			eat_via = Vector3.INF
+		if to.length() > 0.45 or eat_via != Vector3.INF:
 			var d := to.normalized()
 			_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), 1.0 - exp(-10.0 * delta))
 			velocity.x = d.x * 3.5; velocity.z = d.z * 3.5
 			_spr._play("walk")
 		else:
 			velocity.x = 0.0; velocity.z = 0.0
-			_spr._play("sniff")   # head down in the bowl
+			_spr._play("sniff")   # head down in the bowl, bobbing as she chomps
+			_spr.position.y = -absf(sin(_t * 9.0)) * 0.05
+			_tail.rotation.y = sin(_t * 20.0) * 0.8
+			_crunch_t -= delta
+			if _crunch_t <= 0.0:
+				_crunch_t = randf_range(0.35, 0.6)
+				Sfx.play("eat", global_position, -14.0)
 			eat_t -= delta
+			if eat_t <= 0.0:
+				_spr.position.y = 0.0
 			if eat_t <= 0.0:
 				eat_at = Vector3.INF
 		move_and_slide()

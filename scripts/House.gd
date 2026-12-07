@@ -16,11 +16,14 @@ var band := Color("c03028")
 var home := false       # Elijah's house: door unlocked, no zombie, Mom's note
 var door_hp := 60.0     # guns can blow the door open: one shotgun blast, a few pistol shots
 var _wall_mat: StandardMaterial3D
+var dx := 0.0          # front door offset along x
 
 
 func _ready() -> void:
 	if store:
 		W = 7.0; D = 5.0
+	if home:   # Elijah's house: same size and layout as the opening (HomeSet)
+		W = HomeSet.W; D = HomeSet.D; dx = HomeSet.DOOR_X
 	_wall_mat = StandardMaterial3D.new()
 	_wall_mat.albedo_color = Color("a8a49a") if store else SIDING[randi() % SIDING.size()]
 	_wall_mat.roughness = 0.95
@@ -33,13 +36,13 @@ func _ready() -> void:
 	_piece(body, Vector3(t, WALL_H, D), Vector3(-hx, WALL_H * 0.5, 0), _wall_mat.albedo_color, "siding")
 	_piece(body, Vector3(t, WALL_H, D), Vector3(hx, WALL_H * 0.5, 0), _wall_mat.albedo_color, "siding")
 	_piece(body, Vector3(W, WALL_H, t), Vector3(0, WALL_H * 0.5, -hz), _wall_mat.albedo_color, "siding")
-	var side := (W - dw) * 0.5
-	_piece(body, Vector3(side, WALL_H, t), Vector3(-hx + side * 0.5, WALL_H * 0.5, hz), _wall_mat.albedo_color, "siding")
-	_piece(body, Vector3(side, WALL_H, t), Vector3(hx - side * 0.5, WALL_H * 0.5, hz), _wall_mat.albedo_color, "siding")
-	_piece(body, Vector3(dw, WALL_H - 2.2, t), Vector3(0, 2.2 + (WALL_H - 2.2) * 0.5, hz), _wall_mat.albedo_color, "siding")
-	_piece(body, Vector3(2.4, 0.2, 1.6), Vector3(0, 0.1, hz + 0.9), Color("9a9a96"))               # porch step
+	var sl := hx + dx - dw * 0.5; var sr := hx - dx - dw * 0.5
+	_piece(body, Vector3(sl, WALL_H, t), Vector3(-hx + sl * 0.5, WALL_H * 0.5, hz), _wall_mat.albedo_color, "siding")
+	_piece(body, Vector3(sr, WALL_H, t), Vector3(hx - sr * 0.5, WALL_H * 0.5, hz), _wall_mat.albedo_color, "siding")
+	_piece(body, Vector3(dw, WALL_H - 2.2, t), Vector3(dx, 2.2 + (WALL_H - 2.2) * 0.5, hz), _wall_mat.albedo_color, "siding")
+	_piece(body, Vector3(2.4, 0.2, 1.6), Vector3(dx, 0.1, hz + 0.9), Color("9a9a96"))               # porch step
 	# windows (some boarded up)
-	for wx in ([-2.2] if store else [-2.6, 2.6]):
+	for wx in ([-2.2] if store else ([-3.6, 0.2] if home else [-2.6, 2.6])):
 		_piece(null, Vector3(1.3, 1.0, 0.06), Vector3(wx, 1.6, hz + 0.11), Color("3a4a62"))
 		if randf() < 0.5:
 			_piece(null, Vector3(1.5, 0.16, 0.08), Vector3(wx, 1.6, hz + 0.15), Color("7a5a3a"))
@@ -64,6 +67,14 @@ func _ready() -> void:
 		for sx in [-2.0, 0.4]:
 			_piece(body, Vector3(0.6, 1.5, 2.6), Vector3(sx, 0.75, -0.6), Color("8a8a90"))
 		_piece(body, Vector3(1.8, 1.0, 0.7), Vector3(2.4, 0.5, 1.2), Color("6a5a4a"))
+	elif home:
+		var inside := Node3D.new(); inside.position.y = 0.15; add_child(inside)
+		for wall in [[Vector3(0.02, WALL_H, D - 0.4), Vector3(-hx + 0.11, 0, 0)], [Vector3(0.02, WALL_H, D - 0.4), Vector3(hx - 0.11, 0, 0)],
+				[Vector3(W - 0.4, WALL_H, 0.02), Vector3(0, 0, -hz + 0.11)], [Vector3(W - 0.4, WALL_H, 0.02), Vector3(0, 0, hz - 0.11)]]:
+			_piece(null, wall[0], wall[1] + Vector3(0, WALL_H * 0.5 - 0.15, 0), Color("d8c8a8"))   # painted inside
+		HomeSet.build(inside, true)
+		var l := OmniLight3D.new(); l.position = Vector3(0, 2.6, 0); l.light_color = Color("ffe8c8")
+		l.light_energy = 0.7; l.omni_range = 9.0; inside.add_child(l)
 	else:
 		_piece(body, Vector3(2.2, 0.8, 0.9), Vector3(-2.4, 0.45, -2.6), Color("6a4a6a"))   # couch
 		_piece(body, Vector3(1.2, 0.8, 0.7), Vector3(2.6, 0.45, -2.8), Color("7a5a3a"))    # dresser
@@ -86,7 +97,7 @@ func _make_door(dw: float, hz: float) -> void:
 	door = StaticBody3D.new()
 	door.set_meta("house", self)
 	door.collision_layer = 1
-	door.position = Vector3(0, 1.1, hz)
+	door.position = Vector3(dx, 1.1, hz)
 	add_child(door)
 	_piece(door, Vector3(dw - 0.1, 2.2, 0.12), Vector3.ZERO, Color("6a4428"), "planks")
 	var knob := _piece(null, Vector3(0.1, 0.1, 0.1), Vector3(0.45, 0, 0.1), Color("d8b860"))
@@ -94,7 +105,7 @@ func _make_door(dw: float, hz: float) -> void:
 	var dn := Node3D.new()
 	dn.set_script(load("res://scripts/HouseDoor.gd"))
 	dn.set("house", self)
-	dn.position = Vector3(0, 0.0, hz + 0.9)
+	dn.position = Vector3(dx, 0.0, hz + 0.9)
 	add_child(dn)
 
 

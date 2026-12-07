@@ -14,10 +14,10 @@ const CHARS := {
 		"idle": 8, "guard_idle": 8, "walk": 10, "run": 14, "guard_run": 13, "jump": 12,
 		"hurt": 16, "death": 12, "jab": 0, "cross": 0, "hook": 0, "uppercut": 0, "low_kick": 0,
 		"air_kick": 0, "dash": 18, "block": 0, "pockets_out": 8}},
-	"jordan": {"strip": "people/jordan", "fw": 100, "h": 1.85, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
-	"mina": {"strip": "people/mina", "fw": 100, "h": 1.62, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
-	"anna": {"strip": "people/anna", "fw": 100, "h": 1.68, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
-	"ray": {"strip": "people/ray", "fw": 100, "h": 1.82, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
+	"jordan": {"strip": "people/jordan", "fw": 100, "h": 1.85, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12}},
+	"mina": {"strip": "people/mina", "fw": 100, "h": 1.62, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12}},
+	"anna": {"strip": "people/anna", "fw": 100, "h": 1.68, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12}},
+	"ray": {"strip": "people/ray", "fw": 100, "h": 1.82, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12}},
 	"student": {"strip": "people/student", "fw": 100, "h": 1.75, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
 	"rosa": {"strip": "people/rosa", "fw": 100, "h": 1.66, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
 	"dev": {"strip": "people/dev", "fw": 100, "h": 1.78, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
@@ -263,8 +263,8 @@ func _process(delta: float) -> void:
 		elif d < -0.15:
 			_right = false
 		spr.flip_h = not _right
-		if id.begins_with("z_") or cfg.get("front", false):
-			spr.flip_h = false    # zombies and the survivors are drawn facing you
+		if (id.begins_with("z_") or cfg.get("front", false)) and not _anim in ["jab", "cross", "hook", "aim", "shoot"]:
+			spr.flip_h = false    # zombies and the survivors are drawn facing you (except moves that point a way)
 		elif single and id in ["husk", "brute", "mite", "spitter"]:
 			spr.flip_h = _right   # enemy art is drawn facing left
 	# lying down (crew knocked out)

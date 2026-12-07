@@ -200,89 +200,25 @@ func _room(parent: Node3D, size: Vector3, center: Vector3, wall: Color, floor_c:
 func _home() -> void:
 	var r := Node3D.new(); r.position = HOME; add_child(r)
 	_room(r, Vector3(12, 3, 9), Vector3.ZERO, Color("d8c8a8"), Color("8a6a4a"), [["s", 3.0, 1.3]])
-	# daylight through the windows (glowing panes, no extra lights)
-	for wx in [-4.4, 1.0, 4.2]:
-		_box(r, Vector3(1.6, 1.2, 0.05), Vector3(wx, 1.7, -4.42), Color("cfe6ff"), false, 0.9)
-		_box(r, Vector3(1.8, 0.1, 0.12), Vector3(wx, 1.05, -4.38), Color("f0ece0"), false)
-	_box(r, Vector3(0.05, 1.2, 1.6), Vector3(-5.92, 1.7, -1.0), Color("cfe6ff"), false, 0.9)
-	# bedroom wall with a doorway
-	var lav := Color("c8b8e0")
-	_box(r, Vector3(0.15, 3, 3.3), Vector3(-1.5, 1.5, -2.85), lav)
-	_box(r, Vector3(0.15, 3, 3.3), Vector3(-1.5, 1.5, 2.85), lav)
-	_box(r, Vector3(0.15, 0.7, 2.4), Vector3(-1.5, 2.65, 0), lav)
-	# ---- Elijah's room
-	_box(r, Vector3(1.6, 0.45, 2.2), Vector3(-4.8, 0.22, -3.2), Color("5a3a22"))            # bed frame
-	_box(r, Vector3(1.5, 0.15, 2.1), Vector3(-4.8, 0.52, -3.2), Color("3a4a8a"), false)     # blanket
-	_box(r, Vector3(1.0, 0.16, 0.45), Vector3(-4.8, 0.66, -4.0), Color("e8e8f0"), false)    # pillow
-	_box(r, Vector3(0.5, 0.55, 0.45), Vector3(-3.7, 0.27, -4.1), Color("6a4a30"))           # nightstand
-	_box(r, Vector3(0.18, 0.3, 0.18), Vector3(-3.7, 0.7, -4.1), Color("ffe0a0"), false, 1.2) # lamp
-	_box(r, Vector3(1.4, 0.8, 0.7), Vector3(-2.5, 0.4, -4.0), Color("6a4a30"))              # desk
-	_box(r, Vector3(0.7, 0.45, 0.05), Vector3(-2.5, 1.12, -4.25), Color("202028"), false)
-	_box(r, Vector3(0.62, 0.36, 0.02), Vector3(-2.5, 1.12, -4.22), Color("5ab0ff"), false, 1.0)   # monitor glow
-	_box(r, Vector3(0.5, 0.5, 0.5), Vector3(-2.5, 0.25, -3.3), Color("2a2a30"))             # chair
-	_box(r, Vector3(1.0, 1.0, 0.5), Vector3(-5.6, 0.5, 1.5), Color("7a5a3a"))               # dresser
-	_box(r, Vector3(0.9, 0.12, 0.7), Vector3(-4.2, 0.06, -0.6), Color("4a5a3a"), false)     # clothes on the floor
-	_box(r, Vector3(0.35, 0.08, 0.25), Vector3(-3.6, 0.05, 0.3), Color("e0e0e0"), false)    # sneakers
-	_box(r, Vector3(2.2, 0.02, 1.6), Vector3(-3.8, 0.01, -1.6), Color("2a6a8a"), false)     # rug
-	_box(r, Vector3(1.2, 0.9, 0.04), Vector3(-4.8, 1.9, -4.43), Color("f0e8d0"), false)     # poster
-	_label(r, "HOLLOWBROOK\nHAWKS", Vector3(-4.8, 1.9, -4.36), 40, Color("c83030"))
-	_box(r, Vector3(0.8, 1.0, 0.04), Vector3(-5.93, 1.7, 2.6), Color("1a1a2a"), false)     # game poster
-	_label(r, "SPACE\nRAIDERS 3", Vector3(-5.86, 1.7, 2.6), 30, Color("ffd040"), PI * 0.5)
+	HomeSet.build(r, false)
 	var pack := _box(r, Vector3(0.4, 0.45, 0.25), Vector3(-2.0, 1.02, -4.0), Color("2a6a4a"), false)
 	_usable(r, Vector3(-2.0, 0.9, -3.6), "E  Grab your backpack", func():
 		pack.visible = false
 		_check("pack", "Got your backpack."))
-	# ---- living room
-	_box(r, Vector3(4.0, 0.02, 3.0), Vector3(1.8, 0.01, -1.6), Color("8a3a3a"), false)      # rug
-	_box(r, Vector3(2.4, 0.45, 0.9), Vector3(1.8, 0.22, -0.4), Color("6a4a6a"))             # couch
-	_box(r, Vector3(2.4, 0.5, 0.25), Vector3(1.8, 0.7, -0.0), Color("5a3a5a"), false)       # couch back
-	for cx in [0.75, 2.85]:
-		_box(r, Vector3(0.3, 0.55, 0.9), Vector3(cx, 0.4, -0.4), Color("5a3a5a"), false)    # arms
-	_box(r, Vector3(1.2, 0.4, 0.6), Vector3(1.8, 0.2, -1.8), Color("7a5a3a"))               # coffee table
-	_box(r, Vector3(0.3, 0.1, 0.2), Vector3(1.6, 0.45, -1.8), Color("202020"), false)       # remote
-	_box(r, Vector3(1.8, 0.5, 0.5), Vector3(1.8, 0.25, -4.1), Color("5a4030"))              # TV stand
-	_box(r, Vector3(1.8, 1.0, 0.1), Vector3(1.8, 1.35, -4.2), Color("101014"), false)       # TV
 	_tv(r, Vector3(1.8, 1.35, -4.14), Vector2(1.66, 0.86))
-	_box(r, Vector3(1.0, 2.0, 0.4), Vector3(-0.8, 1.0, -4.2), Color("6a4a30"))              # bookshelf
-	for i in 8:
-		_box(r, Vector3(0.1, 0.32, 0.25), Vector3(-1.2 + i * 0.11, 0.62 + (i % 2) * 0.7, -4.05),
-			[Color("a03030"), Color("3050a0"), Color("d0a030"), Color("308050")][i % 4], false)
-	_box(r, Vector3(0.35, 0.4, 0.35), Vector3(-0.9, 0.2, 3.9), Color("8a5a3a"))             # plant pot
-	_box(r, Vector3(0.6, 0.7, 0.6), Vector3(-0.9, 0.75, 3.9), Color("3a7a3a"), false)
-	_box(r, Vector3(0.08, 1.6, 0.08), Vector3(3.6, 0.8, -0.2), Color("2a2a2a"), false)     # floor lamp
-	_box(r, Vector3(0.4, 0.3, 0.4), Vector3(3.6, 1.7, -0.2), Color("ffe8c0"), false, 1.0)
-	for i in 3:   # family photos
-		_box(r, Vector3(0.45, 0.35, 0.03), Vector3(-1.42, 1.8 + (i % 2) * 0.3, 1.2 + i * 0.6), Color("d0b070"), false)
-		_box(r, Vector3(0.37, 0.27, 0.02), Vector3(-1.4, 1.8 + (i % 2) * 0.3, 1.2 + i * 0.6), Color("8aa0c0"), false)
-	# ---- kitchen
-	_box(r, Vector3(3.0, 0.95, 0.8), Vector3(4.4, 0.47, -4.0), Color("e8e0d0"))             # counter
-	_box(r, Vector3(3.0, 0.06, 0.82), Vector3(4.4, 0.97, -4.0), Color("4a4a50"), false)     # countertop
-	_box(r, Vector3(3.0, 0.8, 0.45), Vector3(4.4, 2.2, -4.2), Color("d8d0c0"), false)       # cabinets
-	_box(r, Vector3(0.6, 0.05, 0.5), Vector3(4.0, 1.0, -4.0), Color("a0a8b0"), false)       # sink
-	_box(r, Vector3(0.7, 0.04, 0.6), Vector3(5.4, 1.0, -4.0), Color("1a1a1a"), false)       # stove top
-	_box(r, Vector3(0.12, 0.14, 0.12), Vector3(3.3, 1.07, -3.9), Color("c83a3a"), false)    # Mom's coffee mug
-	_box(r, Vector3(0.9, 1.9, 0.8), Vector3(5.4, 0.95, -1.6), Color("dcdcdc"))              # fridge
-	_label(r, "Dentist Tues 4pm\nBUY DOG FOOD", Vector3(4.92, 1.3, -1.6), 22, Color("202020"), -PI * 0.5)
-	_box(r, Vector3(0.02, 0.5, 0.6), Vector3(4.94, 1.3, -1.6), Color("fff8c0"), false)
-	_box(r, Vector3(1.2, 0.06, 0.9), Vector3(4.2, 0.75, 1.2), Color("8a6a46"), false)       # kitchen table
-	_box(r, Vector3(0.1, 0.72, 0.1), Vector3(4.2, 0.36, 1.2), Color("6a4a30"))
-	for cz in [0.4, 2.0]:
-		_box(r, Vector3(0.45, 0.45, 0.45), Vector3(4.2, 0.22, cz), Color("6a4a30"))
-	_box(r, Vector3(0.3, 0.02, 0.22), Vector3(4.0, 0.79, 1.3), Color("f4f0e0"), false)     # mail
-	# ---- front door corner: shoes, coat hooks, mat
-	_box(r, Vector3(1.2, 0.02, 0.7), Vector3(3.0, 0.01, 3.9), Color("6a5a3a"), false)
-	_box(r, Vector3(0.9, 0.08, 0.06), Vector3(4.6, 1.7, 4.42), Color("3a2a1a"), false)
-	_box(r, Vector3(0.5, 0.8, 0.12), Vector3(4.4, 1.3, 4.36), Color("3a5a8a"), false)       # Mom's jacket
-	# Bella's bowl
-	_box(r, Vector3(0.4, 0.12, 0.4), Vector3(3.6, 0.06, -2.6), Color("c83030"), false)
 	var food := _box(r, Vector3(0.3, 0.05, 0.3), Vector3(3.6, 0.12, -2.6), Color("7a5030"), false)
 	food.visible = false
 	_usable(r, Vector3(3.6, 0.5, -2.6), "E  Feed Bella", func():
 		food.visible = true
 		Sfx.ui("eat", -6.0)
 		if is_instance_valid(bella):
-			bella.eat_at = HOME + Vector3(3.6, 0, -2.1)
-			bella.eat_t = 6.0
+			bella.eat_at = HOME + Vector3(3.6, 0, -2.15)
+			bella.eat_t = 7.0
+			if bella.global_position.x < HOME.x - 1.5:   # she's in the bedroom: out the door first
+				bella.eat_via = HOME + Vector3(-1.2, 0, 0)
+			var shrink := food.create_tween()
+			shrink.tween_interval(2.5)
+			shrink.tween_property(food, "scale", Vector3(0.15, 0.4, 0.15), 6.0)
 		_check("feed", "Bella's eating."))
 	# Mom at the counter, keys in hand, about to leave for her shift
 	_mom = _person(r, "mom", Vector3(3.3, 0, -3.2), "talk")
@@ -290,36 +226,10 @@ func _home() -> void:
 	_light(r, Vector3(-4, 2.7, -2), Color("ffe8c8"), 0.8, 6.0)
 	_door = _usable(r, Vector3(3.0, 1.0, 4.1), "E  Catch the bus", func(): _to_bus())
 	_door.enabled = false
-	# ---- more of Elijah's room
-	_box(r, Vector3(1.4, 1.8, 0.35), Vector3(-3.4, 0.9, 4.25), Color("6a4a30"))            # shelf on the south wall
-	for i in 3:
-		_box(r, Vector3(1.3, 0.03, 0.3), Vector3(-3.4, 0.5 + i * 0.5, 4.05), Color("4a3020"), false)
-	_box(r, Vector3(0.12, 0.3, 0.12), Vector3(-3.8, 1.17, 4.05), Color("e8c040"), false, 0.3)        # little league trophy
-	_box(r, Vector3(0.35, 0.22, 0.25), Vector3(-3.0, 1.62, 4.08), Color("ffffff"), false)            # sneaker box
-	_box(r, Vector3(0.2, 0.15, 0.03), Vector3(-3.3, 0.6, 4.0), Color("d0b070"), false)               # photo: Elijah + Jordan, age 3
-	_box(r, Vector3(0.5, 0.08, 0.3), Vector3(-2.8, 0.84, -3.75), Color("1a1a1a"), false)             # game console
-	_box(r, Vector3(0.16, 0.05, 0.1), Vector3(-2.2, 0.83, -3.7), Color("2a2a2a"), false)             # controller
-	_box(r, Vector3(0.22, 0.2, 0.08), Vector3(-3.05, 0.92, -4.1), Color("c83030"), false)            # headphones
-	_box(r, Vector3(0.3, 0.3, 0.04), Vector3(-3.2, 2.35, -4.42), Color("f0f0f0"), false)             # wall clock
-	_box(r, Vector3(0.02, 0.12, 0.02), Vector3(-3.2, 2.38, -4.39), Color("101010"), false)
-	_box(r, Vector3(1.2, 1.0, 0.03), Vector3(-1.95, 2.0, -4.43), Color("2a3a6a"), false)            # corkboard + photos
-	for i in 5:
-		_box(r, Vector3(0.18, 0.13, 0.01), Vector3(-2.4 + (i % 3) * 0.4, 2.2 - (i / 3) * 0.35, -4.41),
-			[Color("e8d8b0"), Color("a0c8e8"), Color("e8a0a0")][i % 3], false)
-	for i in 9:   # string lights along the top of the wall
-		_box(r, Vector3(0.07, 0.07, 0.07), Vector3(-5.6 + i * 0.5, 2.78 - (i % 2) * 0.06, -4.38),
-			[Color("ffd080"), Color("ff80a0"), Color("80d0ff")][i % 3], false, 2.0)
-	_box(r, Vector3(1.2, 0.18, 0.8), Vector3(-4.7, 0.09, -0.2), Color("8a6a4a"), false)              # Bella's dog bed
-	_box(r, Vector3(1.0, 0.1, 0.6), Vector3(-4.7, 0.2, -0.2), Color("c84a4a"), false)
-	_box(r, Vector3(0.24, 0.24, 0.24), Vector3(-2.2, 0.12, 1.9), Color("e07020"), false)            # basketball
-	_box(r, Vector3(0.5, 0.5, 0.4), Vector3(-5.6, 0.25, 3.6), Color("a09070"))                      # laundry basket
-	_box(r, Vector3(0.45, 0.2, 0.35), Vector3(-5.6, 0.55, 3.6), Color("4a6a9a"), false)
-	_box(r, Vector3(0.08, 2.1, 1.0), Vector3(-5.9, 1.05, 0.5), Color("e8e0d0"), false)               # closet door
-	_box(r, Vector3(0.04, 0.1, 0.04), Vector3(-5.84, 1.0, 0.15), Color("c0c0c0"), false)
-	for cz in [-1.95, -0.05]:   # curtains on the side window
-		_box(r, Vector3(0.05, 1.5, 0.3), Vector3(-5.88, 1.75, cz), Color("3a4a8a"), false)
 	# ---- the front yard and street out the door
-	_box(r, Vector3(40, 0.1, 30), Vector3(0, -0.05, 18), Color("5a8a4a"), true)                       # lawn
+	var lawn := _box(r, Vector3(40, 0.1, 30), Vector3(0, -0.05, 18), Color("5a8a4a"), true)          # lawn
+	var lm := StandardMaterial3D.new(); lm.albedo_color = Color("6a9a52"); Tex.apply(lm, "grass", 1.0)
+	lawn.material_override = lm
 	_box(r, Vector3(40, 0.12, 4.5), Vector3(0, -0.02, 16), Color("3e3e44"), false)                    # street
 	for i in 8:
 		_box(r, Vector3(1.6, 0.13, 0.15), Vector3(-17 + i * 5, -0.01, 16), Color("e8d040"), false)    # center line
@@ -365,19 +275,37 @@ func _home() -> void:
 			_box(r, Vector3(1.3, 1.0, 0.05), Vector3(hx + wx, 1.9, 19.98), Color("cfe6ff"), false, 0.3)
 
 
-## A leafy tree: trunk, two branches, three overlapping canopy blobs.
+## A leafy tree: bark trunk that narrows, a few branches, and a full crown of a dozen leaf clusters
+## in different greens (darker inside, lighter where the sun hits the top).
 func _tree(parent: Node3D, at: Vector3, h: float) -> void:
-	var tr := Color("5a4030")
-	_box(parent, Vector3(0.35, h * 0.6, 0.35), at + Vector3(0, h * 0.3, 0), tr, true)
-	var br := _box(parent, Vector3(0.14, h * 0.3, 0.14), at + Vector3(0.45, h * 0.55, 0), tr, false)
-	br.rotation.z = -0.7
-	var br2 := _box(parent, Vector3(0.12, h * 0.25, 0.12), at + Vector3(-0.35, h * 0.62, 0.2), tr, false)
-	br2.rotation.z = 0.6
-	var g1 := Color("3a6a2e"); var g2 := Color("4a7a34"); var g3 := Color("2e5a26")
-	_blob(parent, at + Vector3(0, h * 0.72, 0), Vector3(2.4, 1.9, 2.4) * (h / 5.5), g1)
-	_blob(parent, at + Vector3(0.8, h * 0.62, 0.4), Vector3(1.6, 1.3, 1.6) * (h / 5.5), g2)
-	_blob(parent, at + Vector3(-0.7, h * 0.66, -0.5), Vector3(1.7, 1.4, 1.7) * (h / 5.5), g3)
-	_blob(parent, at + Vector3(0.2, h * 0.9, 0.1), Vector3(1.5, 1.2, 1.5) * (h / 5.5), g2)
+	var bark := StandardMaterial3D.new(); bark.albedo_color = Color("6a4a34")
+	Tex.apply(bark, "bark", 1.5)
+	var t1 := _box(parent, Vector3(0.45, h * 0.4, 0.45), at + Vector3(0, h * 0.2, 0), Color.WHITE, true)
+	t1.material_override = bark
+	var t2 := _box(parent, Vector3(0.32, h * 0.32, 0.32), at + Vector3(0.05, h * 0.52, 0), Color.WHITE, false)
+	t2.material_override = bark; t2.rotation.z = -0.08
+	for k in 3:   # branches reaching into the crown
+		var ang := k * TAU / 3.0 + randf()
+		var br := _box(parent, Vector3(0.13, h * 0.28, 0.13), at + Vector3(cos(ang) * 0.4, h * 0.6, sin(ang) * 0.4), Color.WHITE, false)
+		br.material_override = bark
+		br.rotation = Vector3(sin(ang) * 0.7, 0, -cos(ang) * 0.7)
+	for k in 4:   # roots
+		var ra := k * TAU / 4.0 + 0.4
+		var rt := _box(parent, Vector3(0.5, 0.14, 0.16), at + Vector3(cos(ra) * 0.35, 0.05, sin(ra) * 0.35), Color.WHITE, false)
+		rt.material_override = bark; rt.rotation.y = -ra
+	var cy := h * 0.74
+	var R := h * 0.3
+	_blob(parent, at + Vector3(0, cy, 0), Vector3(1.6, 1.3, 1.6) * R, Color("2a4a22"))   # dark core
+	var greens := [Color("3a6a2e"), Color("4a7a34"), Color("2e5a26"), Color("5a8a3a"), Color("447234")]
+	for k in 13:
+		var th := randf() * TAU
+		var ph := randf_range(-0.35, 1.2)          # mostly upper half
+		var off := Vector3(cos(th) * cos(ph), sin(ph) * 0.8, sin(th) * cos(ph)) * R * 0.85
+		var sz := randf_range(0.55, 0.85) * R
+		var c: Color = greens[randi() % greens.size()]
+		if off.y > R * 0.4:
+			c = c.lightened(0.12)                   # sunlit top
+		_blob(parent, at + Vector3(0, cy, 0) + off, Vector3(sz, sz * 0.85, sz), c)
 
 
 func _blob(parent: Node3D, at: Vector3, sz: Vector3, c: Color) -> void:
@@ -386,7 +314,9 @@ func _blob(parent: Node3D, at: Vector3, sz: Vector3, c: Color) -> void:
 	mi.mesh = sm
 	mi.scale = sz
 	mi.position = at
+	mi.rotation.y = randf() * TAU
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 1.0
+	Tex.apply(m, "needles", 2.0)
 	mi.material_override = m
 	parent.add_child(mi)
 
@@ -595,10 +525,8 @@ func _hall() -> void:
 	_box(r, Vector3(0.6, 0.08, 0.6), Vector3(4.0, 0.47, 2.0), Color("7a5a3a"), false)
 	_box(r, Vector3(1.8, 0.45, 0.5), Vector3(4.0, 0.22, 2.0), Color("7a5a3a"))             # bench
 	# posters, each on its own backing, text well off the paper
-	_box(r, Vector3(1.4, 0.6, 0.02), Vector3(-6, 2.55, -2.06), Color("f8f0d8"), false)
-	_label(r, "FLU SEASON!\nWash your hands\nCover your cough", Vector3(-6, 2.55, -1.98), 30, Color("c02020"))
-	_box(r, Vector3(1.6, 0.5, 0.02), Vector3(-11, 2.6, 2.06), Color("2a6a3a"), false)
-	_label(r, "HOMECOMING\nFRI 7PM", Vector3(-11, 2.6, 1.98), 30, Color("f0f0f0"), PI)
+	_poster(r, "flu", Vector3(-6, 2.55, -2.04), Vector2(1.3, 0.68), 0.0)
+	_poster(r, "homecoming", Vector3(-11, 2.6, 2.04), Vector2(1.2, 0.75), PI)
 	_box(r, Vector3(1.2, 0.5, 0.02), Vector3(1.5, 2.6, 2.06), Color("f0d040"), false)
 	_label(r, "ROBOTICS CLUB\nRm 114", Vector3(1.5, 2.6, 1.98), 26, Color("202020"), PI)
 	# nurse's office door with a line of kids waiting
@@ -649,6 +577,19 @@ func _play_music(n: String, vol: float) -> void:
 	_music.volume_db = -40.0
 	_music.play()
 	create_tween().tween_property(_music, "volume_db", vol, 2.0)
+
+
+## One school lunch on a tray at `at` (tray top).
+func _tray_food(parent: Node3D, at: Vector3) -> void:
+	_box(parent, Vector3(0.14, 0.04, 0.1), at + Vector3(-0.1, 0.02, -0.04), Color("6a3a22"), false)   # mystery meat
+	_box(parent, Vector3(0.15, 0.015, 0.11), at + Vector3(-0.1, 0.045, -0.04), Color("8a5a2a"), false) # gravy
+	_box(parent, Vector3(0.08, 0.06, 0.06), at + Vector3(0.1, 0.03, -0.06), Color("c82020"), false)   # fry box
+	for k in 4:
+		_box(parent, Vector3(0.012, 0.07, 0.012), at + Vector3(0.08 + k * 0.014, 0.07, -0.06), Color("f0c040"), false)
+	_box(parent, Vector3(0.08, 0.05, 0.08), at + Vector3(-0.12, 0.025, 0.08), Color("d8a060"), false)   # roll
+	_box(parent, Vector3(0.055, 0.1, 0.055), at + Vector3(0.12, 0.05, 0.08), Color("f4f4f4"), false)    # milk carton
+	_box(parent, Vector3(0.056, 0.03, 0.056), at + Vector3(0.12, 0.07, 0.08), Color("3a6ac8"), false)
+	_box(parent, Vector3(0.06, 0.05, 0.06), at + Vector3(0.0, 0.025, 0.09), Color("c83030"), false)    # apple
 
 
 ## A printed poster (assets/posters/<n>.png) flat on a wall; rot = which way it faces.
@@ -757,14 +698,21 @@ func _cafeteria() -> void:
 	# trays and drinks on the crew's table and the next one over
 	for k in 3:
 		_box(r, Vector3(0.45, 0.04, 0.32), Vector3(-0.8 + k * 0.8, 0.82, 1.3), Color("c86a3a"), false)
-		_box(r, Vector3(0.08, 0.14, 0.08), Vector3(-0.6 + k * 0.8, 0.9, 1.35), Color("f0f0f0"), false)
 	_box(r, Vector3(0.45, 0.04, 0.32), Vector3(-4.4, 0.82, 1.3), Color("c86a3a"), false)
+	# lunch on every tray: mystery meat, fries, a roll, a milk carton (Jordan's has extra fries)
+	for tp in [Vector3(-0.8, 0.84, 1.3), Vector3(0.0, 0.84, 1.3), Vector3(0.8, 0.84, 1.3), Vector3(-4.4, 0.84, 1.3)]:
+		_tray_food(r, tp)
+	for k in 6:   # Jordan's extra fries spilling over
+		var fr := _box(r, Vector3(0.02, 0.02, 0.1), Vector3(0.62 + k * 0.03, 0.87, 1.18 + (k % 2) * 0.03), Color("f0c040"), false)
+		fr.rotation.y = k * 0.5
 	# serving line along the north wall, lunch lady behind it
 	_box(r, Vector3(7.0, 1.0, 0.9), Vector3(0, 0.5, -6.6), Color("a8a8b0"))
 	_box(r, Vector3(7.0, 0.05, 1.0), Vector3(0, 1.02, -6.6), Color("d8d8e0"), false)
 	_box(r, Vector3(7.0, 0.04, 0.6), Vector3(0, 1.6, -6.4), Color("e8f4ff"), false, 0.3)   # sneeze guard
 	for k in 5:
-		_box(r, Vector3(1.0, 0.1, 0.6), Vector3(-2.6 + k * 1.3, 1.06, -6.7), Color("e0a050") if k % 2 else Color("8a6a40"), false)
+		_box(r, Vector3(1.0, 0.1, 0.6), Vector3(-2.6 + k * 1.3, 1.06, -6.7), Color("b8bcc4"), false)   # steel pan
+		_box(r, Vector3(0.9, 0.04, 0.5), Vector3(-2.6 + k * 1.3, 1.12, -6.7),
+			[Color("6a3a22"), Color("f0c040"), Color("e8e0c8"), Color("4a8a3a"), Color("d86a30")][k], false)   # meat, fries, mash, peas, carrots
 	_person(r, "lunch", Vector3(-1.0, 0, -7.5), "idle")
 	_box(r, Vector3(20, 2.0, 0.1), Vector3(0, 1.0, -7.92), Color("d0e0d0"), false)         # tiled back wall
 	_box(r, Vector3(6.0, 0.6, 0.03), Vector3(0, 2.6, -7.88), Color("f0f0e0"), false)
@@ -863,7 +811,8 @@ func _auto_tour() -> void:
 
 
 func _process(delta: float) -> void:
-	_bars_k = move_toward(_bars_k, 1.0 if _stage in ["bus", "lunch"] else 0.0, delta * 2.0)
+	Game.cutscene = _stage in ["bus", "lunch"]
+	_bars_k = move_toward(_bars_k, 1.0 if Game.cutscene else 0.0, delta * 2.0)
 	Cine.set_bars(_bars, _bars_k)
 	_skip_lbl.visible = _stage in ["bus", "lunch"]
 	# queued lines while you walk around
@@ -970,6 +919,7 @@ func _end_cut() -> void:
 
 func _finish() -> void:
 	Game.calm = false
+	Game.cutscene = false
 	Engine.set_meta("to_class", true)
 	get_tree().change_scene_to_file("res://scenes/Intro.tscn")
 
