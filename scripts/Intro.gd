@@ -26,7 +26,7 @@ var _skip_story := false
 ## [time, kind, who, line / value]. "look" turns Elijah's head (yaw in radians, + = left).
 const BEATS := [
 	[0.3, "look", "", "-0.55"],
-	[0.6, "sub", "Jordan", "Yo, Elijah. Wake up. It's third period, not nap period."],
+	[0.6, "sub", "Jordan", "Yo, Elijah. Wake up. It's fifth period, not nap period."],
 	[4.2, "sub", "Elijah", "Same thing if you do it right."],
 	[6.8, "sub", "Jordan", "Bro been tired since we was three. I would know. I was there."],
 	[10.4, "sub", "Elijah", "And you been annoying since we was three."],
@@ -57,14 +57,15 @@ const BEATS := [
 	[54.2, "bang", "", ""],
 	[54.6, "fade", "", ""],
 	[56.6, "caption", "", "Behind the school, everybody stopped running at once."],
-	[60.0, "sub", "Jordan", "Ray's camp. The old ranger out past the highway. He's got a radio. We meet there."],
-	[65.0, "sub", "Mina", "My uncle's gas station is on the way. I'll grab supplies and catch up."],
-	[69.4, "sub", "Jordan", "I gotta get my little sister from the middle school. Anna's coming with me."],
-	[74.0, "sub", "Anna", "...Be careful, Elijah."],
-	[76.8, "sub", "Elijah", "I gotta get Bella first. My mom's not picking up."],
-	[80.6, "caption", "", "Elijah ran home. Bella was waiting at the door.\nHis dad's old pistol was still in the closet."],
-	[86.0, "title", "", ""],
-	[91.0, "end", "", ""],
+	[59.6, "sub", "Jordan", "Okay. OKAY. What do we do? Somebody say something smart."],
+	[63.6, "sub", "Mina", "Phones are dead. No bars. Everybody in town is calling at once."],
+	[67.6, "sub", "Elijah", "Bella's home by herself. I'm not leaving her. Maple Street's on the way out of town."],
+	[72.4, "sub", "Jordan", "Then we ALL go. Nobody splits up. I seen enough movies, bro."],
+	[76.6, "sub", "Anna", "...Your neighbor. Ray. The camp out in the woods. He has a radio."],
+	[80.6, "sub", "Elijah", "Bet. Bella first, then Ray's. Stay close."],
+	[84.0, "caption", "", "The school cop's car was empty, door wide open.\nHis spare pistol was still on the seat."],
+	[89.4, "title", "", ""],
+	[94.4, "end", "", ""],
 ]
 
 
@@ -77,7 +78,10 @@ func _ready() -> void:
 	_music.bus = "Music"
 	add_child(_music)
 	_music.play()
-	if Engine.has_meta("autoplay"):
+	if Engine.has_meta("to_class"):
+		Engine.remove_meta("to_class")
+		_begin_class()
+	elif Engine.has_meta("autoplay"):
 		_start(1)
 
 
@@ -145,7 +149,7 @@ func _classroom() -> void:
 	_box(room, Vector3(4.4, 1.4, 0.06), Vector3(-0.6, 1.7, -4.44), Color("f4f4f0"))
 	_box(room, Vector3(4.6, 0.08, 0.14), Vector3(-0.6, 0.98, -4.4), Color("8a8a8a"))
 	var wb := Label3D.new()
-	wb.text = "Ms. Carter - 3rd period\nFREE PERIOD!! read quietly\nback in 20 min"
+	wb.text = "Ms. Carter - 5th period\nFREE PERIOD!! read quietly\nback in 20 min"
 	wb.font_size = 36; wb.pixel_size = 0.005
 	wb.modulate = Color("2a4ab0"); wb.outline_size = 0
 	wb.position = Vector3(-0.6, 1.75, -4.4)
@@ -379,6 +383,14 @@ func _start(diff: int) -> void:
 		return
 	Game.settings["seen_warning"] = 1.0
 	Game.save_settings()
+	if not Engine.has_meta("autoplay"):
+		get_tree().change_scene_to_file("res://scenes/Prologue.tscn")   # the school day starts at home
+		return
+	_begin_class()
+
+
+## The classroom scene: straight after the prologue (or right away in tests).
+func _begin_class() -> void:
 	_warn.visible = false
 	_t = 0.0
 	_music.stop()

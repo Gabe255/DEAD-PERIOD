@@ -5,6 +5,8 @@ extends CharacterBody3D
 ## If they go down, help them up (E) or they get back up on their own.
 
 const PEOPLE := {
+	"jordan": {"name": "Jordan", "role": "tank", "dmg": 20.0, "cd": 0.9, "hp": 120.0, "lines": []},
+	"anna": {"name": "Anna", "role": "zapper", "dmg": 9.0, "cd": 1.2, "hp": 80.0, "lines": []},
 	"ray": {"name": "Ray", "role": "camp", "dmg": 0.0, "cd": 9.0, "hp": 130.0, "lines": []},
 	"mina": {"name": "Mina", "role": "zapper", "dmg": 16.0, "cd": 0.8, "hp": 90.0,
 		"lines": ["Mina: Whoa whoa - don't shoot! It's me!",
@@ -99,6 +101,16 @@ func interact(_p: Node) -> void:
 			_join()
 	elif down:
 		_get_up(0.6)
+
+
+## Already with you when the game starts (the escape from school): no toast, no sound.
+func start_joined() -> void:
+	recruited = true
+	Game.recruited[id] = true
+	slot = Game.recruited.size() - 1
+	add_to_group("allies")
+	_hurtbox.collision_layer = 8
+	_tag.modulate = Color("a8ffcf")
 
 
 func _join() -> void:

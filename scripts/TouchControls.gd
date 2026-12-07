@@ -59,6 +59,8 @@ func _visible_button(b: Array) -> bool:
 	var a: String = b[0]
 	if Game.busy:
 		return a == "interact"
+	if Game.calm and not a in ["interact", "pause", "sprint", "jump"]:
+		return false
 	match a:
 		"interact":
 			var p: Node = get_tree().get_first_node_in_group("player")

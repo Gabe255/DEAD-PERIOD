@@ -13,7 +13,9 @@ var hunger := 100.0
 var weapon_level := 0
 var crew_hold := false
 var busy := false        # dialogue / crafting open
-var jog := false         # phones: stick pushed all the way = jog
+var jog := false
+var calm := false
+var saved: Array = []   # survivors you helped downtown; they live at camp     # the school-day prologue: no bars, no gun buttons         # phones: stick pushed all the way = jog
 var input_mode := "kb"    # kb / pad / touch: which hints and prompts to show
 var low_spec := false     # phones: lighter graphics
 var recruited := {}
@@ -114,6 +116,7 @@ func new_game() -> void:
 	inventory = {}
 	weapon_level = 0
 	recruited = {}
+	saved = []
 	crew_hold = false
 	busy = false
 	Engine.time_scale = 1.0

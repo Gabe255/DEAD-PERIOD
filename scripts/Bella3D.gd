@@ -97,6 +97,7 @@ func _sph(p: Node3D, r: float, pos: Vector3, c: Color) -> MeshInstance3D:
 
 
 var _stuck_t := 0.0
+var waiting := false   # home alone on Maple Street until Elijah gets there
 
 
 func _physics_process(delta: float) -> void:
@@ -109,6 +110,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_on_floor():
 		velocity.y -= 24.0 * delta
+	if waiting:
+		velocity.x = 0.0; velocity.z = 0.0
+		move_and_slide()
+		var dp := player.global_position - global_position
+		_spr._play("bark" if dp.length() < 14.0 and fmod(_t, 2.0) < 0.4 else "lie")
+		if dp.length() < 14.0 and _bark_cd <= 0.0:
+			_bark_cd = 2.0
+			Sfx.play("bark", global_position, 0.0)
+		return
 	if Input.is_action_just_pressed("bella"):
 		_sic()
 	if target and (not is_instance_valid(target) or target.dead):

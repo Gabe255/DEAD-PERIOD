@@ -11,6 +11,9 @@ var world: Node
 var door: StaticBody3D
 var broken := false
 var store := false      # the gas station shop: flat roof, shelves, more supplies, no zombie inside
+var store_name := "MART"
+var band := Color("c03028")
+var home := false       # Elijah's house: door unlocked, no zombie, Mom's note
 var door_hp := 60.0     # guns can blow the door open: one shotgun blast, a few pistol shots
 var _wall_mat: StandardMaterial3D
 
@@ -44,9 +47,9 @@ func _ready() -> void:
 	_piece(null, Vector3(0.06, 1.0, 1.3), Vector3(hx + 0.11, 1.6, 0), Color("3a4a62"))
 	if store:
 		_piece(null, Vector3(W + 0.6, 0.35, D + 0.6), Vector3(0, WALL_H + 0.17, 0), Color("6a6660"))   # flat roof
-		_piece(null, Vector3(W, 0.5, 0.1), Vector3(0, WALL_H - 0.35, hz + 0.12), Color("c03028"))    # red band
+		_piece(null, Vector3(W, 0.5, 0.1), Vector3(0, WALL_H - 0.35, hz + 0.12), band)    # color band
 		var sg := Label3D.new()
-		sg.text = "MART"
+		sg.text = store_name
 		sg.font_size = 48; sg.outline_size = 8; sg.pixel_size = 0.006
 		sg.modulate = Color("ffe8c0"); sg.outline_modulate = Color("401008")
 		sg.position = Vector3(0, WALL_H - 0.35, hz + 0.2)
@@ -109,7 +112,7 @@ func stock() -> void:
 	if randf() < 0.45:
 		var m: String = ["bat", "bat", "crowbar", "machete"][randi() % 4]
 		Loot.place(get_parent(), to_global(spots[n % spots.size()]), "melee:" + m)
-	if not store and randf() < [0.2, 0.35, 0.55][Game.difficulty]:
+	if not store and not home and randf() < [0.2, 0.35, 0.55][Game.difficulty]:
 		var z = Zombie3D.new().setup("walker")
 		get_parent().add_child(z)
 		z.global_position = to_global(Vector3(0, 0.5, -1.0))
@@ -125,6 +128,14 @@ func shoot_door(dmg: float, by: Node) -> void:
 		kick_in(by, true)
 	else:
 		Sfx.play("creak", door.global_position, -4.0)
+
+
+## Unlocked: swing the door open quietly (your own house).
+func open_door() -> void:
+	broken = true
+	door.collision_layer = 0
+	door.rotation.y = -1.4
+	door.position += Vector3(-0.6, 0, 0.6)
 
 
 func kick_in(by: Node, shot := false) -> void:

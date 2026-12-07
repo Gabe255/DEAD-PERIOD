@@ -5,7 +5,7 @@ extends Node
 
 const IDLE_SOLO := [
 	["Elijah", "Stay close, Bella. Good girl."],
-	["Elijah", "Ray's camp, Ray's camp... Jordan said past the highway."],
+	["Elijah", "Ray's camp, Ray's camp... north of Maple Street, into the woods."],
 	["Elijah", "Bro, I was literally on episode six. Six!"],
 	["Bella", "*sniffs a tree very seriously*"],
 	["Elijah", "If I see one more zombie in a bathrobe I'm gonna lose it."],
@@ -23,9 +23,21 @@ const IDLE_DUO := [
 	["Mina", "When this is over I'm sleeping for a week. Maybe two."],
 	["Bella", "*wags at Mina*"],
 	["Mina", "...she likes me. I'm keeping her. Joking. Mostly."],
+	["Jordan", "Bro, if I die, tell my mom I didn't eat the last Pop-Tart. Lie to her."],
+	["Elijah", "You've been doing that same dumb dance since the third grade."],
+	["Jordan", "And it's been FIRE since the third grade."],
+	["Jordan", "This bat used to be the gym teacher's. Coach Reyes, if you see this, I'm sorry."],
+	["Anna", "...It's quiet. I don't like quiet."],
+	["Anna", "My mom would know what to do."],
+	["Jordan", "Anna said a whole sentence. Somebody write it down."],
+	["Anna", "...I talk when there's something to say, Jordan."],
+	["Mina", "This nail gun is NOT rated for zombies. Works anyway."],
+	["Jordan", "Elijah, remember when you cried at Toy Story 3? ...Just checking we still alive."],
+	["Elijah", "You cried harder, bro."],
+	["Jordan", "...We don't talk about it."],
 ]
 const REACT := {
-	"kill_streak": [["Mina", "Okay, okay, show-off!"], ["Elijah", "Did you see that?!"], ["Mina", "Nice! Keep 'em coming!"]],
+	"kill_streak": [["Jordan", "AYO! He's cooking!"], ["Jordan", "Okay Call of Duty, calm down."], ["Mina", "Okay, okay, show-off!"], ["Elijah", "Did you see that?!"], ["Mina", "Nice! Keep 'em coming!"]],
 	"tank": [["Mina", "Uh. That one's BIG. Back up and shoot!"], ["Elijah", "Nope. Nope nope nope. Okay - shooting."],
 		["Mina", "Big guy! When he winds up red - MOVE!"]],
 	"low_hp": [["Mina", "You're hurt! Eat something or bandage up!"], ["Elijah", "I need a minute... (Q eat, F bandage)"]],
@@ -42,7 +54,7 @@ const CALLOUT := {
 	"runner": [["Mina", "Runner! Fast one!"], ["Mina", "That one's sprinting - head!"], ["Mina", "Runner, left side!"]],
 	"many": [["Mina", "There's a bunch of 'em!"], ["Mina", "Group coming - pick your shots!"]],
 }
-const PITCH := {"Elijah": 1.0, "Mina": 1.35, "Ray": 0.75, "Bella": 1.8, "TV": 0.9}
+const PITCH := {"Elijah": 1.0, "Jordan": 0.88, "Anna": 1.2, "Mina": 1.35, "Ray": 0.75, "Bella": 1.8, "TV": 0.9}
 
 var _idle_t := 18.0
 var _react_cd := 0.0
@@ -109,6 +121,7 @@ func _process(delta: float) -> void:
 	_react_cd -= delta
 	_call_cd -= delta
 	_sub_t -= delta
+	_sub.modulate.a = 0.0 if Game.busy else 1.0   # a conversation is on screen: keep out of its way
 
 	if _sub_t <= 0.0:
 		if _queue.is_empty():

@@ -114,7 +114,7 @@ func _input(e: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_overlay.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Engine.has_meta("autoplay") \
-		and not Game.busy and Game.input_mode == "kb" and not _started_pad
+		and not Game.busy and Game.input_mode == "kb" and not _started_pad and (player == null or player.visible)
 	_hint.text = {"kb": HINT_KB, "pad": HINT_PAD, "touch": HINT_TOUCH}[Game.input_mode]
 	_hint.visible = not (Game.input_mode == "touch" and Game.busy)
 	if Game.input_mode == "pad":
@@ -130,12 +130,12 @@ func _process(delta: float) -> void:
 	if _craft.visible:
 		_refresh_craft()
 	var pt := ""
-	if player and player.focus and not Game.busy:
+	if player and player.focus and not Game.busy and player.visible:
 		pt = player.focus.prompt()
 		if Game.input_mode == "pad":
 			pt = pt.replace("E  ", "Y  ")
 		elif Game.input_mode == "touch":
-			pt = pt.replace("E  ", "TALK  ")
+			pt = pt.replace("E  ", "USE  ")
 	_prompt.text = pt
 	var crew_txt := ""
 	for c in get_tree().get_nodes_in_group("crew"):
@@ -159,6 +159,9 @@ func _process(delta: float) -> void:
 	for id in ["wood", "stone", "fiber", "scrap", "shells", "rifle", "meat", "cooked", "berries", "fruit", "bandage", "part"]:
 		if Game.count(id) > 0:
 			parts.append("%s %d" % [Game.ITEM_NAMES[id], Game.count(id)])
+	_bars.visible = not Game.calm
+	_items.visible = not Game.calm
+	_hint.visible = _hint.visible and not Game.calm
 	_items.text = Game.WEAPONS[Game.weapon_level] + ("    " + "  ·  ".join(parts) if parts.size() > 0 else "")
 	_bars.queue_redraw()
 

@@ -1,5 +1,5 @@
 extends CanvasLayer
-## First-time tutorial at Ray's camp. Ray walks you through the basics one step at a time;
+## First-time tutorial downtown, right after the school. The crew walks you through the basics one step at a time;
 ## each step ticks off when you actually do it. Button names follow keyboard / controller / touch.
 ## Skippable from the pause menu; only runs once (turn it back on in Settings).
 
@@ -24,26 +24,26 @@ var _did := {}     # actions seen since this step started (so quick taps aren't 
 
 ## [what Ray says, {kb, pad, touch} controls]
 const STEPS := [
-	["Ray: Alright kid, quick lesson before you go anywhere. Walk around a little.",
+	["Jordan: Elijah. ELIJAH. Breathe, bro. We gotta move - walk with me.",
 		{"kb": "W A S D to move", "pad": "Left stick to move", "touch": "Drag on the LEFT side of the screen to move"}],
-	["Ray: Good. Now look around - always know what's behind you.",
+	["Mina: Look around. Always know what's behind you.",
 		{"kb": "Move the MOUSE to look", "pad": "Right stick to look", "touch": "Drag on the RIGHT side of the screen to look"}],
-	["Ray: See those cans on the log? Knock 'em all off.",
+	["Jordan: You even know how to use that thing? Hit those cans on the car. Practice.",
 		{"kb": "LEFT CLICK to shoot  -  hold RIGHT CLICK to aim down sights", "pad": "R2 to shoot  -  hold L2 to aim",
 			"touch": "Tap FIRE to shoot  -  hold AIM for a steadier shot"}],
-	["Ray: Nice shooting. Now reload before you need to, not after.",
+	["Mina: Okay, not bad. Reload BEFORE you need to, not after.",
 		{"kb": "Press R to reload", "pad": "Press SQUARE to reload", "touch": "Tap RELOAD"}],
-	["Ray: If one gets too close, punch it back. Bats and machetes work the same way once you find one.",
+	["Jordan: If one gets close, punch it. Trust me, they're weak. Bats and machetes work too if you find one.",
 		{"kb": "Press V to punch / swing", "pad": "Press R3 (click the right stick) to punch", "touch": "Tap PUNCH"}],
-	["Ray: And when there's too many - run. Running uses the blue bar.",
+	["Anna: ...And when there's too many, we run. Running uses the blue bar.",
 		{"kb": "Hold SHIFT while moving forward to sprint", "pad": "Click L3 (left stick) while moving to sprint",
 			"touch": "Push the stick ALL the way forward to jog - tap RUN to sprint"}],
-	["Ray: Green crates have supplies. There's one by the fire - open it.",
+	["Mina: Green crates have supplies. There's one right there by the car - open it.",
 		{"kb": "Walk up to it and press E", "pad": "Walk up to it and press CIRCLE", "touch": "Walk up to it and tap USE"}],
-	["Ray: Last thing. The orange bar is hunger - eat before it runs out. Canned food heals you, too.",
+	["Jordan: Orange bar is hunger. Eat something - canned food heals you too.",
 		{"kb": "Press Q to eat", "pad": "Press D-pad UP to eat", "touch": "Tap EAT"}],
-	["Ray: That's it. You're ready. Come talk to me when you're done looking around.",
-		{"kb": "Walk up to Ray and press E", "pad": "Walk up to Ray and press CIRCLE", "touch": "Walk up to Ray and tap USE"}],
+	["Elijah: Okay. Bella first. Maple Street. Let's go.",
+		{"kb": "Head for Maple Street (follow the GOAL line)", "pad": "Head for Maple Street (follow the GOAL line)", "touch": "Head for Maple Street (follow the GOAL line)"}],
 ]
 
 
@@ -80,11 +80,11 @@ func _ready() -> void:
 	_text.add_theme_color_override("font_color", Color("ffffff"))
 	v.add_child(_text)
 	# target practice: three cans on the log by the fire
-	var y: float = world.height_at(-1.6, -2.0)
+	var cp: Vector3 = world.can_spot
 	for i in 3:
 		var c: Node3D = load("res://scripts/TutorialCan.gd").new()
 		world.add_child(c)
-		c.global_position = Vector3(-2.2 + i * 0.6, y + 0.44, -2.0)
+		c.global_position = cp + world.can_side * (-0.6 + i * 0.6)
 		cans.append(c)
 	player.fired.connect(func(_g): _fired += 1)
 	_start_pos = player.global_position
@@ -102,7 +102,7 @@ func _done(i: int) -> bool:
 		5: return _did.has("sprint")
 		6: return box == null or not is_instance_valid(box) or box.get("_used") == true
 		7: return Game.count("fruit") < _food or Game.count("fruit") == 0
-		8: return world.quest > 0
+		8: return world.quest > -3 or player.global_position.distance_to(_start_pos) > 25.0
 	return true
 
 
@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 	if step != _shown:
 		_shown = step
 		_t = 0.0
-		_type.show(STEPS[step][0], "Ray")
+		_type.show(STEPS[step][0], STEPS[step][0].get_slice(":", 0))
 		_did.clear()
 		if step == 7:
 			_food = Game.count("fruit")

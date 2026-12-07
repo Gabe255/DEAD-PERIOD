@@ -49,6 +49,7 @@ var hit_streak := 0
 var crit_hit := false
 var gun := "pistol"
 var owned := {"pistol": true, "shotgun": false, "ar": false}
+var unarmed := false
 var melee_id := ""            # "" = bare-handed shove
 var mag := {"pistol": 12, "shotgun": 6, "ar": 30}
 var reload_t := 0.0
@@ -238,7 +239,11 @@ func _physics_process(delta: float) -> void:
 		reload_t -= delta
 		if reload_t <= 0.0:
 			_finish_reload()
-	if free:
+	if unarmed:   # the normal school day: no gun, just walking and talking
+		aiming = false
+		if free and Input.is_action_just_pressed("interact") and focus:
+			focus.interact(self)
+	elif free:
 		var g: Dictionary = GUNS[gun]
 		if Input.is_action_pressed("fire") and _cd <= 0.0 and reload_t <= 0.0:
 			if mag[gun] > 0:

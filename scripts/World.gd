@@ -1,6 +1,7 @@
 extends Node3D
-## DEAD PERIOD: the woods outside Hollowbrook a few days into the outbreak.
-## Ray's camp (safe, fenced), the highway, two places to search for radio parts, and zombies wandering in.
+## DEAD PERIOD: Hollowbrook on Day 1. You start outside the high school on Main Street (downtown),
+## help who you can, get Bella from home on Maple Street, then make it to Ray's camp in the woods.
+## Around the camp: the highway, two places to search for radio parts, and zombies wandering in.
 
 const SIZE := 260.0
 const STEP := 2.0
@@ -18,7 +19,7 @@ const HOUSE_X := [42.0, 58.0, 74.0, 90.0]
 var noise := FastNoiseLite.new()
 var detail := FastNoiseLite.new()
 var player: Player
-var quest := 0            # 0 talk to Ray, 1 find Mina, 2 get radio parts, 3 bring them back, 4 done
+var quest := -3           # -3 get home, -2 find Bella, -1 get to camp, 0 talk to Ray, 2 radio parts, 3 bring them back, 4 build
 var kills := 0
 var banter: Node
 var daynight: Node
@@ -31,7 +32,16 @@ var _flatten: Array = []      # [Vector2 center, radius, height]
 var trees: Array = []
 var rocks: Array = []
 var bushes: Array = []
-const CREW_SPOTS := {"ray": Vector2(-3.5, 3.0), "mina": Vector2(-30, -66)}
+const CREW_SPOTS := {"ray": Vector2(-3.5, 3.0)}
+const GAS := Vector2(-30, -66)
+## Downtown: Main Street runs east from the high school.
+const MAIN := Vector2(0, 92)
+const START := Vector2(-42, 92)
+var can_spot := Vector3.ZERO       # tutorial cans sit on a wrecked car's hood
+var can_side := Vector3(0, 0, 1)
+var home: House
+var bella: Bella3D
+var _runners: Array = []           # people running for their lives: [rig, velocity, time left]
 
 
 func _ready() -> void:
@@ -42,10 +52,10 @@ func _ready() -> void:
 	detail.seed = 31
 	detail.frequency = 0.08
 	_flatten = [[Vector2(0, 0), 14.0, 0.0]]
-	for k in CREW_SPOTS:
-		if k != "ray":
-			var cp: Vector2 = CREW_SPOTS[k]
-			_flatten.append([cp, 14.0, _raw_height(cp.x, cp.y) * 0.5])
+	_flatten.append([GAS, 14.0, _raw_height(GAS.x, GAS.y) * 0.5])
+	var dh := _raw_height(MAIN.x, MAIN.y) * 0.4
+	for x in range(-74, 72, 8):
+		_flatten.append([Vector2(x, MAIN.y), 17.0, dh])
 	for a in ARENAS:
 		_flatten.append([a["pos"], a["r"] + 4.0, _raw_height(a["pos"].x, a["pos"].y) * 0.4])
 	var sh := _raw_height(STREET.x, STREET.y) * 0.4
@@ -59,12 +69,12 @@ func _ready() -> void:
 	_props()
 	_camp()
 	_road()
-	_gas_station(CREW_SPOTS["mina"])
+	_gas_station(GAS)
 	player = Player.new()
 	add_child(player)
-	player.global_position = Vector3(2, height_at(2, 4) + 0.2, 4)
+	player.global_position = Vector3(START.x, height_at(START.x, START.y) + 0.2, START.y)
 	player.spawn_point = player.global_position
-	player.yaw = PI * 0.85
+	player.yaw = -PI * 0.5      # looking east down Main Street
 	add_child(load("res://scripts/Viewmodel.gd").new())
 	banter = load("res://scripts/Banter.gd").new()
 	add_child(banter)
@@ -76,9 +86,6 @@ func _ready() -> void:
 	music.finished.connect(music.play)
 	music.play()
 	add_child(load("res://scripts/PauseMenu.gd").new())
-	var bella := Bella3D.new()
-	add_child(bella)
-	bella.global_position = player.global_position + Vector3(1.5, 0.5, 1.0)
 	add_child(load("res://scripts/TouchControls.gd").new())
 	var hud: Node = load("res://scripts/HUD.gd").new()
 	hud.player = player
@@ -86,9 +93,11 @@ func _ready() -> void:
 	for a in PART_SPOTS:
 		_part_spot(a)
 	_maple_street()
+	_downtown()
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
+	daynight.f = 0.3     # early afternoon: school let out after 5th period
 	horde = load("res://scripts/Horde.gd").new()
 	horde.world = self; horde.dn = daynight
 	add_child(horde)
@@ -100,8 +109,18 @@ func _ready() -> void:
 		add_child(c)
 		c.global_position = Vector3(cp.x, height_at(cp.x, cp.y) + 0.3, cp.y)
 		c.hold_pos = c.global_position
-	# guns to find: shotgun in Mina's gas station, the AR by a crashed police cruiser out east
-	var gs: Vector2 = CREW_SPOTS["mina"]
+	# the crew got out of school with you: they're already following
+	var offs := [Vector3(-2, 0, 2), Vector3(-2, 0, -2), Vector3(-3.5, 0, 0)]
+	var ids := ["jordan", "mina", "anna"]
+	for i in 3:
+		var c := Crew.new()
+		c.id = ids[i]
+		add_child(c)
+		var cp3: Vector3 = player.global_position + offs[i]
+		c.global_position = Vector3(cp3.x, height_at(cp3.x, cp3.z) + 0.3, cp3.z)
+		c.start_joined()
+	# guns to find: shotgun in the gas station, the AR by a crashed police cruiser out east
+	var gs: Vector2 = GAS
 	Loot.place(self, Vector3(gs.x + 4.0, height_at(gs.x + 4.0, gs.y + 3.0) + 0.05, gs.y + 3.0), "gun:shotgun")
 	_police_car(Vector2(92, -30))
 	Loot.place(self, Vector3(94.5, height_at(94.5, -28.0) + 0.05, -28.0), "gun:ar")
@@ -110,21 +129,19 @@ func _ready() -> void:
 	while placed_boxes < int(26 * Game.loot_mult()):
 		var bx := randf_range(-SIZE * 0.42, SIZE * 0.42)
 		var bz := randf_range(-SIZE * 0.42, SIZE * 0.42)
-		if Vector2(bx, bz).length() < 12.0:
+		if Vector2(bx, bz).length() < 12.0 or absf(bz - MAIN.y) < 10.0:
 			continue
 		Loot.place(self, Vector3(bx, height_at(bx, bz), bz), "box")
 		placed_boxes += 1
-	var camp_box := Loot.place(self, Vector3(3.5, height_at(3.5, -3.0), -3.0), "box")   # one at camp to start
+	Loot.place(self, Vector3(3.5, height_at(3.5, -3.0), -3.0), "box")   # one waiting at camp
+	var start_box := Loot.place(self, Vector3(START.x + 6.0, height_at(START.x + 6.0, START.y - 4.0), START.y - 4.0), "box")
 	if Game.setting("tutorial", 1.0) > 0.5 and not Engine.has_meta("autoplay"):
 		var tut: Node = load("res://scripts/Tutorial.gd").new()
-		tut.world = self; tut.player = player; tut.box = camp_box
+		tut.world = self; tut.player = player; tut.box = start_box
 		add_child(tut)
-	# opening shamblers
-	for i in 3:
-		_spawn_at("walker", Vector2(randf_range(-14, 14), randf_range(-26, -18)))
 	Game.inventory["ammo"] = 24
-	Game.inventory["fruit"] = 2
-	Game.toast.emit("You made it to Ray's camp. Inside the fence you're safe. Talk to Ray (E / circle).")
+	Game.inventory["fruit"] = 1
+	Game.toast.emit("Main Street. Get home to Bella on Maple Street - help who you can on the way.")
 
 
 # ---- terrain --------------------------------------------------------------------------------
@@ -431,6 +448,24 @@ func _props() -> void:
 		add_child(bulb)
 
 
+## Elijah's house: the first house on Maple Street coming from downtown. Door unlocked, Bella inside, Mom's note.
+func _make_home(h: House) -> void:
+	home = h
+	h.home = true
+	h.open_door()
+	bella = Bella3D.new()
+	bella.waiting = true
+	add_child(bella)
+	bella.global_position = h.to_global(Vector3(-1.6, 0.4, -1.2))
+	var note := MeshInstance3D.new()
+	var nb := BoxMesh.new(); nb.size = Vector3(0.3, 0.01, 0.22)
+	note.mesh = nb
+	var nm := StandardMaterial3D.new(); nm.albedo_color = Color("f4f0e0")
+	note.material_override = nm
+	add_child(note)
+	note.global_position = h.to_global(Vector3(1.0, 0.79, 0.2))
+
+
 func _maple_street() -> void:
 	var y := height_at(STREET.x, STREET.y)
 	var road := MeshInstance3D.new()
@@ -449,6 +484,8 @@ func _maple_street() -> void:
 			var hz: float = STREET.y + side * 12.0
 			h.global_position = Vector3(hx + randf_range(-1.5, 1.5), height_at(hx, hz), hz)
 			h.rotation.y = 0.0 if side < 0 else PI      # front door faces the street
+			if hx == HOUSE_X[0] and side > 0:
+				_make_home(h)
 			h.stock()
 	var sign := Label3D.new()
 	sign.text = "MAPLE ST"
@@ -760,8 +797,18 @@ func _spawn_at(kind: String, p: Vector2) -> Enemy3D:
 
 
 func _process(delta: float) -> void:
-	if quest == 1 and Game.recruited.has("mina"):
-		_set_quest(2)
+	_story_tick()
+	for rn in _runners.duplicate():
+		rn[2] -= delta
+		var rg: Node3D = rn[0]
+		if rn[2] <= 0.0 or not is_instance_valid(rg):
+			if is_instance_valid(rg):
+				rg.queue_free()
+			_runners.erase(rn)
+			continue
+		var np: Vector3 = rg.global_position + rn[1] * delta
+		np.y = height_at(np.x, np.z)
+		rg.global_position = np
 	if quest == 2 and Game.count("part") >= 2:
 		_set_quest(3)
 	_spawn_t -= delta
@@ -794,7 +841,230 @@ func _process(delta: float) -> void:
 		_spawn_at(kind, p)
 
 
+# ---- downtown -------------------------------------------------------------------------------
+func _solid(size: Vector3, pos: Vector3, c: Color, tex := "", rot := 0.0) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.position = pos
+	body.rotation.y = rot
+	add_child(body)
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new(); b.size = size
+	mi.mesh = b
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.95
+	if tex != "":
+		Tex.apply(m, tex, 1.0)
+	mi.material_override = m
+	body.add_child(mi)
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new(); sh.size = size
+	cs.shape = sh
+	body.add_child(cs)
+	return body
+
+
+func _shop(title: String, band: Color, x: float, south: bool) -> House:
+	var h := House.new()
+	h.store = true
+	h.store_name = title
+	h.band = band
+	h.world = self
+	add_child(h)
+	var z := MAIN.y + (13.0 if south else -13.0)
+	h.global_position = Vector3(x, height_at(x, z), z)
+	h.rotation.y = PI if south else 0.0      # door faces Main Street
+	h.stock()
+	return h
+
+
+func _wreck(at: Vector2, rot: float, col: Color, tilt := 0.0) -> StaticBody3D:
+	var car := StaticBody3D.new()
+	car.collision_layer = 1
+	car.position = Vector3(at.x, height_at(at.x, at.y), at.y)
+	car.rotation = Vector3(0, rot, tilt)
+	add_child(car)
+	_car_box(car, Vector3(2.0, 0.8, 4.2), Vector3(0, 0.65, 0), col)
+	_car_box(car, Vector3(1.8, 0.65, 2.2), Vector3(0, 1.35, 0.2), col.darkened(0.2))
+	_car_box(car, Vector3(1.82, 0.45, 2.0), Vector3(0, 1.38, 0.2), Color("10141c"))
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new(); bs.size = Vector3(2.0, 1.8, 4.2)
+	cs.shape = bs; cs.position.y = 0.9
+	car.add_child(cs)
+	return car
+
+
+func _survivor(id: String, pos: Vector3, perch := 0.0) -> Survivor:
+	var sv := Survivor.new()
+	sv.id = id
+	sv.world = self
+	sv.perch = perch
+	add_child(sv)
+	sv.global_position = pos
+	return sv
+
+
+## Main Street on the afternoon it all started: the high school at the west end, shops on both sides,
+## wrecked cars, people running, and four survivors who need help.
+func _downtown() -> void:
+	var y := height_at(MAIN.x, MAIN.y)
+	var road := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = Vector3(140, 0.1, 9)
+	road.mesh = bm
+	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("44444a"); rm.roughness = 1.0
+	Tex.apply(rm, "asphalt", 0.3)
+	road.material_override = rm
+	road.position = Vector3(MAIN.x - 2, y + 0.03, MAIN.y)
+	add_child(road)
+	for sz in [-6.0, 6.0]:
+		var walk := MeshInstance3D.new()
+		var wb := BoxMesh.new(); wb.size = Vector3(130, 0.12, 3.0)
+		walk.mesh = wb
+		var wm := StandardMaterial3D.new(); wm.albedo_color = Color("9a988e")
+		walk.material_override = wm
+		walk.position = Vector3(MAIN.x, y + 0.04, MAIN.y + sz)
+		add_child(walk)
+	# Hollowbrook High at the west end, front doors facing down Main Street
+	var sx := -62.0
+	_solid(Vector3(16, 8, 36), Vector3(sx, y + 4, MAIN.y), Color("a8584a"), "siding")
+	_solid(Vector3(8, 11, 12), Vector3(sx + 2, y + 5.5, MAIN.y), Color("b8685a"), "siding")
+	var sg := Label3D.new()
+	sg.text = "HOLLOWBROOK HIGH"
+	sg.font_size = 96; sg.outline_size = 16; sg.pixel_size = 0.02
+	sg.modulate = Color("f0e8d8"); sg.outline_modulate = Color("301010")
+	sg.position = Vector3(sx + 6.05, y + 8.6, MAIN.y)
+	sg.rotation.y = PI * 0.5
+	add_child(sg)
+	for wz in range(-16, 17, 3):
+		if absi(wz) < 3:
+			continue
+		for wy in [2.2, 5.4]:
+			var win := MeshInstance3D.new()
+			var wb2 := BoxMesh.new(); wb2.size = Vector3(0.05, 1.3, 1.6)
+			win.mesh = wb2
+			win.material_override = _glow_mat(Color("e8d8a0") if randf() < 0.3 else Color("3a4658"), 0.4)
+			win.position = Vector3(sx + 8.03, y + wy, MAIN.y + wz)
+			add_child(win)
+	var doors := MeshInstance3D.new()
+	var db := BoxMesh.new(); db.size = Vector3(0.1, 2.6, 3.2)
+	doors.mesh = db
+	var dm := StandardMaterial3D.new(); dm.albedo_color = Color("1a1a20")
+	doors.material_override = dm
+	doors.position = Vector3(sx + 6.05, y + 1.3, MAIN.y)
+	add_child(doors)
+	# yellow bus crashed into the flagpole, the school cop's car with the door open
+	var bus := _solid(Vector3(2.6, 2.8, 11), Vector3(-46, y + 1.5, MAIN.y + 7.5), Color("e8b020"), "", 0.25)
+	bus.rotation.z = 0.04
+	_police_car(Vector2(-47, MAIN.y - 6))
+	# shops
+	var mart := _shop("MART", Color("c03028"), -28.0, false)
+	var bakery := _shop("BAKERY", Color("c8806a"), -12.0, false)
+	var pharm := _shop("PHARMACY", Color("2a8a4a"), 4.0, false)
+	_shop("PAWN", Color("8a7a20"), -20.0, true)
+	_shop("DINER", Color("2a8a9a"), -3.0, true)
+	for hx in [22.0, 38.0]:
+		for south in [false, true]:
+			var h := House.new()
+			h.world = self
+			add_child(h)
+			var hz := MAIN.y + (14.0 if south else -14.0)
+			h.global_position = Vector3(hx + randf_range(-1, 1), height_at(hx, hz), hz)
+			h.rotation.y = PI if south else 0.0
+			h.stock()
+	var ms := Label3D.new()
+	ms.text = "MAIN ST"
+	ms.font_size = 64; ms.outline_size = 14; ms.pixel_size = 0.014
+	ms.modulate = Color("ffffff"); ms.outline_modulate = Color("1a5a2a")
+	ms.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	ms.position = Vector3(-36, y + 3.4, MAIN.y - 5.5)
+	add_child(ms)
+	# wrecks; the first one's hood is where the tutorial cans go
+	var first := _wreck(Vector2(-34, MAIN.y + 1.5), PI * 0.5, Color("2a4a6a"))
+	can_spot = first.to_global(Vector3(0, 1.12, -1.5))
+	can_side = first.global_basis.x
+	_wreck(Vector2(-8, MAIN.y - 2), 0.9, Color("8a8a90"), 0.05)
+	_wreck(Vector2(28, MAIN.y + 2.5), -0.4, Color("6a2030"))
+	_wreck(Vector2(46, MAIN.y - 1), 1.9, Color("3a3a40"), -0.06)
+	var tyler_car := _wreck(Vector2(14, MAIN.y), 0.15, Color("8a6a20"))
+	# survivors: inside the bakery and the pharmacy (zombies at the door), behind the mart counter, on a car
+	_survivor("rosa", bakery.to_global(Vector3(0.6, 0.15, -1.3)))
+	_survivor("okafor", pharm.to_global(Vector3(-0.6, 0.15, -1.3)))
+	_survivor("dev", mart.to_global(Vector3(2.6, 0.15, 0.1)))
+	_survivor("tyler", tyler_car.to_global(Vector3(0, 0, 0)), 1.85)
+	var ins: Vector3 = mart.to_global(Vector3(-1.0, 0, 0.6))
+	var inside: Enemy3D = _spawn_at("walker", Vector2(ins.x, ins.z))
+	inside.global_position.y = mart.global_position.y + 0.5
+	for shop in [bakery, pharm]:
+		for i in 3:
+			var fp: Vector3 = shop.to_global(Vector3(randf_range(-2.5, 2.5), 0, randf_range(3.5, 5.5)))
+			_spawn_at("walker", Vector2(fp.x, fp.z))
+	for i in 4:
+		var a := TAU * i / 4.0
+		_spawn_at("walker", Vector2(14 + cos(a) * 3.5, MAIN.y + sin(a) * 3.5))
+	# the rest of the street
+	for i in 6:
+		_spawn_at("walker", Vector2(randf_range(-20, 60), MAIN.y + randf_range(-4, 4)))
+	_spawn_at("runner", Vector2(55, MAIN.y + 3))
+	# people running for their lives as you come out
+	var who := ["civ", "girl", "student", "rosa"]
+	for i in 4:
+		var rg := SpriteRig.new()
+		add_child(rg)
+		rg.build({"sprite": who[i]})
+		rg._play("walk", 2.2)
+		var p0 := Vector2(START.x + 8.0 + i * 3.0, MAIN.y + randf_range(-3, 3))
+		rg.global_position = Vector3(p0.x, height_at(p0.x, p0.y), p0.y)
+		var away := Vector3(randf_range(-0.3, 0.3), 0, 1.0 if i % 2 else -1.0).normalized() * 6.5
+		_runners.append([rg, away, 9.0])
+
+
 # ---- story ------------------------------------------------------------------------------------
+func _story_tick() -> void:
+	if player == null:
+		return
+	match quest:
+		-3:
+			if home and player.global_position.distance_to(home.global_position) < 9.0:
+				quest = -2
+				Game.toast.emit("That's Bella barking. She's inside!")
+		-2:
+			if bella and player.global_position.distance_to(bella.global_position) < 2.8 and not Game.busy:
+				_found_bella()
+		-1:
+			if Vector2(player.global_position.x, player.global_position.z).length() < 17.0:
+				_arrive_camp()
+
+
+func _found_bella() -> void:
+	quest = -1
+	bella.waiting = false
+	Sfx.play("bark", bella.global_position, 2.0)
+	var hud := get_tree().get_first_node_in_group("hud")
+	var lines := ["Bella: *happy barking, tail going a hundred miles an hour*",
+		"Elijah: BELLA! Good girl. Good girl. I got you. I got you.",
+		"Elijah: ...Mom left a note on the table.",
+		"Mom: Elijah - they need everybody at dispatch tonight. If anything happens, take Bella and go to Ray's camp in the woods. I radioed him. I'll find you there. Love you. - Mom",
+		"Jordan: ...Your mom's smart, bro. Ray's it is.",
+		"Mina: The woods are north-west of here. Let's move before it gets dark.",
+		"Anna: ...Bella, stay close to us. Okay?"]
+	if hud:
+		hud.dialogue(lines, func(): Game.toast.emit("NEW GOAL: Get to Ray's camp in the woods"))
+
+
+func _arrive_camp() -> void:
+	quest = 0
+	if banter:
+		banter.say("Ray", "Over here! Inside the fence, quick!")
+	Game.toast.emit("Ray's camp. Inside the fence you're safe. Talk to Ray.")
+	var spots := [Vector2(4, 4), Vector2(-4, -5), Vector2(6, -3), Vector2(-7, 2)]
+	for i in Game.saved.size():
+		var sv := Survivor.new()
+		sv.id = Game.saved[i]
+		sv.world = self
+		sv.state = "camp"
+		add_child(sv)
+		var sp: Vector2 = spots[i % spots.size()]
+		sv.global_position = Vector3(sp.x, height_at(sp.x, sp.y), sp.y)
+
 func zombie_killed(_z: Node) -> void:
 	kills += 1
 	if banter:
@@ -804,15 +1074,19 @@ func zombie_killed(_z: Node) -> void:
 ## Ray's lines for where you are in the story, and what happens after.
 func ray_talk() -> Array:
 	match quest:
+		-3, -2, -1:
+			return [["Ray: You made it! Get inside the fence and catch your breath."], func(): pass]
 		0:
-			return [["Ray: Elijah! Your mom radioed me - said you'd be coming. Get by the fire, kid.",
-				"Ray: Emergency broadcast's been dead since this morning. No army, no buses, nothing.",
+			var l := ["Ray: Elijah! Your mom got me on the radio this afternoon. Said you'd come. ...And you brought the whole crew.",
+				"Ray: Jordan. Mina. Anna. Good. Stay inside the fence - they don't come in here.",
+				"Ray: Emergency broadcast's been dead since noon. No army. No buses. Nothing.",
 				"Ray: My radio can reach the evac line - but it's busted. I need two parts.",
-				"Ray: Mina - girl who works the gas station up the road - she knows radios. Find her first.",
-				"Ray: Take what ammo you need. And aim for the head. Trust me."], func(): _set_quest(1)]
-		1:
-			return [["Ray: Gas station's north-west, past the clearing. Go get Mina.",
-				"Ray: Need supplies? Houses on Maple Street, east of here. Kick the doors in - nobody's coming back for that stuff."], func(): pass]
+				"Mina: Radios I can do. Where are the parts?",
+				"Ray: One's in that news van that crashed north of here. The other's in my old ranger shack past the highway, north-east.",
+				"Ray: Out there, aim for the head. Trust me."]
+			if Game.saved.size() > 0:
+				l.insert(2, "Ray: And those folks you sent my way from downtown? %d of 'em made it. Good work, kid." % Game.saved.size())
+			return [l, func(): _set_quest(2)]
 		2:
 			return [["Ray: One part's in the crashed news van, just north of camp.",
 				"Ray: The other's in the ranger shack up past the highway, north-east. Watch for the big one there.",
@@ -825,7 +1099,6 @@ func ray_talk() -> Array:
 func _set_quest(q: int) -> void:
 	quest = q
 	match q:
-		1: Game.toast.emit("NEW GOAL: Find Mina at the gas station (north-west)")
 		2: Game.toast.emit("NEW GOAL: Find 2 radio parts (news van + ranger shack)")
 		3: Game.toast.emit("GOAL: Bring the radio parts back to Ray")
 
@@ -861,8 +1134,12 @@ func _rescue_check(day: int) -> void:
 
 func objective() -> String:
 	match quest:
+		-3:
+			var helped := Game.saved.size()
+			return "Get home to Bella (Maple St)  -  %s%s" % [_point_to(home.global_position) if home else "", ("   ·   survivors helped: %d / 4" % helped) if helped < 4 else "   ·   everyone helped!"]
+		-2: return "Find Bella inside your house  -  " + (_point_to(bella.global_position) if bella else "")
+		-1: return "Get to Ray's camp in the woods  -  " + _point_to(Vector3(0, 0, 0))
 		0: return "Talk to Ray  -  " + _point_to(Vector3(CREW_SPOTS["ray"].x, 0, CREW_SPOTS["ray"].y))
-		1: return "Find Mina at the gas station  -  " + _point_to(Vector3(CREW_SPOTS["mina"].x, 0, CREW_SPOTS["mina"].y))
 		2:
 			var best: Node3D = null
 			for n in get_tree().get_nodes_in_group("interact"):
