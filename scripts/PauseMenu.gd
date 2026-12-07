@@ -6,6 +6,7 @@ extends CanvasLayer
 var _panel: PanelContainer
 var _box: VBoxContainer
 var _first: Control
+var _info: Label
 var in_game := true      # false on the title screen: just settings, no pausing with Esc
 
 
@@ -14,23 +15,39 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("pause")
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = Color(0.01, 0.03, 0.01, 0.78)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.09, 0.1, 0.95)
-	sb.border_color = Color("e8a050"); sb.set_border_width_all(3); sb.set_corner_radius_all(10)
-	sb.content_margin_left = 28; sb.content_margin_right = 28; sb.content_margin_top = 20; sb.content_margin_bottom = 20
-	_panel.add_theme_stylebox_override("panel", sb)
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.custom_minimum_size = Vector2(560, 0)
 	var holder := Control.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.add_child(dim)
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cc.add_child(_panel)
 	holder.add_child(cc)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 36)
+	cc.add_child(row)
+	# left: the logo and how your run is going
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = 340
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	side.add_theme_constant_override("separation", 8)
+	row.add_child(side)
+	var logo := TextureRect.new()
+	logo.texture = load("res://assets/ui/logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(340, 264)
+	side.add_child(logo)
+	_info = Label.new()
+	_info.add_theme_font_size_override("font_size", 20)
+	_info.add_theme_color_override("font_color", Color("c8d8b8"))
+	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info.custom_minimum_size.x = 340
+	side.add_child(_info)
+	row.add_child(_panel)
 	add_child(holder)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(540, 520)
@@ -48,7 +65,7 @@ func _title(t: String, sz := 30) -> void:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_size_override("font_size", sz)
-	l.add_theme_color_override("font_color", Color("ffd8a0"))
+	l.add_theme_color_override("font_color", Color("9ee860") if sz >= 30 else Color("c8e8a0"))
 	_box.add_child(l)
 
 
@@ -175,10 +192,29 @@ func _input(e: InputEvent) -> void:
 
 func open() -> void:
 	_refresh_progress()
+	_refresh_info()
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_first.grab_focus()
+
+
+func _refresh_info() -> void:
+	if _info == null:
+		return
+	if not in_game:
+		_info.text = "Settings are saved automatically."
+		return
+	var t := ""
+	var w := get_tree().current_scene
+	var dn = w.get("daynight") if w else null
+	if dn:
+		t += dn.label() + "\n"
+	t += "Best: %d days survived\n" % Game.days_best
+	var st := "Sneaky" if Game.style < -0.35 else ("Loud" if Game.style > 0.35 else "Balanced")
+	t += "Your style: %s  (Bella and the crew follow it)\n" % st
+	t += "Notes found: %d    Photos: %d / 3" % [Game.notes_found.size(), Game.photos.size()]
+	_info.text = t
 
 
 func close() -> void:

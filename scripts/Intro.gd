@@ -335,6 +335,8 @@ func _menu_set() -> void:
 
 
 var cam_menu_pos := Vector3.ZERO
+var _logo: Control
+var _logo_t := 0.0
 
 
 func _build_ui() -> void:
@@ -375,25 +377,45 @@ func _build_ui() -> void:
 	_ui.add_child(_sub)   # captions sit on top of the black
 	# title screen over the living room, then heads-up + difficulty
 	_warn = ColorRect.new()
-	(_warn as ColorRect).color = Color(0.02, 0.02, 0.04, 0.3)
+	(_warn as ColorRect).color = Color(0.02, 0.02, 0.04, 1.0)
 	_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui.add_child(_warn)
+	# the cover art fills the screen, darkened toward the bottom where the buttons are
+	var art := TextureRect.new()
+	art.texture = load("res://assets/ui/key_art.jpg")
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_warn.add_child(art)
+	var shade := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0, 0, 0, 0.15)); gr.set_color(1, Color(0, 0.02, 0, 0.82))
+	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1)
+	shade.texture = gt
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_warn.add_child(shade)
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_warn.add_child(cc)
 	_menu = _vbox(cc)
-	var title := Label.new()
-	title.text = "DEAD PERIOD"
-	title.add_theme_font_size_override("font_size", 84)
-	title.add_theme_color_override("font_color", Color("e84a3a"))
-	title.add_theme_color_override("font_outline_color", Color("140404"))
-	title.add_theme_constant_override("outline_size", 14)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var title := TextureRect.new()
+	title.texture = load("res://assets/ui/logo.png")
+	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	title.custom_minimum_size = Vector2(640, 330)
 	_menu.add_child(title)
+	_logo_t = 0.0
+	_logo = title
 	var tag := Label.new()
 	tag.text = "Hollowbrook High lets out early."
-	tag.add_theme_font_size_override("font_size", 20)
-	tag.modulate = Color(1, 1, 1, 0.7)
+	tag.add_theme_font_size_override("font_size", 22)
+	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	tag.add_theme_constant_override("outline_size", 6)
+	tag.modulate = Color(1, 1, 1, 0.85)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu.add_child(tag)
 	var b_new := _button(_menu, "NEW GAME", func(): _skip_story = false; _show_diff())
@@ -407,7 +429,7 @@ func _build_ui() -> void:
 	_diffbox = _vbox(cc)
 	_diffbox.visible = false
 	var note := Label.new()
-	note.text = "Heads up: this game has zombies and gun violence. It's an action survival game - not horror, nothing jumps out at you.\n\nIt has bright muzzle flashes and screen shake. You can turn both down, plus subtitles, aim assist and more, any time in Settings (Esc / Options / II)."
+	note.text = "Heads up: this game has zombies and gun violence. It's an action survival game - mostly not horror, but a couple of things might make you jump.\n\nIt has bright muzzle flashes and screen shake. You can turn both down, plus subtitles, aim assist and more, any time in Settings (Esc / Options / II)."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 19)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -488,6 +510,10 @@ func _process(delta: float) -> void:
 	_bars_k = move_toward(_bars_k, 1.0 if _t >= 0.0 else 0.0, delta * 2.0)
 	Cine.set_bars(_bars, _bars_k)
 	if _t < 0.0:
+		if _logo:   # the logo breathes a little
+			_logo_t += delta
+			_logo.pivot_offset = _logo.size * 0.5
+			_logo.scale = Vector2.ONE * (1.0 + 0.018 * sin(_logo_t * 1.7))
 		# main menu: slow drift around the campfire, flickering firelight
 		_menu_t += delta
 		cam.position = cam_menu_pos + Vector3(sin(_menu_t * 0.12) * 1.2, sin(_menu_t * 0.3) * 0.08, 0)

@@ -1,0 +1,5 @@
+Fonts in this folder are licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org). They may be used, embedded and redistributed with this game.
+
+Creepster-Regular.ttf - Copyright (c) 2011, Font Diner, Inc, with Reserved Font Name "Creepster".
+Oswald.ttf            - Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont).

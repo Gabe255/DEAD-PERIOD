@@ -61,6 +61,7 @@ const RECIPES := {
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	load_progress()
+	# the look lives in assets/ui/theme.tres (regenerate it with tests/mk_theme.gd after changing make_theme)
 	Input.joy_connection_changed.connect(_on_joy)
 	if not Input.get_connected_joypads().is_empty():
 		input_mode = "pad"
@@ -186,6 +187,44 @@ const TIPS := [
 var _load_layer: CanvasLayer
 
 
+## The game's look: Oswald for menus and HUD, dark panels, zombie-green highlights, blood-red when pressed.
+static func make_theme() -> Theme:
+	var th := Theme.new()
+	var f := FontVariation.new()
+	f.base_font = load("res://assets/fonts/Oswald.ttf")
+	f.fallbacks = [load("res://assets/fonts/Inter-SemiBold.otf")]   # symbols Oswald doesn't have
+	f.variation_embolden = 0.15
+	th.default_font = f
+	th.default_font_size = 20
+	var mk := func(bg: Color, border: Color, bw: int) -> StyleBoxFlat:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = bg
+		sb.border_color = border
+		sb.set_border_width_all(bw)
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 16; sb.content_margin_right = 16
+		sb.content_margin_top = 6; sb.content_margin_bottom = 6
+		return sb
+	th.set_stylebox("normal", "Button", mk.call(Color(0.06, 0.08, 0.06, 0.88), Color(0.3, 0.45, 0.22), 2))
+	th.set_stylebox("hover", "Button", mk.call(Color(0.12, 0.2, 0.08, 0.95), Color("7ed640"), 3))
+	th.set_stylebox("focus", "Button", mk.call(Color(0.12, 0.2, 0.08, 0.0), Color("7ed640"), 3))
+	th.set_stylebox("pressed", "Button", mk.call(Color(0.35, 0.04, 0.04, 0.95), Color("e04030"), 3))
+	th.set_stylebox("disabled", "Button", mk.call(Color(0.05, 0.05, 0.05, 0.6), Color(0.2, 0.2, 0.2), 2))
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:   # on/off switches stay plain
+		th.set_stylebox(st, "CheckButton", StyleBoxEmpty.new())
+	th.set_color("font_color", "Button", Color("e8f0d8"))
+	th.set_color("font_hover_color", "Button", Color("c8ff90"))
+	th.set_color("font_focus_color", "Button", Color("c8ff90"))
+	th.set_color("font_pressed_color", "Button", Color("ffd0c8"))
+	var panel := mk.call(Color(0.04, 0.05, 0.04, 0.94), Color(0.32, 0.5, 0.2), 2) as StyleBoxFlat
+	panel.content_margin_left = 22; panel.content_margin_right = 22; panel.content_margin_top = 16; panel.content_margin_bottom = 16
+	panel.shadow_color = Color(0, 0, 0, 0.6); panel.shadow_size = 18
+	th.set_stylebox("panel", "PanelContainer", panel)
+	th.set_stylebox("panel", "Panel", panel)
+	th.set_color("font_color", "Label", Color("eef2e6"))
+	return th
+
+
 func tip() -> String:
 	return "TIP: " + TIPS[randi() % TIPS.size()]
 
@@ -202,16 +241,31 @@ func loading(on: bool) -> void:
 		bg.color = Color(0.03, 0.03, 0.04)
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_load_layer.add_child(bg)
+		var art := TextureRect.new()
+		art.texture = load("res://assets/ui/key_art.jpg")
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.modulate = Color(0.35, 0.38, 0.35)
+		bg.add_child(art)
 		var v := VBoxContainer.new()
 		v.set_anchors_preset(Control.PRESET_CENTER)
-		v.offset_left = -360; v.offset_right = 360; v.offset_top = -60; v.offset_bottom = 60
+		v.offset_left = -360; v.offset_right = 360; v.offset_top = -230; v.offset_bottom = 150
+		var logo := TextureRect.new()
+		logo.texture = load("res://assets/ui/logo.png")
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.custom_minimum_size = Vector2(720, 260)
+		v.add_child(logo)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		_load_layer.add_child(v)
 		var h := Label.new()
 		h.text = "LOADING..."
 		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		h.add_theme_font_size_override("font_size", 30)
-		h.add_theme_color_override("font_color", Color("e8a050"))
+		h.add_theme_color_override("font_color", Color("9ee860"))
+		h.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		h.add_theme_constant_override("outline_size", 8)
 		v.add_child(h)
 		var l := Label.new()
 		l.text = tip()
@@ -219,6 +273,8 @@ func loading(on: bool) -> void:
 		l.custom_minimum_size.x = 720
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 22)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		l.add_theme_constant_override("outline_size", 6)
 		v.add_child(l)
 	elif _load_layer:
 		var lay := _load_layer

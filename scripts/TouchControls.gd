@@ -25,6 +25,7 @@ func _ready() -> void:
 	_buttons = [
 		["fire", "FIRE", Vector2(1, 1), Vector2(-130, -150), 72.0],
 		["aim", "AIM", Vector2(1, 1), Vector2(-135, -315), 46.0],
+		["throw", "THROW", Vector2(1, 1), Vector2(-135, -315), 46.0],   # same spot as AIM: only while the gun's away
 		["reload", "RELOAD", Vector2(1, 1), Vector2(-265, -265), 42.0],
 		["melee", "PUNCH", Vector2(1, 1), Vector2(-300, -130), 44.0],
 		["jump", "JUMP", Vector2(1, 1), Vector2(-260, -30), 36.0],
@@ -32,6 +33,7 @@ func _ready() -> void:
 		["sprint", "RUN", Vector2(0, 1), Vector2(90, -300), 40.0],
 		["crouch", "CROUCH", Vector2(0, 1), Vector2(90, -410), 40.0],
 		["pause", "II", Vector2(0.5, 0), Vector2(0, 46), 28.0],
+		["flashlight", "LIGHT", Vector2(0.5, 0), Vector2(74, 46), 28.0],   # small, up top, only when it's dark
 		["swap", "SWAP", Vector2(1, 0), Vector2(-60, 250), 34.0],
 		["bella", "BELLA", Vector2(1, 0), Vector2(-145, 250), 34.0],
 		["crew", "CREW", Vector2(1, 0), Vector2(-230, 250), 34.0],
@@ -65,6 +67,16 @@ func _visible_button(b: Array) -> bool:
 	if Game.calm and not a in ["interact", "pause", "sprint", "jump"]:
 		return false
 	match a:
+		"aim", "reload":
+			var ph: Node = get_tree().get_first_node_in_group("player")
+			return ph == null or not ph.get("holstered")
+		"throw":
+			var pt: Node = get_tree().get_first_node_in_group("player")
+			return pt != null and pt.get("holstered") and Game.count("bottle") + Game.count("rock") > 0
+		"flashlight":
+			var pf: Node = get_tree().get_first_node_in_group("player")
+			var st: Node = pf.get("stealth") if pf else null
+			return (st != null and st.light_on) or _dark()
 		"interact":
 			var p: Node = get_tree().get_first_node_in_group("player")
 			return p != null and p.focus != null
@@ -82,6 +94,14 @@ func _visible_button(b: Array) -> bool:
 		"place_fire":
 			return Game.count("campfire") > 0
 	return true
+
+
+func _dark() -> bool:
+	if Game.indoors:
+		return true
+	var w: Node = get_tree().current_scene
+	var dn: Variant = w.get("daynight") if w else null
+	return dn != null and dn.is_night()
 
 
 func _btn_pos(b: Array) -> Vector2:
