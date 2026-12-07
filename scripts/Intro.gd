@@ -22,6 +22,7 @@ var _diffbox: VBoxContainer
 var _diff_first: Button
 var _settings: Node
 var _skip_story := false
+var _fade_tw: Tween
 
 ## [time, kind, who, line / value]. "look" turns Elijah's head (yaw in radians, + = left).
 const BEATS := [
@@ -56,14 +57,22 @@ const BEATS := [
 	[52.0, "sub", "Anna", "...I'm right behind you."],
 	[54.2, "bang", "", ""],
 	[54.6, "fade", "", ""],
+	[56.3, "back", "", ""],
 	[56.6, "caption", "", "Behind the school, everybody stopped running at once."],
+	[59.4, "look", "", "0.43"],
 	[59.6, "sub", "Jordan", "Okay. OKAY. What do we do? Somebody say something smart."],
+	[63.4, "look", "", "0.0"],
 	[63.6, "sub", "Mina", "Phones are dead. No bars. Everybody in town is calling at once."],
+	[67.4, "look", "", "0.25"],
 	[67.6, "sub", "Elijah", "Bella's home by herself. I'm not leaving her. Maple Street's on the way out of town."],
+	[72.2, "look", "", "0.43"],
 	[72.4, "sub", "Jordan", "Then we ALL go. Nobody splits up. I seen enough movies, bro."],
+	[76.4, "look", "", "-0.43"],
 	[76.6, "sub", "Anna", "...Your neighbor. Ray. The camp out in the woods. He has a radio."],
 	[80.6, "sub", "Elijah", "Bet. Bella first, then Ray's. Stay close."],
+	[83.4, "look", "", "-0.67"],
 	[84.0, "caption", "", "The school cop's car was empty, door wide open.\nHis spare pistol was still on the seat."],
+	[88.6, "fade", "", ""],
 	[89.4, "title", "", ""],
 	[94.4, "end", "", ""],
 ]
@@ -78,9 +87,28 @@ func _ready() -> void:
 	_music.bus = "Music"
 	add_child(_music)
 	_music.play()
+	# testing hook for the web build: index.html?dbg=main jumps straight into the open world
+	if OS.has_feature("web") and not Engine.has_meta("dbg_seen"):
+		Engine.set_meta("dbg_seen", true)
+		var q := str(JavaScriptBridge.eval("location.search", true))
+		if q.contains("dbg=main"):
+			Game.new_game()
+			Game.settings["tutorial"] = 0.0
+			Engine.set_meta("dbg", q)
+			get_tree().change_scene_to_file.call_deferred("res://scenes/Main.tscn")
+			return
+		if q.contains("dbg=pro"):
+			Game.new_game()
+			if q.contains("auto"):
+				Engine.set_meta("dbg_auto", true)
+			get_tree().change_scene_to_file.call_deferred("res://scenes/Prologue.tscn")
+			return
 	if Engine.has_meta("to_class"):
 		Engine.remove_meta("to_class")
 		_begin_class()
+		if Engine.has_meta("dbg_auto"):
+			await get_tree().create_timer(6.0).timeout
+			_t = 56.0
 	elif Engine.has_meta("autoplay"):
 		_start(1)
 
@@ -108,6 +136,47 @@ var _yaw_goal := 0.0
 var _yaw := 0.0
 var _fire_light: OmniLight3D
 var _menu_t := 0.0
+
+
+const BACK := Vector3(-300, 0, 0)    # behind the school, where they land after the window
+
+
+## The lot behind the school: brick wall, dumpster, chain-link fence, the empty cop car, the dead walking out past the fence.
+func _outback() -> void:
+	var r := Node3D.new(); r.position = BACK; add_child(r)
+	_box(r, Vector3(60, 0.2, 60), Vector3(0, -0.1, 0), Color("4a4a4e"))                 # asphalt
+	_box(r, Vector3(60, 0.2, 30), Vector3(0, -0.09, -26), Color("5a7a46"))              # field past the fence
+	for i in 6:
+		_box(r, Vector3(0.15, 0.02, 4.0), Vector3(-6 + i * 2.6, 0.01, -3.5), Color("e0e0d8"))   # parking lines
+	_box(r, Vector3(40, 8, 0.5), Vector3(0, 4, 4.0), Color("8a4a3a"))                   # school wall
+	for wx in [-8.0, -4.0, 4.0, 8.0]:
+		_box(r, Vector3(1.8, 1.4, 0.05), Vector3(wx, 1.8, 3.72), Color("2a3a4a"))
+	_box(r, Vector3(1.8, 1.4, 0.05), Vector3(0.0, 1.8, 3.72), Color("1a1a1a"))          # the window they came out of
+	_box(r, Vector3(2.4, 1.5, 1.4), Vector3(-4.5, 0.75, -0.5), Color("2a5a3a"))          # dumpster
+	_box(r, Vector3(2.5, 0.12, 1.5), Vector3(-4.5, 1.55, -0.5), Color("1a3a2a"))
+	for i in 21:
+		_box(r, Vector3(0.08, 2.2, 0.08), Vector3(-20 + i * 2.0, 1.1, -10.0), Color("8a8a90"))
+	_box(r, Vector3(40, 2.0, 0.03), Vector3(0, 1.1, -10.0), Color(0.6, 0.6, 0.65, 1.0)).transparency = 0.7   # chain link
+	_box(r, Vector3(40, 0.06, 0.06), Vector3(0, 2.2, -10.0), Color("8a8a90"))
+	for i in 10:
+		var tx := -22.0 + i * 5.0
+		_box(r, Vector3(0.4, 3.0, 0.4), Vector3(tx, 1.5, -24.0 - (i % 3) * 3.0), Color("4a3a2a"))
+		_box(r, Vector3(3.0, 3.0, 3.0), Vector3(tx, 4.2, -24.0 - (i % 3) * 3.0), Color("3a6a3a"))
+	# the school cop's car, door hanging open, lights still going
+	var car := Node3D.new(); car.position = Vector3(4.5, 0, -4.5); car.rotation.y = 0.3; r.add_child(car)
+	_box(car, Vector3(2.0, 0.9, 4.4), Vector3(0, 0.65, 0), Color("e8e8ec"))
+	_box(car, Vector3(1.8, 0.6, 2.2), Vector3(0, 1.4, 0.2), Color("1a1c24"))
+	_box(car, Vector3(0.06, 0.8, 1.1), Vector3(-1.4, 0.8, -0.3), Color("e8e8ec")).rotation.y = -0.9
+	_box(car, Vector3(0.6, 0.15, 0.3), Vector3(-0.35, 1.78, 0.2), Color("ff2a2a"), 3.0)
+	_box(car, Vector3(0.6, 0.15, 0.3), Vector3(0.35, 1.78, 0.2), Color("2a5aff"), 3.0)
+	# the crew, out of breath
+	_rig(r, "jordan", Vector3(-1.2, 0, -2.6), "talk")
+	_rig(r, "mina", Vector3(0.0, 0, -3.1), "idle")
+	_rig(r, "anna", Vector3(1.2, 0, -2.6), "idle")
+	# out past the fence, the dead walk the field
+	for zp in [Vector3(-9, 0, -15), Vector3(-3, 0, -19), Vector3(6, 0, -16), Vector3(12, 0, -21), Vector3(-14, 0, -22)]:
+		var z := _rig(r, "z_walker", zp, "idle")
+		z.rotation.y = randf() * TAU
 
 
 func _rig(parent: Node3D, sprite: String, pos: Vector3, anim := "idle") -> SpriteRig:
@@ -456,8 +525,16 @@ func _process(delta: float) -> void:
 				(_door_glass.material_override as StandardMaterial3D).albedo_color = Color("5a3a3a")
 			"fade":
 				_say("", "")
-				var tw := create_tween()
-				tw.tween_property(_fade, "color:a", 1.0, 1.5)
+				if _fade_tw: _fade_tw.kill()
+				_fade_tw = create_tween()
+				_fade_tw.tween_property(_fade, "color:a", 1.0, 1.5)
+			"back":
+				_outback()
+				cam.position = BACK + Vector3(0, 1.6, 0)
+				_yaw = 0.0; _yaw_goal = 0.0
+				if _fade_tw: _fade_tw.kill()
+				_fade_tw = create_tween()
+				_fade_tw.tween_property(_fade, "color:a", 0.0, 1.2)
 			"caption":
 				_say("", "")
 				_sub.text = b[3]

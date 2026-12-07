@@ -38,6 +38,7 @@ var _collapse_kid: Node3D
 var _teacher: Node3D
 var _tv_said := false
 var _door: Usable
+var _mom: SpriteRig
 var _caf_door: Usable
 
 
@@ -79,6 +80,8 @@ func _ready() -> void:
 	add_child(hud)
 	_build_ui()
 	_go_home()
+	if Engine.has_meta("dbg_auto"):
+		_auto_tour()
 
 
 # ---- building blocks ----------------------------------------------------------------------
@@ -178,44 +181,102 @@ func _room(parent: Node3D, size: Vector3, center: Vector3, wall: Color, floor_c:
 func _home() -> void:
 	var r := Node3D.new(); r.position = HOME; add_child(r)
 	_room(r, Vector3(12, 3, 9), Vector3.ZERO, Color("d8c8a8"), Color("8a6a4a"), [["s", 3.0, 1.3]])
+	# daylight through the windows (glowing panes, no extra lights)
+	for wx in [-4.4, 1.0, 4.2]:
+		_box(r, Vector3(1.6, 1.2, 0.05), Vector3(wx, 1.7, -4.42), Color("cfe6ff"), false, 0.9)
+		_box(r, Vector3(1.8, 0.1, 0.12), Vector3(wx, 1.05, -4.38), Color("f0ece0"), false)
+	_box(r, Vector3(0.05, 1.2, 1.6), Vector3(-5.92, 1.7, -1.0), Color("cfe6ff"), false, 0.9)
 	# bedroom wall with a doorway
-	_box(r, Vector3(0.15, 3, 3.3), Vector3(-1.5, 1.5, -2.85), Color("c8b8e0"))
-	_box(r, Vector3(0.15, 3, 3.3), Vector3(-1.5, 1.5, 2.85), Color("c8b8e0"))
-	_box(r, Vector3(0.15, 0.7, 2.4), Vector3(-1.5, 2.65, 0), Color("c8b8e0"))
-	_box(r, Vector3(1.6, 0.5, 2.2), Vector3(-4.8, 0.25, -3.2), Color("3a4a8a"))            # bed
-	_box(r, Vector3(1.6, 0.2, 0.6), Vector3(-4.8, 0.6, -4.0), Color("e8e8f0"), false)     # pillow
-	_box(r, Vector3(1.4, 0.8, 0.7), Vector3(-2.5, 0.4, -4.0), Color("6a4a30"))            # desk
-	_box(r, Vector3(0.5, 0.4, 0.05), Vector3(-2.5, 1.2, -4.2), Color("202028"), false, 0.0) # monitor
-	_label(r, "HOLLOWBROOK\nHAWKS", Vector3(-4.8, 1.9, -4.42), 40, Color("c83030"))          # poster
-	_box(r, Vector3(1.2, 0.9, 0.04), Vector3(-4.8, 1.9, -4.44), Color("f0e8d0"), false)
-	var pack := _box(r, Vector3(0.4, 0.45, 0.25), Vector3(-2.2, 1.02, -4.0), Color("2a6a4a"), false)
-	_usable(r, Vector3(-2.2, 0.9, -3.6), "E  Grab your backpack", func():
+	var lav := Color("c8b8e0")
+	_box(r, Vector3(0.15, 3, 3.3), Vector3(-1.5, 1.5, -2.85), lav)
+	_box(r, Vector3(0.15, 3, 3.3), Vector3(-1.5, 1.5, 2.85), lav)
+	_box(r, Vector3(0.15, 0.7, 2.4), Vector3(-1.5, 2.65, 0), lav)
+	# ---- Elijah's room
+	_box(r, Vector3(1.6, 0.45, 2.2), Vector3(-4.8, 0.22, -3.2), Color("5a3a22"))            # bed frame
+	_box(r, Vector3(1.5, 0.15, 2.1), Vector3(-4.8, 0.52, -3.2), Color("3a4a8a"), false)     # blanket
+	_box(r, Vector3(1.0, 0.16, 0.45), Vector3(-4.8, 0.66, -4.0), Color("e8e8f0"), false)    # pillow
+	_box(r, Vector3(0.5, 0.55, 0.45), Vector3(-3.7, 0.27, -4.1), Color("6a4a30"))           # nightstand
+	_box(r, Vector3(0.18, 0.3, 0.18), Vector3(-3.7, 0.7, -4.1), Color("ffe0a0"), false, 1.2) # lamp
+	_box(r, Vector3(1.4, 0.8, 0.7), Vector3(-2.5, 0.4, -4.0), Color("6a4a30"))              # desk
+	_box(r, Vector3(0.7, 0.45, 0.05), Vector3(-2.5, 1.12, -4.25), Color("202028"), false)
+	_box(r, Vector3(0.62, 0.36, 0.02), Vector3(-2.5, 1.12, -4.22), Color("5ab0ff"), false, 1.0)   # monitor glow
+	_box(r, Vector3(0.5, 0.5, 0.5), Vector3(-2.5, 0.25, -3.3), Color("2a2a30"))             # chair
+	_box(r, Vector3(1.0, 1.0, 0.5), Vector3(-5.6, 0.5, 1.5), Color("7a5a3a"))               # dresser
+	_box(r, Vector3(0.9, 0.12, 0.7), Vector3(-4.2, 0.06, -0.6), Color("4a5a3a"), false)     # clothes on the floor
+	_box(r, Vector3(0.35, 0.08, 0.25), Vector3(-3.6, 0.05, 0.3), Color("e0e0e0"), false)    # sneakers
+	_box(r, Vector3(2.2, 0.02, 1.6), Vector3(-3.8, 0.01, -1.6), Color("2a6a8a"), false)     # rug
+	_box(r, Vector3(1.2, 0.9, 0.04), Vector3(-4.8, 1.9, -4.43), Color("f0e8d0"), false)     # poster
+	_label(r, "HOLLOWBROOK\nHAWKS", Vector3(-4.8, 1.9, -4.36), 40, Color("c83030"))
+	_box(r, Vector3(0.8, 1.0, 0.04), Vector3(-5.93, 1.7, 2.6), Color("1a1a2a"), false)     # game poster
+	_label(r, "SPACE\nRAIDERS 3", Vector3(-5.86, 1.7, 2.6), 30, Color("ffd040"), PI * 0.5)
+	var pack := _box(r, Vector3(0.4, 0.45, 0.25), Vector3(-2.0, 1.02, -4.0), Color("2a6a4a"), false)
+	_usable(r, Vector3(-2.0, 0.9, -3.6), "E  Grab your backpack", func():
 		pack.visible = false
 		_check("pack", "Got your backpack."))
-	# living room: couch, TV with the news on, kitchen counter, Bella's bowl
-	_box(r, Vector3(2.4, 0.8, 0.9), Vector3(1.8, 0.4, -0.6), Color("6a4a6a"))
-	_box(r, Vector3(1.8, 1.0, 0.1), Vector3(1.8, 1.4, -4.38), Color("101014"))
-	_box(r, Vector3(1.6, 0.85, 0.02), Vector3(1.8, 1.4, -4.32), Color("4a6aa8"), false, 0.9)
-	_label(r, "BREAKING NEWS\n\"Hollowbrook flu\"\ncases rising", Vector3(1.8, 1.4, -4.3), 28, Color("ffffff"))
-	_box(r, Vector3(1.8, 0.5, 0.5), Vector3(1.8, 0.25, -4.1), Color("5a4030"))
+	# ---- living room
+	_box(r, Vector3(4.0, 0.02, 3.0), Vector3(1.8, 0.01, -1.6), Color("8a3a3a"), false)      # rug
+	_box(r, Vector3(2.4, 0.45, 0.9), Vector3(1.8, 0.22, -0.4), Color("6a4a6a"))             # couch
+	_box(r, Vector3(2.4, 0.5, 0.25), Vector3(1.8, 0.7, -0.0), Color("5a3a5a"), false)       # couch back
+	for cx in [0.75, 2.85]:
+		_box(r, Vector3(0.3, 0.55, 0.9), Vector3(cx, 0.4, -0.4), Color("5a3a5a"), false)    # arms
+	_box(r, Vector3(1.2, 0.4, 0.6), Vector3(1.8, 0.2, -1.8), Color("7a5a3a"))               # coffee table
+	_box(r, Vector3(0.3, 0.1, 0.2), Vector3(1.6, 0.45, -1.8), Color("202020"), false)       # remote
+	_box(r, Vector3(1.8, 0.5, 0.5), Vector3(1.8, 0.25, -4.1), Color("5a4030"))              # TV stand
+	_box(r, Vector3(1.8, 1.0, 0.1), Vector3(1.8, 1.35, -4.2), Color("101014"), false)       # TV
+	_box(r, Vector3(1.66, 0.86, 0.02), Vector3(1.8, 1.35, -4.14), Color("3a5a98"), false, 0.8)
+	_label(r, "BREAKING NEWS\n\"Hollowbrook flu\"\ncases rising", Vector3(1.8, 1.35, -4.08), 26, Color("ffffff"))
+	_box(r, Vector3(1.66, 0.14, 0.02), Vector3(1.8, 0.99, -4.125), Color("c82020"), false, 1.0)   # red news ticker
+	_box(r, Vector3(1.0, 2.0, 0.4), Vector3(-0.8, 1.0, -4.2), Color("6a4a30"))              # bookshelf
+	for i in 8:
+		_box(r, Vector3(0.1, 0.32, 0.25), Vector3(-1.2 + i * 0.11, 0.62 + (i % 2) * 0.7, -4.05),
+			[Color("a03030"), Color("3050a0"), Color("d0a030"), Color("308050")][i % 4], false)
+	_box(r, Vector3(0.35, 0.4, 0.35), Vector3(-0.9, 0.2, 3.9), Color("8a5a3a"))             # plant pot
+	_box(r, Vector3(0.6, 0.7, 0.6), Vector3(-0.9, 0.75, 3.9), Color("3a7a3a"), false)
+	_box(r, Vector3(0.08, 1.6, 0.08), Vector3(3.6, 0.8, -0.2), Color("2a2a2a"), false)     # floor lamp
+	_box(r, Vector3(0.4, 0.3, 0.4), Vector3(3.6, 1.7, -0.2), Color("ffe8c0"), false, 1.0)
+	for i in 3:   # family photos
+		_box(r, Vector3(0.45, 0.35, 0.03), Vector3(-1.42, 1.8 + (i % 2) * 0.3, 1.2 + i * 0.6), Color("d0b070"), false)
+		_box(r, Vector3(0.37, 0.27, 0.02), Vector3(-1.4, 1.8 + (i % 2) * 0.3, 1.2 + i * 0.6), Color("8aa0c0"), false)
+	# ---- kitchen
 	_box(r, Vector3(3.0, 0.95, 0.8), Vector3(4.4, 0.47, -4.0), Color("e8e0d0"))             # counter
+	_box(r, Vector3(3.0, 0.06, 0.82), Vector3(4.4, 0.97, -4.0), Color("4a4a50"), false)     # countertop
+	_box(r, Vector3(3.0, 0.8, 0.45), Vector3(4.4, 2.2, -4.2), Color("d8d0c0"), false)       # cabinets
+	_box(r, Vector3(0.6, 0.05, 0.5), Vector3(4.0, 1.0, -4.0), Color("a0a8b0"), false)       # sink
+	_box(r, Vector3(0.7, 0.04, 0.6), Vector3(5.4, 1.0, -4.0), Color("1a1a1a"), false)       # stove top
+	_box(r, Vector3(0.12, 0.14, 0.12), Vector3(3.3, 1.07, -3.9), Color("c83a3a"), false)    # Mom's coffee mug
 	_box(r, Vector3(0.9, 1.9, 0.8), Vector3(5.4, 0.95, -1.6), Color("dcdcdc"))              # fridge
-	_label(r, "Dentist Tues 4pm\nBUY DOG FOOD", Vector3(4.98, 1.3, -1.6), 22, Color("202020"), -PI * 0.5)
-	var bowl := _box(r, Vector3(0.4, 0.12, 0.4), Vector3(3.6, 0.06, -2.6), Color("c83030"), false)
+	_label(r, "Dentist Tues 4pm\nBUY DOG FOOD", Vector3(4.92, 1.3, -1.6), 22, Color("202020"), -PI * 0.5)
+	_box(r, Vector3(0.02, 0.5, 0.6), Vector3(4.94, 1.3, -1.6), Color("fff8c0"), false)
+	_box(r, Vector3(1.2, 0.06, 0.9), Vector3(4.2, 0.75, 1.2), Color("8a6a46"), false)       # kitchen table
+	_box(r, Vector3(0.1, 0.72, 0.1), Vector3(4.2, 0.36, 1.2), Color("6a4a30"))
+	for cz in [0.4, 2.0]:
+		_box(r, Vector3(0.45, 0.45, 0.45), Vector3(4.2, 0.22, cz), Color("6a4a30"))
+	_box(r, Vector3(0.3, 0.02, 0.22), Vector3(4.0, 0.79, 1.3), Color("f4f0e0"), false)     # mail
+	# ---- front door corner: shoes, coat hooks, mat
+	_box(r, Vector3(1.2, 0.02, 0.7), Vector3(3.0, 0.01, 3.9), Color("6a5a3a"), false)
+	_box(r, Vector3(0.9, 0.08, 0.06), Vector3(4.6, 1.7, 4.42), Color("3a2a1a"), false)
+	_box(r, Vector3(0.5, 0.8, 0.12), Vector3(4.4, 1.3, 4.36), Color("3a5a8a"), false)       # Mom's jacket
+	# Bella's bowl
+	_box(r, Vector3(0.4, 0.12, 0.4), Vector3(3.6, 0.06, -2.6), Color("c83030"), false)
 	var food := _box(r, Vector3(0.3, 0.05, 0.3), Vector3(3.6, 0.12, -2.6), Color("7a5030"), false)
 	food.visible = false
 	_usable(r, Vector3(3.6, 0.5, -2.6), "E  Feed Bella", func():
 		food.visible = true
 		Sfx.ui("eat", -6.0)
+		if is_instance_valid(bella):
+			bella.eat_at = HOME + Vector3(3.6, 0, -2.1)
+			bella.eat_t = 6.0
 		_check("feed", "Bella's eating."))
-	bowl.name = "Bowl"
+	# Mom at the counter, keys in hand, about to leave for her shift
+	_mom = _person(r, "mom", Vector3(3.3, 0, -3.2), "talk")
 	_light(r, Vector3(0, 2.7, 0), Color("fff0d8"), 1.3, 10.0)
 	_light(r, Vector3(-4, 2.7, -2), Color("ffe8c8"), 0.8, 6.0)
 	_door = _usable(r, Vector3(3.0, 1.0, 4.1), "E  Catch the bus", func(): _to_bus())
 	_door.enabled = false
-	# the front lawn through the doorway
+	# the front yard and street out the door
 	_box(r, Vector3(30, 0.1, 12), Vector3(0, -0.05, 11), Color("5a8a4a"), true)
 	_box(r, Vector3(30, 0.12, 3), Vector3(0, -0.02, 13), Color("4a4a4e"), false)
+	_box(r, Vector3(1.4, 0.04, 6), Vector3(3.0, 0.0, 7.5), Color("9a988e"), false)          # path
 
 
 func _go_home() -> void:
@@ -223,12 +284,23 @@ func _go_home() -> void:
 	cam.current = false
 	player.cam.current = true
 	_goal_text()
-	_line("Mom", "Elijah! Get UP. Bus is in ten minutes!", 3.0)
+	_line("Mom", "Elijah! You're up? FINALLY. Bus is in ten minutes!", 3.2)
 	_line("Elijah", "...I'm up. I'm up.", 2.2)
 	_line("Mom", "They called me in early - the phones at dispatch haven't stopped since midnight. Everybody's sick.", 4.6)
 	_line("Mom", "Feed Bella. Don't miss the bus. Love you!", 3.0)
 	_line("", "", 0.5)
 	_fade_in()
+	# Mom heads out the front door once she's said her piece
+	await get_tree().create_timer(12.0).timeout
+	if _stage != "home" or not is_instance_valid(_mom):
+		return
+	_mom._play("walk")
+	var tw := _mom.create_tween()
+	tw.tween_property(_mom, "position", Vector3(3.0, 0, 0.8), 1.8)
+	tw.tween_property(_mom, "position", Vector3(3.0, 0, 4.3), 1.6)
+	await tw.finished
+	Sfx.ui("door_open", -6.0)
+	_mom.visible = false
 
 
 func _check(what: String, toast: String) -> void:
@@ -278,7 +350,7 @@ func _bus() -> void:
 		for z in [-0.75, 0.75]:
 			_box(r, Vector3(0.5, 0.5, 1.0), Vector3(-4.0 + i * 1.5, 0.65, z), Color("2a4a7a"), false)
 			_box(r, Vector3(0.15, 0.7, 1.0), Vector3(-4.25 + i * 1.5, 1.1, z), Color("2a4a7a"), false)
-	_person(r, "jordan", Vector3(0.55, -0.1, -0.85), "talk")   # across the aisle, sunk into the seat
+	_person(r, "jordan", Vector3(0.55, 0.35, -0.85), "talk")   # across the aisle
 	_person(r, "tyler", Vector3(-3.0, 0.35, 0.7), "idle")
 	_person(r, "girl", Vector3(-4.5, 0.35, -0.75), "idle")
 	_person(r, "civ", Vector3(4.8, 0.35, 0.9), "idle")    # the driver up front
@@ -354,33 +426,86 @@ func _to_bus() -> void:
 # ---- 3. the hallway -----------------------------------------------------------------------
 func _hall() -> void:
 	var r := Node3D.new(); r.position = HALL; add_child(r)
-	_room(r, Vector3(32, 3.2, 5), Vector3.ZERO, Color("d8d4c8"), Color("b8b0a0"), [["e", 0.0, 2.2]])
+	_room(r, Vector3(32, 3.2, 5), Vector3.ZERO, Color("d8d4c8"), Color("b8b0a0"))
+	# checkered floor tiles + a stripe along the walls
+	for i in 16:
+		_box(r, Vector3(1.0, 0.01, 4.8), Vector3(-15 + i * 2.0, 0.005, 0), Color("a89f90"), false)
+	for z in [-2.4, 2.4]:
+		_box(r, Vector3(32, 0.3, 0.04), Vector3(0, 2.25, z * 0.99), Color("2a4a8a"), false)
 	for i in 18:
 		for z in [-2.25, 2.25]:
-			if absf(-13.5 + i * 1.6 - 4.0) < 1.2 and z > 0:
+			var lx := -13.5 + i * 1.6
+			if absf(lx - 4.0) < 1.2 and z > 0:
 				continue   # Anna's bench
-			_box(r, Vector3(0.75, 2.0, 0.4), Vector3(-13.5 + i * 1.6, 1.0, z), Color("3a5a9a") if i % 2 else Color("34528c"))
-			_box(r, Vector3(0.6, 0.06, 0.02), Vector3(-13.5 + i * 1.6, 1.6, z + (0.21 if z < 0 else -0.21)), Color("202830"), false)
+			if absf(lx - 9.0) < 1.0 and z > 0:
+				continue   # nurse's door
+			if absf(lx + 1.5) < 1.0 and z < 0:
+				continue   # trophy case
+			_box(r, Vector3(0.75, 2.0, 0.4), Vector3(lx, 1.0, z), Color("3a5a9a") if i % 2 else Color("34528c"))
+			_box(r, Vector3(0.6, 0.06, 0.02), Vector3(lx, 1.6, z + (0.22 if z < 0 else -0.22)), Color("202830"), false)
+	# one locker hanging open
+	_box(r, Vector3(0.05, 1.9, 0.7), Vector3(-7.9, 1.0, -1.7), Color("3a5a9a"), false)
+	# trophy case
+	_box(r, Vector3(1.8, 2.0, 0.45), Vector3(-1.5, 1.0, -2.25), Color("6a4a30"))
+	_box(r, Vector3(1.6, 1.4, 0.02), Vector3(-1.5, 1.25, -2.0), Color("c8e0f0"), false, 0.15)
+	for k in 3:
+		_box(r, Vector3(0.18, 0.4, 0.18), Vector3(-2.0 + k * 0.5, 0.95 + (k % 2) * 0.55, -2.25), Color("e8c040"), false, 0.4)
+	_label(r, "HAWKS", Vector3(-1.5, 2.2, -1.95), 34, Color("c83030"))
+	_box(r, Vector3(0.6, 0.08, 0.6), Vector3(4.0, 0.47, 2.0), Color("7a5a3a"), false)
 	_box(r, Vector3(1.8, 0.45, 0.5), Vector3(4.0, 0.22, 2.0), Color("7a5a3a"))             # bench
-	_label(r, "FLU SEASON!\nWash your hands\nCover your cough", Vector3(-6, 2.55, -2.02), 30, Color("c02020"))
-	_box(r, Vector3(1.4, 0.6, 0.02), Vector3(-6, 2.55, -2.04), Color("f8f0d8"), false)
-	_label(r, "NURSE", Vector3(9, 2.45, 2.0), 36, Color("2040a0"), PI)
-	_label(r, "CAFETERIA ->", Vector3(13.5, 2.6, -2.02), 36, Color("2a2a2a"))
+	# posters, each on its own backing, text well off the paper
+	_box(r, Vector3(1.4, 0.6, 0.02), Vector3(-6, 2.55, -2.06), Color("f8f0d8"), false)
+	_label(r, "FLU SEASON!\nWash your hands\nCover your cough", Vector3(-6, 2.55, -1.98), 30, Color("c02020"))
+	_box(r, Vector3(1.6, 0.5, 0.02), Vector3(-11, 2.6, 2.06), Color("2a6a3a"), false)
+	_label(r, "HOMECOMING\nFRI 7PM", Vector3(-11, 2.6, 1.98), 30, Color("f0f0f0"), PI)
+	_box(r, Vector3(1.2, 0.5, 0.02), Vector3(1.5, 2.6, 2.06), Color("f0d040"), false)
+	_label(r, "ROBOTICS CLUB\nRm 114", Vector3(1.5, 2.6, 1.98), 26, Color("202020"), PI)
+	# nurse's office door with a line of kids waiting
+	_box(r, Vector3(1.0, 2.2, 0.06), Vector3(9.0, 1.1, 2.4), Color("8a6a4a"), false)
+	_box(r, Vector3(0.6, 0.3, 0.02), Vector3(9.0, 2.5, 2.42), Color("f0f0f0"), false)
+	_label(r, "NURSE", Vector3(9.0, 2.5, 2.34), 34, Color("2040a0"), PI)
+	_box(r, Vector3(2.6, 0.45, 0.45), Vector3(11.6, 0.22, 2.0), Color("7a5a3a"))          # waiting bench
+	# the end of the hall: double doors to the cafeteria (the wall is solid)
+	_box(r, Vector3(0.08, 2.3, 1.0), Vector3(15.9, 1.15, -0.52), Color("a8a8b0"), false)
+	_box(r, Vector3(0.08, 2.3, 1.0), Vector3(15.9, 1.15, 0.52), Color("a8a8b0"), false)
+	_box(r, Vector3(0.06, 0.5, 0.35), Vector3(15.86, 1.6, -0.5), Color("cfe6ff"), false, 0.5)
+	_box(r, Vector3(0.06, 0.5, 0.35), Vector3(15.86, 1.6, 0.5), Color("cfe6ff"), false, 0.5)
+	_box(r, Vector3(0.02, 0.35, 1.6), Vector3(15.88, 2.7, 0), Color("f0f0f0"), false)
+	_label(r, "CAFETERIA", Vector3(15.8, 2.7, 0), 34, Color("2a2a2a"), -PI * 0.5)
+	_box(r, Vector3(0.02, 0.35, 1.6), Vector3(-15.88, 2.7, 0), Color("c83030"), false, 0.6)
+	_label(r, "EXIT", Vector3(-15.8, 2.7, 0), 34, Color("ffffff"), PI * 0.5)
 	for i in 4:
 		_light(r, Vector3(-12 + i * 8, 2.9, 0), Color("f4f8ff"), 1.0, 9.0)
+		_box(r, Vector3(1.2, 0.04, 0.4), Vector3(-12 + i * 8, 3.15, 0), Color("ffffff"), false, 1.0)
 	# kids everywhere; a couple of them look really sick
 	_person(r, "student", Vector3(-9, 0, -1.3), "talk")
 	_person(r, "girl", Vector3(-8.2, 0, -1.4), "idle")
-	_person(r, "tyler", Vector3(-2, 0, 1.4), "idle")
-	_person(r, "civ", Vector3(9.6, 0, 1.5), "idle")       # teacher by the nurse's office
-	var sick := _person(r, "student", Vector3(8.4, -0.3, 1.8), "idle")
-	sick.rotation.z = 0.25
+	_person(r, "tyler", Vector3(-2, 0, 1.4), "talk")
+	_person(r, "kid2", Vector3(-2.8, 0, 1.2), "idle")
+	_person(r, "civ", Vector3(9.8, 0, 1.2), "idle")       # teacher by the nurse's office
+	_person(r, "student", Vector3(11.0, 0, 1.6), "idle")  # waiting for the nurse
+	_person(r, "kid2", Vector3(12.2, 0, 1.6), "idle")
+	_walker(r, "girl", Vector3(-12, 0, 0.6), Vector3(12, 0, 0.6), 1.3)
+	_walker(r, "kid2", Vector3(10, 0, -0.5), Vector3(-12, 0, -0.5), 1.6)
+	_walker(r, "student", Vector3(-4, 0, 0.2), Vector3(13, 0, 0.2), 1.1)
 	var mina := _person(r, "mina", Vector3(6.0, 0, -1.6), "talk")
-	var anna := _person(r, "anna", Vector3(4.0, 0, 1.8), "idle")
+	var anna := _person(r, "anna", Vector3(4.0, 0, 1.6), "idle")
 	_usable(r, mina.position + Vector3(0, 1, 0.6), "E  Talk to Mina", func(): _talk_mina())
 	_usable(r, anna.position + Vector3(0, 1, -0.6), "E  Talk to Anna", func(): _talk_anna())
-	_caf_door = _usable(r, Vector3(15.4, 1.0, 0), "E  Go to lunch", func(): _to_lunch())
+	_caf_door = _usable(r, Vector3(15.2, 1.0, 0), "E  Go to lunch", func(): _to_lunch())
 	_caf_door.enabled = false
+
+
+## A student walking up and down the hall forever.
+func _walker(parent: Node3D, sprite: String, a: Vector3, b: Vector3, speed: float) -> void:
+	var p := _person(parent, sprite, a, "walk")
+	var secs := a.distance_to(b) / speed
+	p.look_at(parent.to_global(b), Vector3.UP)
+	var tw := p.create_tween().set_loops()
+	tw.tween_property(p, "position", b, secs)
+	tw.tween_callback(func(): p.look_at(parent.to_global(a), Vector3.UP))
+	tw.tween_property(p, "position", a, secs)
+	tw.tween_callback(func(): p.look_at(parent.to_global(b), Vector3.UP))
 
 
 func _to_hall() -> void:
@@ -424,26 +549,55 @@ func _talk_anna() -> void:
 func _cafeteria() -> void:
 	var r := Node3D.new(); r.position = CAF; add_child(r)
 	_room(r, Vector3(20, 3.6, 16), Vector3.ZERO, Color("e0d8c0"), Color("c8c0b0"))
-	for tx in [-5.0, 0.0, 5.0]:
-		for tz in [-4.0, 1.0, 5.0]:
-			_box(r, Vector3(3.2, 0.1, 1.2), Vector3(tx, 0.75, tz), Color("d8d0c8"), false)
-			_box(r, Vector3(0.2, 0.7, 0.2), Vector3(tx, 0.35, tz), Color("8a8a90"), false)
-			for bz in [-0.85, 0.85]:
-				_box(r, Vector3(3.0, 0.08, 0.35), Vector3(tx, 0.45, tz + bz), Color("3a5a9a"), false)
+	for i in 10:
+		_box(r, Vector3(2.0, 0.01, 16), Vector3(-9 + i * 2.0, 0.005, 0), Color("b8b0a0") if i % 2 else Color("d0c8b8"), false)
+	# windows down the west wall
+	for wz in [-4.0, 0.0, 4.0]:
+		_box(r, Vector3(0.05, 1.4, 2.4), Vector3(-9.9, 2.0, wz), Color("cfe6ff"), false, 0.9)
+	var tables := [[-5.0, -4.0], [0.0, -4.0], [5.0, -4.0], [-5.0, 1.0], [0.0, 1.0], [5.0, 1.0], [-5.0, 5.0], [0.0, 5.0], [5.0, 5.0]]
+	for t in tables:
+		var tx: float = t[0]; var tz: float = t[1]
+		_box(r, Vector3(3.2, 0.1, 1.2), Vector3(tx, 0.75, tz), Color("d8d0c8"))
+		_box(r, Vector3(0.2, 0.7, 0.2), Vector3(tx, 0.35, tz), Color("8a8a90"), false)
+		for bz in [-0.85, 0.85]:
+			_box(r, Vector3(3.0, 0.08, 0.35), Vector3(tx, 0.45, tz + bz), Color("3a5a9a"), false)
+			_box(r, Vector3(0.1, 0.45, 0.1), Vector3(tx, 0.22, tz + bz), Color("8a8a90"), false)
+	# trays and drinks on the crew's table and the next one over
+	for k in 3:
+		_box(r, Vector3(0.45, 0.04, 0.32), Vector3(-0.8 + k * 0.8, 0.82, 1.3), Color("c86a3a"), false)
+		_box(r, Vector3(0.08, 0.14, 0.08), Vector3(-0.6 + k * 0.8, 0.9, 1.35), Color("f0f0f0"), false)
+	_box(r, Vector3(0.45, 0.04, 0.32), Vector3(-4.4, 0.82, 1.3), Color("c86a3a"), false)
+	# serving line along the north wall, lunch lady behind it
+	_box(r, Vector3(7.0, 1.0, 0.9), Vector3(0, 0.5, -6.6), Color("a8a8b0"))
+	_box(r, Vector3(7.0, 0.05, 1.0), Vector3(0, 1.02, -6.6), Color("d8d8e0"), false)
+	_box(r, Vector3(7.0, 0.04, 0.6), Vector3(0, 1.6, -6.4), Color("e8f4ff"), false, 0.3)   # sneeze guard
+	for k in 5:
+		_box(r, Vector3(1.0, 0.1, 0.6), Vector3(-2.6 + k * 1.3, 1.06, -6.7), Color("e0a050") if k % 2 else Color("8a6a40"), false)
+	_person(r, "lunch", Vector3(-1.0, 0, -7.5), "idle")
+	_box(r, Vector3(20, 2.0, 0.1), Vector3(0, 1.0, -7.92), Color("d0e0d0"), false)         # tiled back wall
+	_box(r, Vector3(6.0, 0.6, 0.03), Vector3(0, 2.6, -7.88), Color("f0f0e0"), false)
+	_label(r, "MYSTERY MEAT THURSDAY", Vector3(0, 2.6, -7.78), 48, Color("2a5a2a"))
+	_box(r, Vector3(0.9, 1.9, 0.7), Vector3(8.6, 0.95, -6.8), Color("3060a0"))             # vending machine
+	_box(r, Vector3(0.7, 1.2, 0.02), Vector3(8.6, 1.2, -6.44), Color("a0d0ff"), false, 0.6)
+	_box(r, Vector3(0.6, 0.9, 0.6), Vector3(7.0, 0.45, 7.2), Color("3a6a3a"))              # trash bins
+	_box(r, Vector3(0.6, 0.9, 0.6), Vector3(7.8, 0.45, 7.2), Color("3a3a8a"))
 	for i in 3:
 		_light(r, Vector3(-6 + i * 6, 3.3, 0), Color("fff8e8"), 1.2, 12.0)
-	_label(r, "MYSTERY MEAT THURSDAY", Vector3(0, 2.6, -7.9), 48, Color("2a5a2a"))
-	# the crew at the table in the middle
-	_person(r, "jordan", Vector3(0.6, -0.3, 1.95), "talk")
-	_person(r, "mina", Vector3(-0.6, -0.4, 1.95), "idle")
-	_person(r, "anna", Vector3(1.3, -0.4, 0.05), "idle")
+		_box(r, Vector3(1.4, 0.04, 0.5), Vector3(-6 + i * 6, 3.55, 0), Color("ffffff"), false, 1.0)
+	# the crew, standing on the floor behind the bench (feet at y = 0)
+	_person(r, "jordan", Vector3(0.6, 0, 2.3), "talk")
+	_person(r, "mina", Vector3(-0.7, 0, 2.3), "idle")
+	_person(r, "anna", Vector3(1.4, 0, -0.3), "idle")
 	# a couple of kids at the next table; one of them isn't okay
-	_person(r, "girl", Vector3(-5.6, -0.35, 1.9), "idle")
-	_collapse_kid = _person(r, "tyler", Vector3(-4.4, -0.3, 1.9), "idle")
+	_person(r, "girl", Vector3(-5.8, 0, 2.3), "idle")
+	_collapse_kid = _person(r, "tyler", Vector3(-4.4, 0, 2.3), "idle")
+	# a few more kids, spread thin: half the school is out sick
+	_person(r, "kid2", Vector3(5.2, 0, -5.3), "talk")
+	_person(r, "student", Vector3(4.4, 0, -5.3), "idle")
+	_person(r, "civ", Vector3(-6.0, 0, 6.3), "idle")
+	_walker(r, "kid2", Vector3(-8, 0, -1.6), Vector3(8, 0, -1.6), 1.4)
 	_teacher = _person(r, "civ", Vector3(-9.0, 0, -5.0), "walk")
 	_teacher.visible = false
-	for k in 3:
-		_box(r, Vector3(0.4, 0.05, 0.3), Vector3(-0.6 + k * 0.6, 0.82, 1.0), Color("e8e8e8"), false)
 
 
 const LUNCH_BEATS := [
@@ -496,6 +650,22 @@ func _start_beats(b: Array) -> void:
 	_skip_hold = 0.0
 
 
+## Web test tour (index.html?dbg=pro&auto): steps through every set on its own so a browser run can screenshot them.
+func _auto_tour() -> void:
+	var w := func(s: float): await get_tree().create_timer(s).timeout
+	await w.call(7.0)
+	player.yaw = 0.3; await w.call(5.0)
+	_check("pack", ""); _check("feed", ""); player.yaw = -1.2; await w.call(5.0)
+	_to_bus(); await w.call(8.0)
+	_t = 14.5; await w.call(5.0)
+	_end_cut(); await w.call(5.0)
+	player.global_position = HALL + Vector3(4.5, 0.2, -0.2); player.yaw = PI * 0.5; await w.call(5.0)
+	player.yaw = -PI * 0.5; await w.call(4.0)
+	_check("mina", ""); _check("anna", ""); _to_lunch(); await w.call(8.0)
+	_t = 18.5; await w.call(5.0)
+	_end_cut()
+
+
 func _process(delta: float) -> void:
 	_skip_lbl.visible = _stage in ["bus", "lunch"]
 	# queued lines while you walk around
@@ -526,7 +696,7 @@ func _process(delta: float) -> void:
 		if _ambulance.visible:
 			_ambulance.position.x -= 20.0 * delta
 	if _teacher.visible:
-		var to := (CAF + Vector3(-4.4, 0, 1.0)) - _teacher.global_position
+		var to := (CAF + Vector3(-3.6, 0, 2.6)) - _teacher.global_position
 		to.y = 0
 		if to.length() > 0.3:
 			_teacher.global_position += to.normalized() * 3.5 * delta
@@ -555,8 +725,8 @@ func _process(delta: float) -> void:
 				Sfx.ui("alert", -10.0)
 			"collapse":
 				var tw := _collapse_kid.create_tween()
-				tw.tween_property(_collapse_kid, "rotation:z", 1.4, 0.8)
-				tw.parallel().tween_property(_collapse_kid, "position:y", -0.75, 0.8)
+				tw.tween_property(_collapse_kid, "rotation:x", 1.5, 0.8)
+				tw.parallel().tween_property(_collapse_kid, "position:y", 0.12, 0.8)
 				Sfx.ui("hurt", -8.0)
 			"teacher": _teacher.visible = true
 			"bell": Sfx.ui("alert", -4.0)

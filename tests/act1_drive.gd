@@ -27,7 +27,10 @@ func _process(delta: float) -> bool:
 				step = 2; t = 0
 		2:
 			if t > 3.0:
-				shot("a1_tv"); cs._to_bus(); step = 3; t = 0
+				shot("a1_tv"); cs.player.yaw = -1.2; step = 30; t = 0
+		30:
+			if t > 1.0:
+				shot("a1_kitchen"); cs._to_bus(); step = 3; t = 0
 		3:
 			if t > 5.0: shot("a1_bus1"); cs._t = 14.5; step = 4; t = 0
 		4:
@@ -39,7 +42,10 @@ func _process(delta: float) -> bool:
 				step = 6; t = 0
 		6:
 			if t > 0.6:
-				shot("a1_hall2"); cs._talk_mina(); step = 7; t = 0
+				shot("a1_hall2"); cs.player.yaw = PI * 0.5; step = 31; t = 0
+		31:
+			if t > 0.6:
+					shot("a1_hall3"); cs.player.yaw = -PI * 0.5; cs._talk_mina(); step = 7; t = 0
 		7:
 			if t > 1.5:
 				shot("a1_talk")
@@ -49,12 +55,16 @@ func _process(delta: float) -> bool:
 				for i in 6: hud._next_line(); hud._next_line()
 				cs._to_lunch(); step = 8; t = 0
 		8:
-			if t > 4.0: shot("a1_lunch1"); cs._t = 18.0; step = 9; t = 0
+			if t > 4.0: shot("a1_lunch1"); cs._t = 18.5; step = 9; t = 0
 		9:
 			if t > 3.0: shot("a1_lunch2"); cs._end_cut(); step = 10; t = 0
 		10:
 			if cs.name == "Intro" and t > 1.0:
-				shot("a1_class"); Engine.set_meta("autoplay", true); cs._end(); step = 11; t = 0
+				shot("a1_class"); cs._t = 56.0; step = 20; t = 0
+		20:
+			if t > 3.0: shot("a1_back"); cs._t = 83.0; step = 21; t = 0
+		21:
+			if t > 2.0: shot("a1_back2"); Engine.set_meta("autoplay", true); cs._end(); step = 11; t = 0
 		11:
 			if cs.name == "Main" and t > 2.0:
 				shot("a1_main"); step = 12; t = 0

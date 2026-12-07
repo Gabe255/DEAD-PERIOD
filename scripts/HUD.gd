@@ -71,7 +71,7 @@ func _ready() -> void:
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_overlay)
 	var t := _label(54, Color("ffb860"), _overlay)
-	t.text = "HOLLOWBROOK - DAY 1"
+	t.text = "HOLLOWBROOK" if Game.calm else "HOLLOWBROOK - DAY 1"
 	t.anchor_right = 1.0; t.anchor_top = 0.5; t.anchor_bottom = 0.5
 	t.offset_top = -110.0; t.offset_bottom = -40.0
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

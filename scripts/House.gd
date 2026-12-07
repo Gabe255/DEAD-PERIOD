@@ -163,12 +163,8 @@ func kick_in(by: Node, shot := false) -> void:
 
 func _piece(parent: Node, size: Vector3, pos: Vector3, c: Color, tex := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = size
-	mi.mesh = bm
-	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.95
-	if tex != "":
-		Tex.apply(m, tex, 1.0)
-	mi.material_override = m
+	mi.mesh = Tex.box(size)
+	mi.material_override = Tex.mat(c, tex, 1.0)
 	mi.position = pos
 	if parent:
 		parent.add_child(mi)

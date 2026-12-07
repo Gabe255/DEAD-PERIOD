@@ -97,7 +97,9 @@ func _sph(p: Node3D, r: float, pos: Vector3, c: Color) -> MeshInstance3D:
 
 
 var _stuck_t := 0.0
-var waiting := false   # home alone on Maple Street until Elijah gets there
+var waiting := false
+var eat_at := Vector3.INF   # walk to this bowl and eat for eat_t seconds
+var eat_t := 0.0   # home alone on Maple Street until Elijah gets there
 
 
 func _physics_process(delta: float) -> void:
@@ -118,6 +120,22 @@ func _physics_process(delta: float) -> void:
 		if dp.length() < 14.0 and _bark_cd <= 0.0:
 			_bark_cd = 2.0
 			Sfx.play("bark", global_position, 0.0)
+		return
+	if eat_at != Vector3.INF:
+		var to := eat_at - global_position; to.y = 0
+		if to.length() > 0.45:
+			var d := to.normalized()
+			_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), 1.0 - exp(-10.0 * delta))
+			velocity.x = d.x * 3.5; velocity.z = d.z * 3.5
+			_spr._play("walk")
+		else:
+			velocity.x = 0.0; velocity.z = 0.0
+			_spr._play("sniff")   # head down in the bowl
+			eat_t -= delta
+			if eat_t <= 0.0:
+				eat_at = Vector3.INF
+		move_and_slide()
+		_spr.rotation.y = _yaw
 		return
 	if Input.is_action_just_pressed("bella"):
 		_sic()
