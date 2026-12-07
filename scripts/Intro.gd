@@ -14,6 +14,7 @@ var _beat := 0
 var _skip_hold := 0.0
 var _holding := {}     # what is being held down to skip: touches, mouse, keys, pad buttons
 var _skip_bar: ColorRect
+var _type: TypeText
 var _skip_lbl: Label
 var _look := Vector2.ZERO
 var _music: AudioStreamPlayer
@@ -170,6 +171,8 @@ func _build_ui() -> void:
 	_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_sub.add_theme_constant_override("outline_size", 8)
 	_ui.add_child(_sub)
+	_type = TypeText.new(_sub)
+	add_child(_type)
 	_skip_lbl = Label.new()
 	_skip_lbl.text = "HOLD ANYWHERE (or any button) TO SKIP"
 	_skip_lbl.add_theme_font_size_override("font_size", 18)
@@ -282,7 +285,7 @@ func _start(diff: int) -> void:
 
 
 func _say(who: String, text: String) -> void:
-	_sub.text = "%s: %s" % [who, text] if who != "Bella" else "Bella %s" % text
+	_type.show("%s: %s" % [who, text] if who != "Bella" else "Bella %s" % text, who.get_slice(" ", 0))
 	var c: Color = {"Elijah": Color("c8a8ff"), "Bella": Color("ffd890"), "TV": Color("e8e8e8")}.get(who, Color("ffb8a0"))
 	_sub.add_theme_color_override("font_color", c)
 
@@ -329,6 +332,7 @@ func _process(delta: float) -> void:
 				tw.tween_property(_fade, "color:a", 1.0, 1.5)
 			"title":
 				_sub.text = "LOST SIGNAL\n\nHollowbrook  -  Day 1"
+				_sub.visible_characters = -1
 				_sub.add_theme_color_override("font_color", Color("ffb860"))
 				_sub.offset_top = -420
 			"end": _end()

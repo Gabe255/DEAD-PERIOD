@@ -23,9 +23,9 @@ const CHARS := {
 	"mite": {"single": "enemies/skitter_mite.png", "h": 0.62},
 	"spitter": {"single": "enemies/spitter.png", "h": 1.7},
 	"bella": {"tres": "bella/bella_frames.tres", "h": 0.78},
-	"z_walker": {"strip": "zombies/walker", "fw": 100, "h": 1.85, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10}},
-	"z_runner": {"strip": "zombies/runner", "fw": 100, "h": 1.8, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10}},
-	"z_tank": {"strip": "zombies/tank", "fw": 100, "h": 2.4, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10}},
+	"z_walker": {"strip": "zombies/walker", "fw": 100, "h": 1.85, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
+	"z_runner": {"strip": "zombies/runner", "fw": 100, "h": 1.8, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
+	"z_tank": {"strip": "zombies/tank", "fw": 100, "h": 2.4, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
 }
 
 static var _cache := {}        # id -> [SpriteFrames, pixel_size, feet_y]
@@ -44,6 +44,11 @@ var _windup := 0.0
 var _hurt_t := 0.0
 var _base_y := 0.0
 var _down := false
+var _kick := 0.0               # gun recoil: jolts back and squashes for a moment
+
+
+func recoil() -> void:
+	_kick = 1.0
 
 
 func build(s: Dictionary) -> void:
@@ -261,5 +266,8 @@ func _process(delta: float) -> void:
 	var sx := 1.0 - _windup * 0.06 + _lunge * 0.12
 	if _hurt_t > 0.0 and not has_anim("hurt"):
 		sx += sin(_t2 * 70.0) * 0.05
+	_kick = move_toward(_kick, 0.0, delta * 7.0)
+	sx += _kick * 0.08
+	sy -= _kick * 0.05
 	spr.scale = Vector3(sx, sy, 1.0)
-	spr.position = Vector3(0, _base_y * sy + bob, -_lunge * 0.45)
+	spr.position = Vector3(0, _base_y * sy + bob, -_lunge * 0.45 + _kick * 0.22)

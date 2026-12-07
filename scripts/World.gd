@@ -614,6 +614,7 @@ func _police_car(at: Vector2) -> void:
 	car.position = Vector3(at.x, y, at.y)
 	car.rotation = Vector3(0.05, 0.7, 0.12)
 	add_child(car)
+	Loot.place(self, car.global_position + car.global_basis.x * 1.4 + Vector3(0, 0.1, 0), "car")
 	_car_box(car, Vector3(2.0, 0.9, 4.4), Vector3(0, 0.75, 0), Color("e8e8ec"))
 	_car_box(car, Vector3(2.02, 0.5, 2.0), Vector3(0, 0.6, 0.2), Color("1a1c24"))
 	_car_box(car, Vector3(1.82, 0.5, 2.0), Vector3(0, 1.45, 0.2), Color("10141c"))
@@ -649,6 +650,7 @@ func _road() -> void:
 		cs.shape = bs; cs.position.y = 0.9
 		car.add_child(cs)
 		add_child(car)
+		Loot.place(self, car.global_position + car.global_basis.x * 1.3 + Vector3(0, 0.1, 0), "car")
 	var sign := Label3D.new()
 	sign.text = "HWY 9"
 	sign.font_size = 64; sign.outline_size = 12

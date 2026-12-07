@@ -26,6 +26,7 @@ func _process(delta: float) -> bool:
 				shot("01_camp"); step = 1; t = 0
 		1:
 			for e in get_nodes_in_group("enemies"): e.queue_free()
+			p.global_position = Vector3(40, w.height_at(40, 10) + 0.3, 10)   # outside the camp fence
 			p.yaw = 0.0; p.pitch = 0.0
 			var pos: Vector3 = p.global_position + Vector3(0, 0, -7)
 			z = load("res://scripts/enemies/Zombie3D.gd").new().setup("walker")
@@ -39,7 +40,9 @@ func _process(delta: float) -> bool:
 				var d: Vector3 = head - p.cam.global_position
 				p.yaw = atan2(-d.x, -d.z)
 				p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
-				Input.action_press("fire")
+				p.rotation.y = p.yaw
+				p.head.rotation.x = p.pitch
+				p._fire()   # aim and shoot in the same frame (the zombie is walking)
 				step = 3; t = 0
 		3:
 			if t > 0.05:

@@ -218,7 +218,7 @@ func _physics_process(delta: float) -> void:
 			var dur: float = 0.55 if info["role"] != "tank" else 0.75
 			_swing += delta / dur
 			if info["role"] == "zapper":
-				rig.pose_attack("jab", _swing)
+				rig.pose_locomotion(_t, 0.0, true, false)   # stands and aims; the shot itself kicks her back
 			else:
 				rig.pose_attack(_swing_kind, _swing)
 			if _swing >= 0.45 and _swing - delta / dur < 0.45:
@@ -284,6 +284,9 @@ func _bolt(t: Node3D, dmg: float) -> void:
 	var from := global_position + Vector3(0, 1.35, 0)
 	var end := t.global_position + Vector3(0, float(t.get("height") if t.get("height") != null else 1.6) * 0.75, 0)
 	Fx.tracer(get_parent(), from, end)
+	Fx.burst(get_parent(), from + (end - from).normalized() * 0.5, Color("ffe08a"), 7, 2.5)   # muzzle flash
+	if rig.has_method("recoil"):
+		rig.recoil()
 	Sfx.play("gunshot", global_position, -9.0)
 	var d := t.global_position - global_position
 	d.y = 0

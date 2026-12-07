@@ -4,7 +4,8 @@ extends Enemy3D
 ## Shuffles toward the nearest living thing, rears back (YELLOW) and swipes. Headshots do 2.5x.
 
 var kind := "walker"
-var horde := false        # horde-night zombies ignore the camp fence
+var horde := false
+var _head_hit := false    # killed by a headshot: the head pops        # horde-night zombies ignore the camp fence
 var _cd := 0.0
 var _speed := 1.8
 var _dmg := 12.0
@@ -133,6 +134,11 @@ func _player_safe() -> bool:
 	return Vector2(player.global_position.x, player.global_position.z).distance_to(CAMP) < SAFE_R
 
 
+func take_hit(damage: float, knock: Vector3, from: Node = null) -> void:
+	_head_hit = from != null and from.get("crit_hit") == true
+	super.take_hit(damage, knock, from)
+
+
 func _on_staggered() -> void:
 	if rig:
 		rig.pose_hurt()
@@ -150,7 +156,12 @@ func _die() -> void:
 	died.emit(self)
 	if rig:
 		rig.flash(Color(1, 1, 1), 0.0)
-		rig.pose_dead()
+		if _head_hit and rig.has_anim("death_hs"):
+			rig._play("death_hs")
+			Fx.burst(get_parent(), global_position + Vector3(0, height * 0.9, 0), Color("8a1a14"), 22, 4.5)
+			Sfx.play("splat", global_position, 0.0)
+		else:
+			rig.pose_dead()
 	if _bar:
 		_bar.visible = false
 	var tw := create_tween()

@@ -21,6 +21,7 @@ var _dlg_text: Label
 var _lines: Array = []
 var _dlg_done: Callable
 var _dlg_t := 0.0
+var _dlg_type: TypeText
 var _craft: PanelContainer
 var _craft_list: VBoxContainer
 var _craft_t := 0.0
@@ -246,6 +247,8 @@ func _build_dialogue() -> void:
 	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dlg_text.custom_minimum_size = Vector2(820, 70)
 	_dlg.visible = false
+	_dlg_type = TypeText.new(_dlg_text)
+	add_child(_dlg_type)
 
 
 func dialogue(lines: Array, done: Callable) -> void:
@@ -254,7 +257,7 @@ func dialogue(lines: Array, done: Callable) -> void:
 	Game.busy = true
 	_dlg.visible = true
 	_dlg_t = 0.0
-	_dlg_text.text = _lines.pop_front() + _cont()
+	_dlg_type.show(_lines.pop_front() + _cont())
 
 
 func _cont() -> String:
@@ -263,13 +266,16 @@ func _cont() -> String:
 
 func _next_line() -> void:
 	_dlg_t = 0.0
+	if _dlg_type.typing():
+		_dlg_type.finish()   # first press shows the whole line, next press moves on
+		return
 	if _lines.is_empty():
 		_dlg.visible = false
 		Game.busy = false
 		if _dlg_done.is_valid():
 			_dlg_done.call()
 		return
-	_dlg_text.text = _lines.pop_front() + _cont()
+	_dlg_type.show(_lines.pop_front() + _cont())
 
 
 # ---- crafting -------------------------------------------------------------------------------

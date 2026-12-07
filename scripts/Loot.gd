@@ -23,7 +23,9 @@ func _ready() -> void:
 	add_to_group("interact")
 	_mesh = Node3D.new()
 	add_child(_mesh)
-	if kind == "box":
+	if kind == "car":
+		pass   # the car itself is the thing you search
+	elif kind == "box":
 		_box(Vector3(0.9, 0.55, 0.6), Vector3(0, 0.28, 0), Color("6a7a4a"))       # army-green crate
 		_box(Vector3(0.94, 0.08, 0.64), Vector3(0, 0.5, 0), Color("4a5a34"))
 		_box(Vector3(0.2, 0.2, 0.02), Vector3(0, 0.3, -0.31), Color("e8e0c8"))    # label
@@ -98,6 +100,8 @@ func prompt() -> String:
 		return ""
 	if kind == "box":
 		return "E  Open supply box"
+	if kind == "car":
+		return "E  Search the car"
 	if kind == "part":
 		return "E  Take the radio part"
 	if kind.begins_with("melee:"):
@@ -109,6 +113,24 @@ func interact(p: Node) -> void:
 	if _used:
 		return
 	_used = true
+	if kind == "car":
+		Sfx.play("door_kick", global_position, -8.0)
+		var got := false
+		for i in 1 + (1 if randf() < 0.5 * Game.loot_mult() else 0):
+			if randf() < 0.25:
+				continue
+			got = true
+			var r: Array = BOX_TABLE[randi() % BOX_TABLE.size()]
+			var amt := randi_range(int(r[1]), int(r[2]))
+			if r[0] in ["ammo", "shells", "rifle"]:
+				Game.add_item(r[0], amt)
+			else:
+				for k in amt:
+					Pickup3D.drop(get_parent(), global_position + Vector3(0, 0.8, 0), r[0])
+		if not got:
+			Game.toast.emit("Nothing useful in this one.")
+		remove_from_group("interact")
+		return
 	if kind == "box":
 		Sfx.play("break_hard", global_position, -6.0)
 		var n := 2 + (1 if randf() < 0.5 * Game.loot_mult() else 0)
@@ -126,11 +148,22 @@ func interact(p: Node) -> void:
 		tw.tween_callback(queue_free)
 	elif kind.begins_with("melee:"):
 		p.give_melee(kind.substr(6))
-		queue_free()
+		_vanish(p)
 	elif kind == "part":
 		Game.add_item("part", 1)
 		Sfx.play("pickup", global_position)
-		queue_free()
+		_vanish(p)
 	else:
 		p.give_gun(kind.substr(4))
-		queue_free()
+		_vanish(p)
+
+
+## Picked up: hide instead of deleting. Deleting a node with a 3D label right as it's used
+## is the most likely cause of the phone-browser crash on picking up guns and radio parts.
+func _vanish(p: Node) -> void:
+	remove_from_group("interact")
+	if p and p.get("focus") == self:
+		p.focus = null
+	visible = false
+	set_process(false)
+	position.y -= 200.0

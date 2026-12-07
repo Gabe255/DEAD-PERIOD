@@ -57,10 +57,7 @@ var _queue: Array = []
 var _call_cd := 0.0
 var _seen_runners := {}
 var _was_reloading := false
-var _blip: AudioStreamPlayer
-var _blips_left := 0
-var _blip_t := 0.0
-var _speaker := ""
+var _type: TypeText
 
 
 func _ready() -> void:
@@ -76,10 +73,8 @@ func _ready() -> void:
 	_sub.add_theme_constant_override("outline_size", 8)
 	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_sub)
-	_blip = AudioStreamPlayer.new()
-	_blip.stream = load("res://assets/sfx/blip.wav")
-	_blip.volume_db = -14.0
-	add_child(_blip)
+	_type = TypeText.new(_sub)
+	add_child(_type)
 
 
 func say(who: String, text: String) -> void:
@@ -123,12 +118,7 @@ func _process(delta: float) -> void:
 	_react_cd -= delta
 	_call_cd -= delta
 	_sub_t -= delta
-	_blip_t -= delta
-	if _blips_left > 0 and _blip_t <= 0.0:
-		_blips_left -= 1
-		_blip_t = 0.085
-		_blip.pitch_scale = float(PITCH.get(_speaker, 1.0)) * randf_range(0.9, 1.12)
-		_blip.play()
+
 	_sub.add_theme_font_size_override("font_size", int(24 * Game.setting("sub_size", 1.0)))
 	if _sub_t <= 0.0:
 		if _queue.is_empty():
@@ -136,13 +126,10 @@ func _process(delta: float) -> void:
 		else:
 			var l: Array = _queue.pop_front()
 			var col: String = {"Elijah": "c8a8ff", "Mina": "8ac8ff", "Bella": "ffd890", "Ray": "ffb070"}.get(l[0], "ffffff")
-			_sub.text = "%s: %s" % [l[0], l[1]] if l[0] != "Bella" else "Bella %s" % l[1]
+			_type.show("%s: %s" % [l[0], l[1]] if l[0] != "Bella" else "Bella %s" % l[1], l[0])
 			_sub.add_theme_color_override("font_color", Color(col))
 			_sub_t = 2.2 + l[1].length() * 0.045
-			# little "talking" blips instead of voice acting
-			_speaker = l[0]
-			_blips_left = clampi(l[1].length() / 7, 2, 7)
-			_blip_t = 0.0
+
 	if Game.busy:
 		return
 	var pl: Node = get_tree().get_first_node_in_group("player")
