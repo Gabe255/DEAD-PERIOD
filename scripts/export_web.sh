@@ -9,4 +9,12 @@ GODOT="${GODOT:-godot}"
 rm -rf build/web && mkdir -p build/web
 "$GODOT" --headless --export-release "Web" build/web/index.html
 python3 scripts/inject_wasm_shim.py build/web
+# phone sound unlock goes in first, before the engine makes its audio context
+python3 - <<'PY'
+p = "build/web/index.html"
+h = open(p).read()
+js = open("scripts/audio_unlock.js").read()
+h = h.replace("<head>", "<head>\n<script>\n" + js + "\n</script>", 1)
+open(p, "w").write(h)
+PY
 echo "Web build ready in build/web"

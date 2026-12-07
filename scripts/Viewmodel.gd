@@ -139,9 +139,9 @@ func _process(delta: float) -> void:
 		move_child(lh_rect, gun_rect.get_index() if L["behind"] else gun_rect.get_index() + 1)
 	var bob: float = player.speed01
 	_sprint = lerpf(_sprint, 1.0 if player.sprinting else 0.0, 1.0 - exp(-8.0 * delta))
-	var rate := 9.0 + 3.0 * _sprint
+	var rate := 8.0 + 1.2 * _sprint
 	# figure-eight bob: side to side once per two steps, up and down every step
-	var off := Vector2(sin(_t * rate * 0.5) * (5.0 + 7.0 * _sprint), absf(sin(_t * rate * 0.5)) * (3.5 + 6.0 * _sprint)) * bob
+	var off := Vector2(sin(_t * rate * 0.5) * (5.0 + 4.0 * _sprint), absf(sin(_t * rate * 0.5)) * (3.5 + 3.5 * _sprint)) * bob
 	off += Vector2(sin(_t * 1.3), sin(_t * 2.1) * 0.8) * (1.0 - bob)          # breathing sway
 	off += Vector2(2.0, 10.0) * _kick + Vector2(0, 14.0) * _sprint - Vector2(4.0, 6.0) * _aim
 	var rot := -_kick * 0.06 + _sprint * 0.35
@@ -215,10 +215,12 @@ func _process(delta: float) -> void:
 	# the left hand follows the gun's grip point when the gun tilts
 	var grip_screen := gpos + gun_rect.pivot_offset
 	var lh_target := grip_screen + lh_off * S
-	if fist_jab >= 0.0:   # the fist comes up from below and snaps out to the crosshair
-		lh_target = (origin + Vector2(150, 175) * S).lerp(origin + Vector2(152, 104) * S, fist_jab)
+	if fist_jab >= 0.0:   # left hook: the fist swings in from the left side, across to the crosshair
+		var a: float = fist_jab
+		var hook: Vector2 = Vector2(30, 150).lerp(Vector2(158, 108), a) + Vector2(0, -26.0 * sin(a * PI * 0.5))
+		lh_target = origin + hook * S
 	lh_rect.position = lh_target - LH_CENTER * S * lh_scale
-	lh_rect.rotation = rot * 0.5
+	lh_rect.rotation = rot * 0.5 if fist_jab < 0.0 else lerpf(0.35, 1.05, fist_jab)
 	lh_rect.visible = player.state == 0
 	_muzzle = gpos + gun_rect.pivot_offset + ((L["tip"] - L["grip"]) * k * S).rotated(rot)
 	gun_rect.visible = player.state == 0
