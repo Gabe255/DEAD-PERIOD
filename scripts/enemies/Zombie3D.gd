@@ -1,0 +1,100 @@
+class_name Zombie3D
+extends Enemy3D
+## Movie zombie. walker: slow and tough-ish, runner: fast and fragile, tank: big, slow, hits hard.
+## Shuffles toward the nearest living thing, rears back (YELLOW) and swipes. Headshots do 2.5x.
+
+var kind := "walker"
+var _cd := 0.0
+var _speed := 1.8
+var _dmg := 12.0
+var _groan_t := 0.0
+var _wander := Vector3.ZERO
+var _wander_t := 0.0
+
+const STATS := {
+	"walker": {"hp": 55.0, "speed": [1.5, 2.2], "dmg": 12.0, "h": 1.85, "r": 0.4, "poise": 0.0, "w": 1.0},
+	"runner": {"hp": 38.0, "speed": [4.6, 5.4], "dmg": 9.0, "h": 1.8, "r": 0.38, "poise": 0.0, "w": 0.9},
+	"tank": {"hp": 260.0, "speed": [1.4, 1.6], "dmg": 28.0, "h": 2.6, "r": 0.6, "poise": 60.0, "w": 3.0},
+}
+
+
+func _init() -> void:
+	aggro_range = 22.0
+	loot = {"ammo": [0.45, 2, 5], "rifle": [0.12, 4, 8], "scrap": [0.5, 1, 2], "fruit": [0.2, 1, 1], "fiber": [0.25, 1, 2]}
+
+
+func setup(k: String) -> Zombie3D:
+	kind = k
+	var st: Dictionary = STATS[k]
+	max_hp = st["hp"]
+	height = st["h"]
+	radius = st["r"]
+	poise = st["poise"]
+	weight = st["w"]
+	_speed = randf_range(st["speed"][0], st["speed"][1])
+	_dmg = st["dmg"]
+	stagger_time = 0.3 if k != "tank" else 0.5
+	if k == "tank":
+		loot = {"ammo": [1.0, 6, 10], "shells": [0.6, 2, 4], "rifle": [0.5, 10, 20], "scrap": [1.0, 2, 4], "fruit": [0.6, 1, 2]}
+	return self
+
+
+func _build() -> void:
+	use_sprite("z_" + kind)
+	_groan_t = randf_range(1.0, 6.0)
+
+
+func _think(delta: float) -> void:
+	var dist := flat_dist()
+	_cd -= delta
+	_groan_t -= delta
+	if _groan_t <= 0.0 and dist < 30.0:
+		_groan_t = randf_range(4.0, 9.0)
+		Sfx.play("groan%d" % (randi() % 3), global_position, -10.0 if kind != "tank" else -4.0)
+	match ai:
+		"idle":
+			_wander_t -= delta
+			if _wander_t <= 0.0:
+				_wander_t = randf_range(2.0, 5.0)
+				var a := randf() * TAU
+				_wander = Vector3(cos(a), 0, sin(a)) if randf() < 0.6 else Vector3.ZERO
+			move_dir(_wander, 0.7, 6.0, delta)
+			if _wander != Vector3.ZERO:
+				_yaw = lerp_angle(_yaw, atan2(-_wander.x, -_wander.z), delta * 3.0)
+			if dist < aggro_range and player_alive():
+				set_ai("chase")
+		"chase":
+			face_player(delta, 6.0)
+			if not player_alive() or dist > aggro_range * 2.0:
+				set_ai("idle")
+			elif dist < (1.7 if kind != "tank" else 2.3) and _cd <= 0.0:
+				set_ai("windup")
+			else:
+				var d := to_player(); d.y = 0
+				move_dir(d.normalized(), _speed, 12.0, delta)
+				if is_on_wall() and is_on_floor():
+					velocity.y = 5.0
+		"windup":
+			face_player(delta, 8.0)
+			move_dir(Vector3.ZERO, 0, 14, delta)
+			var wt := 0.45 if kind != "tank" else 0.75
+			telegraph(_state_t / wt, kind == "tank")
+			if _state_t >= wt:
+				set_ai("swing")
+		"swing":
+			if _state_t < 0.1:
+				move_dir(facing_vec(), 3.5, 60, delta)
+			else:
+				move_dir(Vector3.ZERO, 0, 20, delta)
+			if _state_t > 0.05 and _state_t < 0.22:
+				strike(1.2 if kind != "tank" else 1.7, 1.0 if kind != "tank" else 1.4, _dmg, 4.0 if kind != "tank" else 9.0, kind == "tank")
+			if _state_t >= 0.4:
+				set_ai("chase")
+				_cd = randf_range(0.7, 1.3)
+
+
+func _die() -> void:
+	super._die()
+	var w := get_tree().current_scene
+	if w and w.has_method("zombie_killed"):
+		w.zombie_killed(self)

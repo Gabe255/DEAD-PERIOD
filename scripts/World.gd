@@ -1,0 +1,675 @@
+extends Node3D
+## LOST SIGNAL: the woods outside Hollowbrook a few days into the outbreak.
+## Ray's camp, the highway, two horde fights that guard radio parts, and zombies wandering in.
+
+const SIZE := 260.0
+const STEP := 2.0
+const ARENAS := [
+	{"title": "THE CLEARING", "pos": Vector2(0, -46), "r": 13.0,
+		"waves": [[["walker", 4]], [["walker", 3], ["runner", 2]], [["runner", 3], ["walker", 3]]]},
+	{"title": "THE OVERPASS", "pos": Vector2(44, -100), "r": 15.0,
+		"waves": [[["walker", 4], ["runner", 2]], [["tank", 1], ["walker", 2]], [["runner", 4], ["tank", 1]]]},
+]
+const ROAD_Z := -78.0
+
+var noise := FastNoiseLite.new()
+var detail := FastNoiseLite.new()
+var player: Player
+var quest := 0            # 0 talk to Ray, 1 find Mina, 2 get radio parts, 3 bring them back, 4 done
+var kills := 0
+var banter: Node
+var _spawn_t := 3.0
+var _flatten: Array = []      # [Vector2 center, radius, height]
+var trees: Array = []
+var rocks: Array = []
+var bushes: Array = []
+const CREW_SPOTS := {"ray": Vector2(-3.5, 3.0), "mina": Vector2(-30, -66)}
+
+
+func _ready() -> void:
+	randomize()
+	noise.seed = 7
+	noise.frequency = 0.012
+	noise.fractal_octaves = 3
+	detail.seed = 31
+	detail.frequency = 0.08
+	_flatten = [[Vector2(0, 0), 14.0, 0.0]]
+	for k in CREW_SPOTS:
+		if k != "ray":
+			var cp: Vector2 = CREW_SPOTS[k]
+			_flatten.append([cp, 14.0, _raw_height(cp.x, cp.y) * 0.5])
+	for a in ARENAS:
+		_flatten.append([a["pos"], a["r"] + 4.0, _raw_height(a["pos"].x, a["pos"].y) * 0.4])
+	_environment()
+	_terrain()
+	_props()
+	_camp()
+	_road()
+	_gas_station(CREW_SPOTS["mina"])
+	player = Player.new()
+	add_child(player)
+	player.global_position = Vector3(2, height_at(2, 4) + 0.2, 4)
+	player.spawn_point = player.global_position
+	player.yaw = PI * 0.85
+	add_child(load("res://scripts/Viewmodel.gd").new())
+	banter = load("res://scripts/Banter.gd").new()
+	add_child(banter)
+	var music := AudioStreamPlayer.new()
+	music.stream = load("res://assets/music/perimeter_day.wav")
+	music.bus = "Music"
+	music.volume_db = -8.0
+	add_child(music)
+	music.finished.connect(music.play)
+	music.play()
+	add_child(load("res://scripts/PauseMenu.gd").new())
+	var bella := Bella3D.new()
+	add_child(bella)
+	bella.global_position = player.global_position + Vector3(1.5, 0.5, 1.0)
+	add_child(load("res://scripts/TouchControls.gd").new())
+	var hud: Node = load("res://scripts/HUD.gd").new()
+	hud.player = player
+	add_child(hud)
+	for a in ARENAS:
+		var ar := Arena3D.new()
+		ar.title = a["title"]; ar.radius = a["r"]; ar.waves = a["waves"]; ar.world = self
+		var p: Vector2 = a["pos"]
+		ar.position = Vector3(p.x, height_at(p.x, p.y), p.y)
+		add_child(ar)
+	for k in CREW_SPOTS:
+		var c := Crew.new()
+		c.id = k
+		var cp: Vector2 = CREW_SPOTS[k]
+		add_child(c)
+		c.global_position = Vector3(cp.x, height_at(cp.x, cp.y) + 0.3, cp.y)
+		c.hold_pos = c.global_position
+	# guns to find: shotgun in Mina's gas station, the AR by a crashed police cruiser out east
+	var gs: Vector2 = CREW_SPOTS["mina"]
+	Loot.place(self, Vector3(gs.x + 4.0, height_at(gs.x + 4.0, gs.y + 3.0) + 0.05, gs.y + 3.0), "gun:shotgun")
+	_police_car(Vector2(92, -30))
+	Loot.place(self, Vector3(94.5, height_at(94.5, -28.0) + 0.05, -28.0), "gun:ar")
+	# supply boxes scattered around (more on easy)
+	var placed_boxes := 0
+	while placed_boxes < int(26 * Game.loot_mult()):
+		var bx := randf_range(-SIZE * 0.42, SIZE * 0.42)
+		var bz := randf_range(-SIZE * 0.42, SIZE * 0.42)
+		if Vector2(bx, bz).length() < 12.0:
+			continue
+		Loot.place(self, Vector3(bx, height_at(bx, bz), bz), "box")
+		placed_boxes += 1
+	Loot.place(self, Vector3(3.5, height_at(3.5, -3.0), -3.0), "box")   # one at camp to start
+	# opening shamblers
+	for i in 3:
+		_spawn_at("walker", Vector2(randf_range(-14, 14), randf_range(-26, -18)))
+	Game.inventory["ammo"] = 24
+	Game.inventory["fruit"] = 2
+	Game.toast.emit("You made it to Ray's camp. Talk to Ray (E / circle).")
+
+
+# ---- terrain --------------------------------------------------------------------------------
+func _raw_height(x: float, z: float) -> float:
+	var h := noise.get_noise_2d(x, z) * 9.0 + detail.get_noise_2d(x, z) * 0.6
+	var edge := maxf(absf(x), absf(z)) / (SIZE * 0.5)
+	h += smoothstep(0.75, 1.0, edge) * 22.0     # hills ringing the map
+	return h
+
+
+func height_at(x: float, z: float) -> float:
+	var h := _raw_height(x, z)
+	for f in _flatten:
+		var d := Vector2(x, z).distance_to(f[0])
+		var k := 1.0 - smoothstep(f[1] * 0.75, f[1] * 1.35, d)
+		h = lerpf(h, f[2], k)
+	var rd := absf(z - _road_z(x))
+	h = lerpf(h, _raw_height(x, _road_z(x)) * 0.35, 1.0 - smoothstep(4.0, 9.0, rd))
+	return h
+
+
+func _road_z(x: float) -> float:
+	return ROAD_Z + sin(x * 0.02) * 10.0
+
+
+func _terrain() -> void:
+	var n := int(SIZE / STEP) + 1
+	var half := SIZE * 0.5
+	var heights := PackedFloat32Array()
+	heights.resize(n * n)
+	for j in n:
+		for i in n:
+			heights[j * n + i] = height_at(-half + i * STEP, -half + j * STEP)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grass_a := Color("3d5a2c")
+	var grass_b := Color("4a6432")
+	var moss := Color("5a6a34")
+	var dirt := Color("5a4632")
+	for j in n - 1:
+		for i in n - 1:
+			var quad := []
+			for o in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var ii: int = i + o.x
+				var jj: int = j + o.y
+				quad.append(Vector3(-half + ii * STEP, heights[jj * n + ii], -half + jj * STEP))
+			for tri in [[0, 1, 2], [0, 2, 3]]:
+				var a: Vector3 = quad[tri[0]]; var b: Vector3 = quad[tri[1]]; var c: Vector3 = quad[tri[2]]
+				var nrm := (c - a).cross(b - a).normalized()
+				var mid := (a + b + c) / 3.0
+				var t := clampf(detail.get_noise_2d(mid.x * 0.6, mid.z * 0.6) * 0.5 + 0.5, 0.0, 1.0)
+				var col := grass_a.lerp(grass_b, t)
+				col = col.lerp(moss, clampf(noise.get_noise_2d(mid.x * 3.0, mid.z * 3.0), 0.0, 1.0))
+				var slope := 1.0 - nrm.y
+				col = col.lerp(Color("6a665c"), clampf(slope * 3.0, 0.0, 0.8))
+				var rd := absf(mid.z - _road_z(mid.x))
+				if rd < 6.5:
+					col = Color("34343a") if rd < 5.0 else dirt
+				for f in _flatten:
+					if Vector2(mid.x, mid.z).distance_to(f[0]) < 6.0 and f[0] == Vector2.ZERO:
+						col = col.lerp(dirt, 0.6)
+				col = col.lightened(randf() * 0.04)
+				st.set_color(col)
+				st.set_normal(nrm)
+				for v in [a, b, c]:
+					st.add_vertex(v)
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.95
+	mi.material_override = m
+	add_child(mi)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var hm := HeightMapShape3D.new()
+	hm.map_width = n
+	hm.map_depth = n
+	hm.map_data = heights
+	cs.shape = hm
+	cs.scale = Vector3(STEP, 1.0, STEP)
+	body.add_child(cs)
+	add_child(body)
+
+
+# ---- props ----------------------------------------------------------------------------------
+func _near_flat(x: float, z: float, pad: float) -> bool:
+	for f in _flatten:
+		if Vector2(x, z).distance_to(f[0]) < f[1] + pad:
+			return true
+	return absf(z - _road_z(x)) < 8.0
+
+
+func _mm(mesh: Mesh, material: Material, xforms: Array, colors: Array = []) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colors.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+		if mm.use_colors:
+			mm.set_instance_color(i, colors[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = material
+	add_child(mmi)
+	return mm
+
+
+func _props() -> void:
+	var trunk_x := []
+	var crown_x := []
+	var crown_c := []
+	var shroom_x := []
+	var shroom_c := []
+	var rock_x := []
+	var bodies := StaticBody3D.new()
+	bodies.collision_layer = 1
+	add_child(bodies)
+	var half := SIZE * 0.5 - 6.0
+	var placed := 0
+	var tries := 0
+	var tree_target := 300 if Game.low_spec else 520
+	while placed < tree_target and tries < 6000:
+		tries += 1
+		var x := randf_range(-half, half)
+		var z := randf_range(-half, half)
+		if _near_flat(x, z, 2.0):
+			continue
+		# clump trees using the noise so there are glades and thickets
+		if noise.get_noise_2d(x * 2.0 + 50.0, z * 2.0) < -0.15 and randf() < 0.7:
+			continue
+		var y := height_at(x, z)
+		var h := randf_range(7.5, 14.0)
+		var tw := h * 0.06
+		var alien := false
+		var rec := {"pos": Vector3(x, y, z), "t": trunk_x.size(), "c": [], "r": maxf(tw * 0.9, 0.5)}
+		trees.append(rec)
+		trunk_x.append(Transform3D(Basis().scaled(Vector3(tw, h, tw)), Vector3(x, y + h * 0.5 - 0.3, z)))
+		var layers := 3 if not alien else 2
+		for l in layers:
+			var cs := (1.0 - l * 0.25) * h * randf_range(0.2, 0.25)
+			# canopy starts above camera height so you can see under the trees
+			var cy := y + maxf(h * 0.5, 4.6) + cs * 1.05 + l * h * 0.16
+			var b := Basis(Vector3.UP, randf() * TAU).scaled(Vector3(cs, cs * (1.3 if not alien else 0.6), cs))
+			rec["c"].append(crown_x.size())
+			crown_x.append(Transform3D(b, Vector3(x, cy, z)))
+			var col := Color("2a4a24").lerp(Color("4a6028"), randf())
+			crown_c.append(col)
+		var cs3 := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new(); cyl.radius = maxf(tw * 0.6, 0.35); cyl.height = h
+		cs3.shape = cyl; cs3.position = Vector3(x, y + h * 0.5, z)
+		bodies.add_child(cs3)
+		rec["shape"] = cs3
+		placed += 1
+	for i in (350 if Game.low_spec else 700):
+		var x := randf_range(-half, half)
+		var z := randf_range(-half, half)
+		if Vector2(x, z).length() < 8.0:
+			continue
+		var y := height_at(x, z)
+		var s := randf_range(0.4, 1.2)
+		shroom_x.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(s, s, s)), Vector3(x, y, z)))
+		shroom_c.append([Color("4a6a2a"), Color("5a7a30"), Color("6a7a3a"), Color("8a8040")][randi() % 4])
+	for i in 160:
+		var x := randf_range(-half, half)
+		var z := randf_range(-half, half)
+		if _near_flat(x, z, 0.0):
+			continue
+		var y := height_at(x, z)
+		var s := randf_range(0.6, 2.4)
+		var rrec := {"pos": Vector3(x, y, z), "i": rock_x.size(), "r": s * 0.8, "big": s > 1.0}
+		rocks.append(rrec)
+		rock_x.append(Transform3D(Basis.from_euler(Vector3(randf(), randf() * TAU, randf())).scaled(Vector3(s * 1.3, s * 0.8, s)), Vector3(x, y + s * 0.2, z)))
+		if s > 1.4:
+			var rc := CollisionShape3D.new()
+			var sp := SphereShape3D.new(); sp.radius = s * 0.8
+			rc.shape = sp; rc.position = Vector3(x, y + s * 0.2, z)
+			bodies.add_child(rc)
+			rrec["shape"] = rc
+	var bush_x := []
+	var bush_c := []
+	for i in 240:
+		var x := randf_range(-half, half)
+		var z := randf_range(-half, half)
+		if Vector2(x, z).length() < 6.0 or absf(z - _road_z(x)) < 5.0:
+			continue
+		var y := height_at(x, z)
+		var fruit := randf() < 0.22
+		var bs := randf_range(0.5, 0.8)
+		bushes.append({"pos": Vector3(x, y, z), "i": bush_x.size(), "fruit": fruit})
+		bush_x.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(bs * 1.3, bs * 0.8, bs * 1.3)), Vector3(x, y + bs * 0.3, z)))
+		bush_c.append(Color("2e5a26").lerp(Color("44602a"), randf()) if not fruit else Color("3a5a24"))
+	var trunk := CylinderMesh.new(); trunk.top_radius = 0.35; trunk.bottom_radius = 0.6; trunk.height = 1.0; trunk.radial_segments = 6; trunk.rings = 1
+	var tm := StandardMaterial3D.new(); tm.albedo_color = Color("4a3a2c"); tm.roughness = 1.0
+	var trunk_mm := _mm(trunk, tm, trunk_x)
+	var crown := CylinderMesh.new(); crown.top_radius = 0.0; crown.bottom_radius = 1.0; crown.height = 1.6; crown.radial_segments = 7; crown.rings = 1
+	var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = 0.9
+	cm.rim_enabled = false
+	var crown_mm := _mm(crown, cm, crown_x, crown_c)
+	var shroom := CylinderMesh.new(); shroom.top_radius = 0.05; shroom.bottom_radius = 0.22; shroom.height = 0.25; shroom.radial_segments = 6; shroom.rings = 1
+	var smat := StandardMaterial3D.new(); smat.vertex_color_use_as_albedo = true
+	_mm(shroom, smat, shroom_x, shroom_c)
+	var rock := SphereMesh.new(); rock.radius = 0.5; rock.height = 1.0; rock.radial_segments = 6; rock.rings = 3
+	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("6a6862"); rm.roughness = 1.0
+	var rock_mm := _mm(rock, rm, rock_x)
+	var bush := SphereMesh.new(); bush.radius = 0.6; bush.height = 1.0; bush.radial_segments = 8; bush.rings = 4
+	var bm2 := StandardMaterial3D.new(); bm2.vertex_color_use_as_albedo = true; bm2.roughness = 0.9
+	bm2.rim_enabled = true; bm2.rim = 0.4
+	var bush_mm := _mm(bush, bm2, bush_x, bush_c)
+	# make them all hittable
+	for t in trees:
+		var hv := Harvest.new()
+		hv.kind = "tree"; hv.item = "wood"; hv.hits = 3; hv.max_hits = 3; hv.radius = t["r"]
+		hv.mm_parts = [[trunk_mm, t["t"], trunk_mm.get_instance_transform(t["t"])]]
+		for ci in t["c"]:
+			hv.mm_parts.append([crown_mm, ci, crown_mm.get_instance_transform(ci)])
+		hv.blocker = t["shape"]
+		hv.position = t["pos"]
+		add_child(hv)
+	for r in rocks:
+		if not r["big"]:
+			continue
+		var hv := Harvest.new()
+		hv.kind = "rock"; hv.item = "stone"; hv.hits = 4; hv.max_hits = 4; hv.radius = r["r"]
+		hv.mm_parts = [[rock_mm, r["i"], rock_mm.get_instance_transform(r["i"])]]
+		hv.blocker = r.get("shape")
+		hv.position = r["pos"]
+		add_child(hv)
+	for bsh in bushes:
+		var hv := Harvest.new()
+		hv.kind = "bush"; hv.item = "fruit" if bsh["fruit"] else "fiber"; hv.hits = 1; hv.max_hits = 1; hv.radius = 0.7
+		hv.mm_parts = [[bush_mm, bsh["i"], bush_mm.get_instance_transform(bsh["i"])]]
+		hv.position = bsh["pos"]
+		add_child(hv)
+		if bsh["fruit"]:   # glowing berries so you can spot fruit bushes
+			for k in 3:
+				var berry := MeshInstance3D.new()
+				var sm2 := SphereMesh.new(); sm2.radius = 0.1; sm2.height = 0.2; sm2.radial_segments = 8; sm2.rings = 4
+				berry.mesh = sm2
+				berry.material_override = _glow_mat(Color("c02a2a"), 0.3)
+				berry.position = Vector3(cos(k * 2.1) * 0.45, 0.45 + k * 0.05, sin(k * 2.1) * 0.45)
+				hv.add_child(berry)
+				hv.visuals.append(berry)
+	# junk piles (scrap for ammo)
+	for i in 34:
+		var x := randf_range(-half, half)
+		var z := randf_range(-half, half)
+		if _near_flat(x, z, 1.0) or Vector2(x, z).length() < 25.0:
+			continue
+		var hv := Harvest.new()
+		hv.kind = "crystal"; hv.item = "scrap"; hv.hits = 3; hv.max_hits = 3; hv.radius = 0.8
+		hv.position = Vector3(x, height_at(x, z), z)
+		add_child(hv)
+		for k in 4:
+			var cr := MeshInstance3D.new()
+			var pm := BoxMesh.new(); pm.size = Vector3(0.5 + randf() * 0.4, 0.3 + randf() * 0.5, 0.4 + randf() * 0.4)
+			cr.mesh = pm
+			cr.material_override = _glow_mat([Color("6a6a70"), Color("8a4a2a"), Color("4a5a6a")][k % 3], 0.0)
+			cr.position = Vector3(randf_range(-0.4, 0.4), 0.4, randf_range(-0.4, 0.4))
+			cr.rotation = Vector3(randf_range(-0.4, 0.4), randf() * TAU, randf_range(-0.4, 0.4))
+			hv.add_child(cr)
+			hv.visuals.append(cr)
+	# a few big glowing spore stalks for landmarks
+	for i in 10:
+		var a := randf() * TAU
+		var r := randf_range(30.0, 110.0)
+		var x := cos(a) * r
+		var z := sin(a) * r
+		if _near_flat(x, z, 4.0):
+			continue
+		var y := height_at(x, z)
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new(); c.top_radius = 0.15; c.bottom_radius = 0.2; c.height = 16.0; c.radial_segments = 6
+		mi.mesh = c
+		var mat := StandardMaterial3D.new(); mat.albedo_color = Color("4a3a2a")
+		mi.material_override = mat
+		mi.position = Vector3(x, y + 8.0, z)
+		add_child(mi)
+		var bulb := MeshInstance3D.new()
+		var s := BoxMesh.new(); s.size = Vector3(3.0, 0.2, 0.2)
+		bulb.mesh = s
+		var bm := StandardMaterial3D.new(); bm.albedo_color = Color("4a3a2a")
+		bulb.material_override = bm
+		bulb.position = Vector3(x, y + 15.0, z)
+		add_child(bulb)
+
+
+func _camp() -> void:
+	var y := height_at(0, 0)
+	var fire := Campfire.new()
+	add_child(fire)
+	fire.position = Vector3(0, y, 0)
+	# tent + logs
+	var tent := MeshInstance3D.new()
+	var pr := PrismMesh.new(); pr.size = Vector3(3.0, 2.0, 3.4)
+	tent.mesh = pr
+	var tm := StandardMaterial3D.new(); tm.albedo_color = Color("3c5a4a")
+	tent.material_override = tm
+	tent.position = Vector3(-5.5, y + 1.0, 2.0)
+	tent.rotation.y = 0.4
+	add_child(tent)
+	for p in [Vector3(2.2, 0, 1.2), Vector3(-1.6, 0, -2.0)]:
+		var lg := MeshInstance3D.new()
+		var lc := CylinderMesh.new(); lc.top_radius = 0.22; lc.bottom_radius = 0.22; lc.height = 1.8; lc.radial_segments = 6
+		lg.mesh = lc
+		var lm := StandardMaterial3D.new(); lm.albedo_color = Color("4a3428")
+		lg.material_override = lm
+		lg.position = p + Vector3(0, y + 0.22, 0)
+		lg.rotation = Vector3(0, randf() * TAU, PI / 2)
+		add_child(lg)
+	var sign := Label3D.new()
+	sign.text = "RAY'S CAMP"
+	sign.font_size = 64; sign.outline_size = 14
+	sign.modulate = Color("ffd8a0"); sign.outline_modulate = Color("201008")
+	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.pixel_size = 0.012
+	sign.position = Vector3(-5.5, y + 3.0, 2.0)
+	add_child(sign)
+
+
+## Mina's gas station: canopy on posts, two pumps, a little shop with a sign.
+func _gas_station(at: Vector2) -> void:
+	var y := height_at(at.x, at.y)
+	var base := Vector3(at.x + 3.5, y, at.y - 2.0)
+	var root := StaticBody3D.new()
+	root.collision_layer = 1
+	root.position = base
+	add_child(root)
+	var box := func(size: Vector3, pos: Vector3, c: Color, solid := true, glow := 0.0) -> void:
+		var mi := MeshInstance3D.new()
+		var b := BoxMesh.new(); b.size = size
+		mi.mesh = b
+		var m := StandardMaterial3D.new(); m.albedo_color = c
+		if glow > 0.0:
+			m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
+		mi.material_override = m
+		mi.position = pos
+		root.add_child(mi)
+		if solid:
+			var cs := CollisionShape3D.new()
+			var sh := BoxShape3D.new(); sh.size = size
+			cs.shape = sh; cs.position = pos
+			root.add_child(cs)
+	box.call(Vector3(9.0, 0.5, 6.0), Vector3(0, 4.2, 0), Color("d8d4c8"), false)        # canopy
+	box.call(Vector3(9.1, 0.3, 6.1), Vector3(0, 3.95, 0), Color("c03028"), false)       # red stripe
+	for px in [-3.8, 3.8]:
+		for pz in [-2.4, 2.4]:
+			box.call(Vector3(0.35, 4.0, 0.35), Vector3(px, 2.0, pz), Color("bcb8ac"))
+	for px in [-1.6, 1.6]:
+		box.call(Vector3(0.7, 1.5, 0.5), Vector3(px, 0.75, 0), Color("c03028"))
+		box.call(Vector3(0.5, 0.35, 0.05), Vector3(px, 1.15, -0.28), Color("e8f0ff"), false, 0.6)
+	box.call(Vector3(7.0, 3.2, 5.0), Vector3(0, 1.6, 7.5), Color("8a8478"))              # shop
+	box.call(Vector3(3.0, 1.4, 0.1), Vector3(-1.5, 1.6, 4.96), Color("2a3a48"), false)  # window
+	box.call(Vector3(1.3, 2.2, 0.1), Vector3(2.2, 1.1, 4.96), Color("4a3828"), false)   # door
+	var sign := Label3D.new()
+	sign.text = "GAS"
+	sign.font_size = 96; sign.outline_size = 16
+	sign.modulate = Color("ffe0a0"); sign.outline_modulate = Color("401008")
+	sign.pixel_size = 0.016
+	sign.position = Vector3(0, 4.25, -3.1)
+	sign.rotation.y = PI
+	root.add_child(sign)
+
+
+func _police_car(at: Vector2) -> void:
+	var y := height_at(at.x, at.y)
+	var car := StaticBody3D.new()
+	car.collision_layer = 1
+	car.position = Vector3(at.x, y, at.y)
+	car.rotation = Vector3(0.05, 0.7, 0.12)
+	add_child(car)
+	_car_box(car, Vector3(2.0, 0.9, 4.4), Vector3(0, 0.75, 0), Color("e8e8ec"))
+	_car_box(car, Vector3(2.02, 0.5, 2.0), Vector3(0, 0.6, 0.2), Color("1a1c24"))
+	_car_box(car, Vector3(1.82, 0.5, 2.0), Vector3(0, 1.45, 0.2), Color("10141c"))
+	_car_box(car, Vector3(0.5, 0.15, 0.3), Vector3(-0.35, 1.78, 0.2), Color("ff2a2a"), 2.0)
+	_car_box(car, Vector3(0.5, 0.15, 0.3), Vector3(0.35, 1.78, 0.2), Color("2a5aff"), 2.0)
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new(); sh.size = Vector3(2.0, 1.6, 4.4)
+	cs.shape = sh; cs.position.y = 0.8
+	car.add_child(cs)
+
+
+func _road() -> void:
+	# broken highway with wrecked cars
+	var cars := [Color("6a2030"), Color("2a4a6a"), Color("8a8a90"), Color("3a3a40"), Color("8a6a20")]
+	for i in 14:
+		var x := randf_range(-110.0, 110.0)
+		var z := _road_z(x) + randf_range(-3.5, 3.5)
+		if Vector2(x, z).distance_to(ARENAS[1]["pos"]) < 18.0:
+			continue
+		var y := height_at(x, z)
+		var car := StaticBody3D.new()
+		car.collision_layer = 1
+		car.position = Vector3(x, y, z)
+		car.rotation = Vector3(randf_range(-0.05, 0.05), randf() * TAU, randf_range(-0.08, 0.08))
+		var col: Color = cars[randi() % cars.size()]
+		_car_box(car, Vector3(2.0, 0.8, 4.2), Vector3(0, 0.65, 0), col)
+		_car_box(car, Vector3(1.8, 0.65, 2.2), Vector3(0, 1.35, 0.2), col.darkened(0.2))
+		_car_box(car, Vector3(1.82, 0.45, 2.0), Vector3(0, 1.38, 0.2), Color("10141c"))
+		for s in [-1.0, 1.0]:
+			_car_box(car, Vector3(0.3, 0.12, 0.05), Vector3(0.6 * s, 0.75, -2.11), Color("ffe6a0"), 1.5 if randf() < 0.4 else 0.0)
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = Vector3(2.0, 1.8, 4.2)
+		cs.shape = bs; cs.position.y = 0.9
+		car.add_child(cs)
+		add_child(car)
+	var sign := Label3D.new()
+	sign.text = "HWY 9"
+	sign.font_size = 64; sign.outline_size = 12
+	sign.modulate = Color("e0f0e0"); sign.outline_modulate = Color("103018")
+	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.pixel_size = 0.014
+	sign.position = Vector3(-14, height_at(-14, _road_z(-14) + 7) + 3.0, _road_z(-14) + 7)
+	add_child(sign)
+
+
+func _glow_mat(c: Color, e: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = e
+	return m
+
+
+func _car_box(p: Node3D, s: Vector3, pos: Vector3, c: Color, glow := 0.0) -> void:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new(); b.size = s
+	mi.mesh = b; mi.position = pos
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.6; m.metallic = 0.3
+	if glow > 0.0:
+		m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
+	mi.material_override = m
+	p.add_child(mi)
+
+
+func _environment() -> void:
+	var env := Environment.new()
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("4a78b0")
+	sm.sky_horizon_color = Color("cfe0ea")
+	sm.ground_horizon_color = Color("7a7060")
+	sm.ground_bottom_color = Color("2a2820")
+	sm.sun_angle_max = 20.0
+	sky.sky_material = sm
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color("b8c8d4")
+	env.fog_density = 0.0045
+	env.fog_sky_affect = 0.25
+	env.glow_enabled = not Game.low_spec
+	env.glow_intensity = 0.9
+	env.glow_bloom = 0.1
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("fff0d8")
+	sun.light_energy = 1.3
+	sun.rotation = Vector3(-0.35, 2.4, 0)
+	sun.shadow_enabled = not Game.low_spec
+	sun.directional_shadow_max_distance = 60.0
+	add_child(sun)
+
+
+# ---- roaming enemies -------------------------------------------------------------------------
+func _spawn_at(kind: String, p: Vector2) -> Enemy3D:
+	var e: Enemy3D = Zombie3D.new().setup(kind)
+	add_child(e)
+	e.global_position = Vector3(p.x, height_at(p.x, p.y) + 0.4, p.y)
+	return e
+
+
+func _process(delta: float) -> void:
+	if quest == 1 and Game.recruited.has("mina"):
+		_set_quest(2)
+	if quest == 2 and Game.count("part") >= 2:
+		_set_quest(3)
+	_spawn_t -= delta
+	if _spawn_t > 0.0 or player == null:
+		return
+	_spawn_t = 5.0
+	var wild := 0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.aggro_range < 30.0:
+			wild += 1
+	if wild >= 10:
+		return
+	var a := randf() * TAU
+	var r := randf_range(24.0, 40.0)
+	var p := Vector2(player.global_position.x + cos(a) * r, player.global_position.z + sin(a) * r)
+	if absf(p.x) > SIZE * 0.45 or absf(p.y) > SIZE * 0.45 or p.length() < 18.0:
+		return
+	var far := p.length()
+	var roll := randf()
+	var kind := "walker"
+	if far > 70.0 and roll < 0.1:
+		kind = "tank"
+	elif far > 30.0 and roll < 0.35:
+		kind = "runner"
+	if kind == "walker":
+		for i in randi_range(1, 3):   # walkers come in little groups
+			_spawn_at("walker", p + Vector2(randf_range(-2.5, 2.5), randf_range(-2.5, 2.5)))
+	else:
+		_spawn_at(kind, p)
+
+
+# ---- story ------------------------------------------------------------------------------------
+func zombie_killed(_z: Node) -> void:
+	kills += 1
+	if banter:
+		banter.on_kill()
+
+
+## Ray's lines for where you are in the story, and what happens after.
+func ray_talk() -> Array:
+	match quest:
+		0:
+			return [["Ray: Elijah! Your mom radioed me - said you'd be coming. Get by the fire, kid.",
+				"Ray: Emergency broadcast's been dead since this morning. No army, no buses, nothing.",
+				"Ray: My radio can reach the evac line - but it's busted. I need two parts.",
+				"Ray: Mina - girl who works the gas station up the road - she knows radios. Find her first.",
+				"Ray: Take what ammo you need. And aim for the head. Trust me."], func(): _set_quest(1)]
+		1:
+			return [["Ray: Gas station's north-west, past the clearing. Go get Mina."], func(): pass]
+		2:
+			return [["Ray: Those parts are in the horde spots - the Clearing and the Overpass.",
+				"Ray: Clear 'em out and grab what drops. Bring me two."], func(): _check_parts()]
+		3:
+			return [["Ray: That's them! Hold on..."], func(): _finish()]
+	return [["Ray: Rescue's coming. We hold this camp till then. You did good, kid."], func(): pass]
+
+
+func _set_quest(q: int) -> void:
+	quest = q
+	match q:
+		1: Game.toast.emit("NEW GOAL: Find Mina at the gas station (north-west)")
+		2: Game.toast.emit("NEW GOAL: Get 2 radio parts from the horde spots")
+		3: Game.toast.emit("GOAL: Bring the radio parts back to Ray")
+
+
+func _check_parts() -> void:
+	if Game.count("part") >= 2:
+		_set_quest(3)
+
+
+func _finish() -> void:
+	Game.inventory["part"] = Game.count("part") - 2
+	quest = 4
+	Game.toast.emit("The radio crackles: \"...evac convoy, Route 9, three days...\"   TO BE CONTINUED")
+	Sfx.play("clear", player.global_position)
+
+
+func objective() -> String:
+	match quest:
+		0: return "Talk to Ray"
+		1: return "Find Mina at the gas station (north-west)"
+		2: return "Radio parts: %d / 2  (clear the horde spots)" % mini(Game.count("part"), 2)
+		3: return "Bring the parts to Ray"
+	return "Hold the camp until rescue"
+

@@ -1,0 +1,35 @@
+; Engine configuration file.
+; Lost Signal 3D — prototype (Godot 4.3)
+
+config_version=5
+
+[application]
+
+config/name="Lost Signal"
+config/description="First-person zombie survival shooter."
+run/main_scene="res://scenes/Intro.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[autoload]
+
+Game="*res://scripts/Game.gd"
+
+[display]
+
+window/dpi/allow_hidpi=false
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+common/physics_ticks_per_second=60
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1

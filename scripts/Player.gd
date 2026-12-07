@@ -1,0 +1,469 @@
+class_name Player
+extends CharacterBody3D
+## First-person Elijah: walk / sprint / jump, mouse + stick + touch look, guns with real recoil,
+## headshots, reloads, and a shove for when they get too close.
+
+enum S { NORMAL, DEAD }
+
+const WALK := 5.0
+const SPRINT := 8.0
+const ACCEL := 45.0
+const AIR_ACCEL := 10.0
+const JUMP_V := 7.2
+const GRAVITY := 22.0
+const MOUSE_SENS := 0.0024
+const PAD_SENS := 3.2
+const EYE := 1.62
+
+## dmg per pellet, seconds between shots, mag size, reload time, spread (rad), pellets, view kick
+const GUNS := {
+	"pistol": {"name": "Pistol", "dmg": 26.0, "rate": 0.2, "mag": 12, "reload": 1.1, "spread": 0.01,
+		"pellets": 1, "kick": 0.03, "sfx": "gunshot", "ammo": "ammo"},
+	"shotgun": {"name": "Shotgun", "dmg": 15.0, "rate": 0.75, "mag": 6, "reload": 2.2, "spread": 0.065,
+		"pellets": 8, "kick": 0.085, "sfx": "shotgun", "ammo": "shells"},
+	"ar": {"name": "AR", "dmg": 17.0, "rate": 0.095, "mag": 30, "reload": 1.8, "spread": 0.018,
+		"pellets": 1, "kick": 0.016, "sfx": "gunshot", "ammo": "rifle"},
+}
+const ORDER := ["pistol", "shotgun", "ar"]
+
+signal fired(gun: String)
+signal hit_marker(headshot: bool, kill: bool)
+
+var state := S.NORMAL
+var head: Node3D
+var cam: Camera3D
+var yaw := 0.0
+var pitch := 0.0
+var spawn_point := Vector3.ZERO
+var focus: Node3D = null
+var lock_target: Node3D = null      # HUD / Bella compat (unused in first person)
+var rally := 0.0
+var hit_streak := 0
+var crit_hit := false
+var gun := "pistol"
+var owned := {"pistol": true, "shotgun": false, "ar": false}
+var mag := {"pistol": 12, "shotgun": 6, "ar": 30}
+var reload_t := 0.0
+var aiming := false
+var sprinting := false
+var speed01 := 0.0                   # 0..1 how fast we move (viewmodel bob)
+
+var _cd := 0.0
+var _invuln := 0.0
+var _shake := 0.0
+var _recoil := 0.0
+var _coyote := 0.0
+var _jump_buf := 0.0
+var _streak_t := 0.0
+var _melee_cd := 0.0
+var _step_t := 0.0
+var _aim_toggled := false
+
+
+## Controller / touch aim assist: the aim drags gently over a zombie's body when it's near the crosshair.
+func _aim_assist(delta: float) -> void:
+	if Game.setting("aim_assist", 1.0) < 0.5 or Game.input_mode == "kb":
+		return
+	var best: Node3D = null
+	var best_a := 0.09
+	var fwd := forward()
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.dead:
+			continue
+		var p: Vector3 = e.global_position + Vector3(0, e.height * 0.7, 0)
+		var d := p - cam.global_position
+		if d.length() > 35.0:
+			continue
+		var a := fwd.angle_to(d.normalized())
+		if a < best_a:
+			best_a = a
+			best = e
+	if best == null:
+		return
+	var tp: Vector3 = best.global_position + Vector3(0, best.height * 0.7, 0) - cam.global_position
+	var want_yaw := atan2(-tp.x, -tp.z)
+	var want_pitch := atan2(tp.y, Vector2(tp.x, tp.z).length())
+	var k := (5.0 if aiming else 2.2) * delta
+	yaw = lerp_angle(yaw, want_yaw, k)
+	pitch = lerpf(pitch, want_pitch, k)
+
+
+func _ready() -> void:
+	add_to_group("player")
+	add_to_group("camera")           # touch controls send look drags here
+	collision_layer = 2
+	collision_mask = 1
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.75
+	cs.shape = cap; cs.position = Vector3(0, 0.875, 0)
+	add_child(cs)
+	var hurt := Area3D.new()
+	hurt.name = "Hurtbox"
+	hurt.collision_layer = 8; hurt.collision_mask = 0; hurt.monitoring = false
+	var hs := CollisionShape3D.new(); var hc := CapsuleShape3D.new(); hc.radius = 0.45; hc.height = 1.75
+	hs.shape = hc; hs.position = Vector3(0, 0.875, 0)
+	hurt.add_child(hs); add_child(hurt)
+	head = Node3D.new()
+	head.position.y = EYE
+	add_child(head)
+	cam = Camera3D.new()
+	cam.fov = 78.0
+	cam.near = 0.05
+	cam.far = 400.0
+	head.add_child(cam)
+	cam.current = true
+	spawn_point = global_position
+
+
+func facing_vec() -> Vector3:
+	return Vector3(-sin(yaw), 0, -cos(yaw))
+
+
+func forward() -> Vector3:
+	return -cam.global_basis.z
+
+
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount * Game.setting("shake", 1.0))
+
+
+# ---- look -----------------------------------------------------------------------------------
+func _unhandled_input(e: InputEvent) -> void:
+	if state == S.DEAD or Game.busy:
+		return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var k := 0.55 if aiming else 1.0
+		k *= Game.setting("sens", 1.0)
+		yaw -= e.relative.x * MOUSE_SENS * k
+		pitch = clampf(pitch - e.relative.y * MOUSE_SENS * k * Game.inv_y(), -1.45, 1.45)
+
+
+## Called by the touch controls with the finger's movement in pixels.
+func touch_look(rel: Vector2) -> void:
+	var k := (0.6 if aiming else 1.0) * Game.setting("sens", 1.0)
+	yaw -= rel.x * 0.0055 * k
+	pitch = clampf(pitch - rel.y * 0.0045 * k * Game.inv_y(), -1.45, 1.45)
+
+
+# ---- main loop ------------------------------------------------------------------------------
+func _physics_process(delta: float) -> void:
+	_cd = maxf(_cd - delta, 0.0)
+	_invuln = maxf(_invuln - delta, 0.0)
+	_melee_cd = maxf(_melee_cd - delta, 0.0)
+	_jump_buf = maxf(_jump_buf - delta, 0.0)
+	_coyote = 0.12 if is_on_floor() else maxf(_coyote - delta, 0.0)
+	_streak_t -= delta
+	if _streak_t <= 0.0:
+		hit_streak = 0
+	if state == S.DEAD:
+		velocity.x = move_toward(velocity.x, 0, 20 * delta)
+		velocity.z = move_toward(velocity.z, 0, 20 * delta)
+		velocity.y -= GRAVITY * delta
+		move_and_slide()
+		return
+	# gamepad look
+	var pad := Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
+	if pad.length() > 0.12:
+		var k := (0.5 if aiming else 1.0) * PAD_SENS * delta * Game.setting("sens", 1.0)
+		yaw -= pad.x * absf(pad.x) * k * 1.3
+		pitch = clampf(pitch - pad.y * absf(pad.y) * k * Game.inv_y(), -1.45, 1.45)
+	_aim_assist(delta)
+	_find_focus()
+	var free := not Game.busy
+	# move
+	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if free else Vector2.ZERO
+	var dir := Vector3(v.x, 0, v.y).rotated(Vector3.UP, yaw)
+	sprinting = free and Input.is_action_pressed("sprint") and v.y < -0.3 and not aiming and reload_t <= 0.0
+	var spd := (SPRINT if sprinting else WALK) * (0.55 if aiming else 1.0)
+	var acc := ACCEL if is_on_floor() else AIR_ACCEL
+	velocity.x = move_toward(velocity.x, dir.x * spd, acc * delta)
+	velocity.z = move_toward(velocity.z, dir.z * spd, acc * delta)
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	if free and Input.is_action_just_pressed("jump"):
+		_jump_buf = 0.12
+	if _jump_buf > 0.0 and _coyote > 0.0:
+		velocity.y = JUMP_V
+		_jump_buf = 0.0
+		_coyote = 0.0
+	velocity.y = maxf(velocity.y, -40.0)
+	move_and_slide()
+	if global_position.y < -30.0:
+		global_position = spawn_point + Vector3(0, 2, 0)
+		velocity = Vector3.ZERO
+	var flat := Vector2(velocity.x, velocity.z).length()
+	speed01 = clampf(flat / SPRINT, 0.0, 1.0) if is_on_floor() else 0.0
+	if is_on_floor() and flat > 1.0:
+		_step_t += delta * flat
+		if _step_t > 2.6:
+			_step_t = 0.0
+			Sfx.play("land", global_position, -22.0)
+	# guns
+	if Game.setting("toggle_aim", 0.0) > 0.5:
+		if free and Input.is_action_just_pressed("aim"):
+			_aim_toggled = not _aim_toggled
+		aiming = free and _aim_toggled and not sprinting
+	else:
+		aiming = free and Input.is_action_pressed("aim") and not sprinting
+	if reload_t > 0.0:
+		reload_t -= delta
+		if reload_t <= 0.0:
+			_finish_reload()
+	if free:
+		var g: Dictionary = GUNS[gun]
+		if Input.is_action_pressed("fire") and _cd <= 0.0 and reload_t <= 0.0:
+			if mag[gun] > 0:
+				_fire()
+			elif Input.is_action_just_pressed("fire"):
+				Sfx.play("dryfire", global_position, -6.0)
+				if Game.count(g["ammo"]) > 0:
+					_start_reload()
+				else:
+					Game.toast.emit("Out of ammo - shove (V) or run!")
+		if Input.is_action_just_pressed("reload"):
+			_start_reload()
+		if Input.is_action_just_pressed("swap"):
+			swap_next()
+		if Input.is_action_just_pressed("melee") and _melee_cd <= 0.0:
+			_shove()
+		if Input.is_action_just_pressed("heal"):
+			_eat()
+		elif Input.is_action_just_pressed("bandage"):
+			_bandage()
+		elif Input.is_action_just_pressed("interact") and focus:
+			focus.interact(self)
+		elif Input.is_action_just_pressed("crew"):
+			_crew_order()
+		elif Input.is_action_just_pressed("place_spikes"):
+			_place("spikes")
+		elif Input.is_action_just_pressed("place_fire"):
+			_place("campfire")
+	# camera: look + recoil + shake + aim zoom
+	_recoil = move_toward(_recoil, 0.0, delta * 0.35)
+	_shake = maxf(_shake - delta * 1.6, 0.0)
+	rotation.y = yaw
+	var sh := _shake * _shake
+	head.rotation = Vector3(pitch + _recoil + randf_range(-1, 1) * sh * 0.05, randf_range(-1, 1) * sh * 0.05, 0)
+	cam.fov = lerpf(cam.fov, 58.0 if aiming else (84.0 if sprinting else 78.0), 1.0 - exp(-12.0 * delta))
+
+
+# ---- shooting -------------------------------------------------------------------------------
+func _fire() -> void:
+	var g: Dictionary = GUNS[gun]
+	mag[gun] -= 1
+	_cd = g["rate"]
+	var kills := 0
+	var any_head := false
+	var any_hit := false
+	var hit_targets := {}
+	var spread: float = g["spread"] * (0.35 if aiming else 1.0) * (1.6 if speed01 > 0.5 else 1.0)
+	for i in int(g["pellets"]):
+		var d := forward()
+		d = d.rotated(cam.global_basis.x, randf_range(-spread, spread)).rotated(cam.global_basis.y, randf_range(-spread, spread))
+		var from := cam.global_position
+		var q := PhysicsRayQueryParameters3D.create(from, from + d * 120.0, 1 | 4)
+		q.collide_with_areas = true
+		q.exclude = [get_rid()]
+		var h := get_world_3d().direct_space_state.intersect_ray(q)
+		if h.is_empty():
+			continue
+		var col: Object = h.collider
+		var t: Node = col.get_parent() if col is Area3D else null
+		if t is Harvest:
+			t = null   # bullets don't chop trees - shove (V) does
+		if t and t.has_method("take_hit") and t.get("dead") != true:
+			var top: float = (t as Node3D).global_position.y + float(t.get("height") if t.get("height") != null else 1.8)
+			var is_head: bool = h.position.y > top - 0.42 and t.get("small") != true
+			crit_hit = is_head
+			var dmg: float = g["dmg"] * (2.5 if is_head else 1.0)
+			var push := d * (3.0 if gun == "pistol" else 1.6)
+			push.y = 0.6
+			t.take_hit(dmg, push, self)
+			crit_hit = false
+			any_hit = true
+			any_head = any_head or is_head
+			hit_targets[t] = true
+			Fx.burst(get_parent(), h.position, Color("7a1a14"), 6 if not is_head else 12, 3.0)
+		else:
+			Fx.burst(get_parent(), h.position, Color("c8c0a8"), 4, 2.0)
+	for t in hit_targets:
+		if not is_instance_valid(t) or t.get("dead") == true:
+			kills += 1
+	if any_hit:
+		hit_streak += 1
+		_streak_t = 2.5
+		Sfx.play("splat", global_position + forward() * 3.0, -8.0)
+		hit_marker.emit(any_head, kills > 0)
+	_recoil += g["kick"] * (0.5 if aiming else 1.0)
+	yaw += randf_range(-0.006, 0.006)
+	shake(0.18 if gun == "pistol" else 0.38)
+	Sfx.play(g["sfx"], global_position, -2.0)
+	fired.emit(gun)
+	if mag[gun] == 0 and Game.count(g["ammo"]) > 0:
+		_start_reload()
+
+
+func _start_reload() -> void:
+	var g: Dictionary = GUNS[gun]
+	if reload_t > 0.0 or mag[gun] >= int(g["mag"]) or Game.count(g["ammo"]) <= 0:
+		return
+	reload_t = g["reload"]
+	Sfx.play("reload", global_position, -4.0)
+
+
+func _finish_reload() -> void:
+	var g: Dictionary = GUNS[gun]
+	var need: int = int(g["mag"]) - mag[gun]
+	var got: int = mini(need, Game.count(g["ammo"]))
+	Game.inventory[g["ammo"]] = Game.count(g["ammo"]) - got
+	mag[gun] += got
+	Game.stats_changed.emit()
+
+
+func give_gun(id: String) -> void:
+	var first: bool = not owned[id]
+	owned[id] = true
+	gun = id
+	reload_t = 0.0
+	if first:
+		mag[id] = int(GUNS[id]["mag"])
+		Game.toast.emit("Picked up the %s! (Tab / triangle swaps guns)" % GUNS[id]["name"])
+	Game.add_item(GUNS[id]["ammo"], int(GUNS[id]["mag"]))
+	Sfx.play("reload", global_position, -4.0)
+
+
+func swap_next() -> void:
+	var i := ORDER.find(gun)
+	for k in range(1, ORDER.size() + 1):
+		var g: String = ORDER[(i + k) % ORDER.size()]
+		if owned[g]:
+			if g != gun:
+				gun = g
+				reload_t = 0.0
+				_cd = 0.3
+				Sfx.play("reload", global_position, -14.0)
+			return
+
+
+func _shove() -> void:
+	_melee_cd = 0.6
+	Sfx.play("whoosh", global_position, -4.0)
+	var center := global_position + facing_vec() * 1.2 + Vector3(0, 1.1, 0)
+	var shape := SphereShape3D.new(); shape.radius = 1.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis(), center)
+	q.collision_mask = 4
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	var n := 0
+	for h in get_world_3d().direct_space_state.intersect_shape(q, 8):
+		var t: Node = h.collider.get_parent()
+		if t and t.has_method("take_hit"):
+			var d: Vector3 = (t as Node3D).global_position - global_position
+			d.y = 0
+			t.take_hit(12.0, d.normalized() * 9.0 + Vector3(0, 2.0, 0), self)
+			n += 1
+	if n > 0:
+		Sfx.play("hit_heavy", global_position)
+		shake(0.25)
+		Game.hit_stop(0.05)
+
+
+# ---- getting hurt ---------------------------------------------------------------------------
+func take_hit(damage: float, knock: Vector3, _from: Node = null, _unblockable := false) -> void:
+	if state == S.DEAD or _invuln > 0.0:
+		return
+	Game.damage(damage * Game.dmg_taken_mult())
+	_invuln = 0.45
+	velocity += knock * 0.5
+	shake(0.45)
+	Sfx.play("hurt", global_position)
+	var hud := get_tree().get_first_node_in_group("vm")
+	if hud and hud.has_method("hurt_flash"):
+		hud.hurt_flash()
+	if Game.hp <= 0.0:
+		_die()
+
+
+func _die() -> void:
+	state = S.DEAD
+	Game.toast.emit("You got bit... back to the last campfire")
+	var tw := create_tween()
+	tw.tween_property(head, "position:y", 0.3, 0.6)
+	await get_tree().create_timer(2.4).timeout
+	global_position = spawn_point + Vector3(0, 1, 0)
+	velocity = Vector3.ZERO
+	head.position.y = EYE
+	Game.heal(Game.max_hp)
+	_invuln = 2.0
+	state = S.NORMAL
+
+
+func _eat() -> void:
+	if Game.count("cooked") > 0:
+		Game.inventory["cooked"] = Game.count("cooked") - 1
+		Game.hunger = minf(Game.hunger + 60.0, 100.0)
+		Game.heal(15.0)
+		Game.toast.emit("Ate cooked meat (+60 hunger)")
+	elif Game.count("fruit") > 0:
+		Game.inventory["fruit"] = Game.count("fruit") - 1
+		Game.hunger = minf(Game.hunger + 25.0, 100.0)
+		Game.heal(30.0)
+		Game.toast.emit("Ate some canned food (+30 HP)")
+	else:
+		Game.toast.emit("Nothing to eat - cook meat at a fire, or scavenge canned food")
+		return
+	Sfx.play("eat", global_position)
+
+
+func _bandage() -> void:
+	if Game.count("bandage") <= 0:
+		Game.toast.emit("No bandages - craft them from fiber at a fire")
+		return
+	Game.inventory["bandage"] = Game.count("bandage") - 1
+	Game.heal(35.0)
+	Game.toast.emit("Bandaged up (+35 HP)")
+	Sfx.play("pickup", global_position)
+
+
+func _find_focus() -> void:
+	focus = null
+	var best := 2.8
+	for n in get_tree().get_nodes_in_group("interact"):
+		var d: float = n.global_position.distance_to(global_position)
+		if d < best and n.prompt() != "":
+			best = d
+			focus = n
+
+
+func _crew_order() -> void:
+	if Game.recruited.is_empty():
+		return
+	Game.crew_hold = not Game.crew_hold
+	for c in get_tree().get_nodes_in_group("crew"):
+		c.hold_pos = c.global_position
+	Game.toast.emit("Crew: hold this spot" if Game.crew_hold else "Crew: on me!")
+
+
+func _place(kind: String) -> void:
+	if Game.count(kind) <= 0:
+		Game.toast.emit("No %s - craft one at a fire" % ("spike barricade" if kind == "spikes" else "campfire"))
+		return
+	var pos := global_position + facing_vec() * 2.4
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 3, 0), pos + Vector3(0, -6, 0), 1)
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	if h:
+		pos = h.position
+	Game.inventory[kind] = Game.count(kind) - 1
+	var n: Node3D = Spikes.new() if kind == "spikes" else Campfire.new()
+	get_parent().add_child(n)
+	n.global_position = pos
+	n.rotation.y = yaw
+	Sfx.play("build_ok", pos)
+	Fx.burst(get_parent(), pos + Vector3(0, 0.4, 0), Color("ffd166"), 14, 3.0)
+	if kind == "campfire":
+		spawn_point = pos + Vector3(1.6, 0.3, 0)
+		Game.toast.emit("Campfire built - new respawn point")
+
+

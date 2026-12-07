@@ -1,0 +1,200 @@
+class_name Bella3D
+extends CharacterBody3D
+## Bella: follows Elijah, barks at threats, goes after small enemies on her own,
+## and attacks whatever you point her at ("sic 'em": C / RB).
+
+var player: Node3D
+var target: Node3D
+var _t := 0.0
+var _bite_cd := 0.0
+var _sic_t := 0.0
+var _bark_cd := 0.0
+var _yaw := 0.0
+var _vis: Node3D
+var _legs: Array[Node3D] = []
+var _tail: Node3D
+var _head: Node3D
+var _spr: SpriteRig
+var _bite_t := 0.0
+var _still_since := 0.0
+
+
+func _ready() -> void:
+	collision_layer = 0
+	collision_mask = 1
+	var cs := CollisionShape3D.new()
+	var sh := CapsuleShape3D.new(); sh.radius = 0.25; sh.height = 0.7
+	cs.shape = sh; cs.position = Vector3(0, 0.4, 0)
+	add_child(cs)
+	_vis = Node3D.new()
+	add_child(_vis)
+	var fur := Color("d29a50")
+	var light := Color("f0dcbc")
+	var dark := Color("8a5428")
+	var body := _caps(_vis, 0.17, 0.78, Vector3(0, 0.5, 0.02), fur, Vector3(PI / 2, 0, 0))
+	body.scale = Vector3(1.0, 1.0, 1.05)
+	var belly := _caps(_vis, 0.13, 0.5, Vector3(0, 0.42, -0.02), light, Vector3(PI / 2, 0, 0))
+	belly.scale = Vector3(0.9, 1, 0.8)
+	_sph(_vis, 0.15, Vector3(0, 0.6, -0.27), light).scale = Vector3(0.95, 1.1, 0.8)   # chest ruff
+	var neck := _caps(_vis, 0.1, 0.3, Vector3(0, 0.68, -0.33), fur, Vector3(-0.6, 0, 0))
+	neck.scale = Vector3(1, 1, 0.9)
+	_head = Node3D.new(); _head.position = Vector3(0, 0.8, -0.42); _vis.add_child(_head)
+	_sph(_head, 0.13, Vector3(0, 0.02, 0), fur).scale = Vector3(1.0, 0.92, 1.05)
+	_caps(_head, 0.07, 0.2, Vector3(0, -0.03, -0.14), Color("2a1c16"), Vector3(PI / 2, 0, 0))   # black muzzle
+	_sph(_head, 0.032, Vector3(0, -0.01, -0.245), Color("1a1010"))   # nose
+	_sph(_head, 0.05, Vector3(0, -0.08, -0.12), Color("2a1c16"))   # chin
+	for s in [-1.0, 1.0]:
+		var ear := _caps(_head, 0.045, 0.2, Vector3(0.1 * s, 0.11, 0.02), dark)
+		ear.rotation = Vector3(0.1, 0, 0.45 * s)
+		ear.scale = Vector3(1, 1, 0.6)
+		_sph(_head, 0.022, Vector3(0.055 * s, 0.05, -0.1), Color("1a0e0a"))
+		_sph(_head, 0.008, Vector3(0.06 * s, 0.058, -0.118), Color(1, 1, 1))   # eye shine
+	var collar := MeshInstance3D.new()
+	var t := TorusMesh.new(); t.inner_radius = 0.09; t.outer_radius = 0.12; t.rings = 16; t.ring_segments = 6
+	collar.mesh = t
+	var cm := StandardMaterial3D.new(); cm.albedo_color = Color("6a3a20")
+	collar.material_override = cm
+	collar.position = Vector3(0, 0.7, -0.34); collar.rotation.x = 0.9
+	_vis.add_child(collar)
+	_sph(_vis, 0.03, Vector3(0, 0.62, -0.42), Color("ffd166"))   # tag
+	for z in [-0.25, 0.27]:
+		for s in [-1.0, 1.0]:
+			var leg := Node3D.new(); leg.position = Vector3(0.1 * s, 0.46, z); _vis.add_child(leg)
+			_caps(leg, 0.065, 0.42, Vector3(0, -0.2, 0), fur if z > 0 else fur.lightened(0.05))
+			_sph(leg, 0.055, Vector3(0, -0.41, -0.02), light).scale = Vector3(1, 0.7, 1.2)
+			_legs.append(leg)
+	_tail = Node3D.new(); _tail.position = Vector3(0, 0.6, 0.38); _vis.add_child(_tail)
+	var tail := _caps(_tail, 0.05, 0.26, Vector3(0, 0.07, 0.09), fur)
+	tail.rotation.x = 0.8
+	_sph(_tail, 0.055, Vector3(0, 0.15, 0.17), fur)
+	_vis.visible = false   # old 3D dog kept only as an invisible skeleton
+	_spr = SpriteRig.new()
+	add_child(_spr)
+	_spr.build({"sprite": "bella"})
+
+
+func _mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9; m.rim_enabled = true; m.rim = 0.3
+	return m
+
+
+func _caps(p: Node3D, r: float, h: float, pos: Vector3, c: Color, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CapsuleMesh.new(); cm.radius = r; cm.height = maxf(h, r * 2.0); cm.radial_segments = 12; cm.rings = 4
+	mi.mesh = cm; mi.position = pos; mi.rotation = rot
+	mi.material_override = _mat(c)
+	p.add_child(mi)
+	return mi
+
+
+func _sph(p: Node3D, r: float, pos: Vector3, c: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = 12; sm.rings = 6
+	mi.mesh = sm; mi.position = pos
+	mi.material_override = _mat(c)
+	p.add_child(mi)
+	return mi
+
+
+func _physics_process(delta: float) -> void:
+	_t += delta
+	_bite_cd -= delta
+	_sic_t -= delta
+	_bark_cd -= delta
+	if player == null:
+		player = get_tree().get_first_node_in_group("player")
+		return
+	if not is_on_floor():
+		velocity.y -= 24.0 * delta
+	if Input.is_action_just_pressed("bella"):
+		_sic()
+	if target and (not is_instance_valid(target) or target.dead):
+		target = null
+	if target == null:
+		_pick_target()
+	var goal: Vector3
+	var speed := 0.0
+	if target:
+		goal = target.global_position
+		var d := goal - global_position; d.y = 0
+		if d.length() > 1.0:
+			speed = 8.5
+		elif _bite_cd <= 0.0:
+			_bite_cd = 0.75
+			_bite_t = 0.35
+			target.take_hit(5.0 if not target.small else 8.0, d.normalized() * 2.5 + Vector3(0, 1, 0), self)
+			Sfx.play("bark", global_position, -10.0)
+		if player.global_position.distance_to(global_position) > 18.0 and _sic_t <= 0.0:
+			target = null
+	else:
+		var pf: Vector3 = player.facing_vec()
+		goal = player.global_position - pf * 1.6 + pf.cross(Vector3.UP) * 1.2
+		var dist := Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
+		speed = clampf(dist * 2.2, 0.0, 9.5) if dist > 0.6 else 0.0
+		if dist > 30.0:
+			global_position = player.global_position + Vector3(0, 1, 0)
+			velocity = Vector3.ZERO
+	var dir := goal - global_position; dir.y = 0
+	if dir.length() > 0.05:
+		dir = dir.normalized()
+		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-10.0 * delta))
+	var want := dir * speed if dir.length() > 0.05 else Vector3.ZERO
+	velocity.x = move_toward(velocity.x, want.x, 40.0 * delta)
+	velocity.z = move_toward(velocity.z, want.z, 40.0 * delta)
+	if is_on_wall() and is_on_floor() and speed > 2.0:
+		velocity.y = 6.0   # hop over roots and rocks
+	move_and_slide()
+	if global_position.y < -30.0:
+		global_position = player.global_position + Vector3(0, 1, 0)
+	_vis.rotation.y = _yaw
+	var run := clampf(Vector2(velocity.x, velocity.z).length() / 8.0, 0.0, 1.0)
+	for i in _legs.size():
+		var ph := 0.0 if i in [0, 3] else PI
+		_legs[i].rotation.x = sin(_t * 16.0 + ph) * 0.7 * run
+	_tail.rotation.y = sin(_t * (14.0 if target == null else 22.0)) * 0.6
+	_head.rotation.x = -0.25 if target else sin(_t * 1.5) * 0.05
+	_bite_t -= delta
+	_spr.rotation.y = _yaw
+	if _bite_t > 0.0:
+		_spr._play("bite")
+	elif run > 0.55:
+		_spr._play("run")
+	elif run > 0.05:
+		_spr._play("walk")
+	elif _t - _still_since > 6.0:
+		_spr._play("sit")
+	else:
+		_spr._play("idle")
+	if run > 0.05 or target:
+		_still_since = _t
+
+
+func _pick_target() -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.dead:
+			continue
+		var d: float = e.global_position.distance_to(player.global_position)
+		if d < 7.0 and e.small:
+			target = e
+			return
+		if d < 10.0 and _bark_cd <= 0.0:
+			_bark_cd = 4.0
+			Sfx.play("bark", global_position, -6.0)
+
+
+func _sic() -> void:
+	var t: Node3D = player.get("lock_target")
+	if t == null:
+		var best := 15.0
+		for e in get_tree().get_nodes_in_group("enemies"):
+			var d: float = e.global_position.distance_to(player.global_position)
+			if not e.dead and d < best:
+				best = d
+				t = e
+	if t:
+		target = t
+		_sic_t = 6.0
+		Sfx.play("bark", global_position)
+		Game.toast.emit("Bella - get 'em!")
+	else:
+		Sfx.play("bark", global_position, -4.0)

@@ -1,0 +1,309 @@
+extends CanvasLayer
+## HUD: HP (with orange rally chunk), stamina, combo counter, items, toasts,
+## lock-on reticle, controls, and the click-to-play mouse capture.
+
+var player: Player
+const HINT_KB := "WASD move · Mouse aim · LMB shoot · RMB aim down sights · R reload · Tab swap gun · Shift sprint · Space jump\nV shove / chop trees & junk · E talk / craft at fire · Q eat · F bandage · G Mina hold/follow · C Bella sic 'em · B spikes · H campfire"
+const HINT_PAD := "L-stick move · R-stick aim · R2 shoot · L2 aim · Square reload · Triangle swap · L3 sprint · Cross jump · R3 shove\nCircle talk / craft · D-pad: up eat, down bandage, left Mina hold/follow, right spikes · R1 Bella · Share campfire"
+const HINT_TOUCH := "Left thumb: move · drag right side to aim (works while holding FIRE) · SHOVE chops trees and pushes zombies back"
+var _bars: Control
+var _toast: Label
+var _toast_t := 0.0
+var _combo: Label
+var _items: Label
+var _hint: Label
+var _overlay: Control
+var _combo_scale := 1.0
+var _last_streak := 0
+var _prompt: Label
+var _dlg: PanelContainer
+var _dlg_text: Label
+var _lines: Array = []
+var _dlg_done: Callable
+var _dlg_t := 0.0
+var _craft: PanelContainer
+var _craft_list: VBoxContainer
+var _craft_t := 0.0
+var _crew_lbl: Label
+var _was_captured := false
+var _started_pad := false
+
+
+func _ready() -> void:
+	layer = 10
+	add_to_group("hud")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_bars = Control.new()
+	_bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bars.draw.connect(_draw_hud)
+	add_child(_bars)
+	_toast = _label(28, Color("f4e8ff"))
+	_wide(_toast, 150.0, 40.0)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combo = _label(40, Color("ffd166"))
+	_combo.anchor_left = 1.0; _combo.anchor_right = 1.0
+	_combo.anchor_top = 0.5; _combo.anchor_bottom = 0.5
+	_combo.offset_left = -260.0; _combo.offset_right = -40.0
+	_combo.offset_top = -60.0; _combo.offset_bottom = 0.0
+	_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_combo.pivot_offset = Vector2(220, 30)
+	_items = _label(18, Color("d8ccff"))
+	_items.position = Vector2(28, 74)
+	_hint = _label(15, Color(0.85, 0.8, 1.0, 0.75))
+	_hint.anchor_top = 1.0; _hint.anchor_bottom = 1.0
+	_hint.offset_left = 24.0; _hint.offset_top = -60.0; _hint.offset_bottom = -12.0
+	_hint.text = HINT_KB
+	Game.toast.connect(_on_toast)
+	_prompt = _label(22, Color("fff0c8"))
+	_prompt.anchor_left = 0.0; _prompt.anchor_right = 1.0
+	_prompt.anchor_top = 0.5; _prompt.anchor_bottom = 0.5
+	_prompt.offset_top = 120.0; _prompt.offset_bottom = 150.0
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_crew_lbl = _label(17, Color("c8ffe0"))
+	_crew_lbl.anchor_left = 1.0; _crew_lbl.anchor_right = 1.0
+	_crew_lbl.offset_left = -280.0; _crew_lbl.offset_right = -24.0
+	_crew_lbl.offset_top = 24.0; _crew_lbl.offset_bottom = 220.0
+	_crew_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_build_dialogue()
+	_build_craft()
+	_overlay = ColorRect.new()
+	(_overlay as ColorRect).color = Color(0.02, 0.02, 0.03, 0.5)
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_overlay)
+	var t := _label(54, Color("ffb860"), _overlay)
+	t.text = "HOLLOWBROOK - DAY 1"
+	t.anchor_right = 1.0; t.anchor_top = 0.5; t.anchor_bottom = 0.5
+	t.offset_top = -110.0; t.offset_bottom = -40.0
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var s := _label(22, Color("f0e6d8"), _overlay)
+	s.text = "Click to play\n(Esc for settings and to free the mouse)"
+	s.anchor_right = 1.0; s.anchor_top = 0.5; s.anchor_bottom = 0.5
+	s.offset_top = -20.0; s.offset_bottom = 60.0
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _wide(l: Label, top: float, h: float) -> void:
+	l.anchor_left = 0.0; l.anchor_right = 1.0
+	l.offset_top = top; l.offset_bottom = top + h
+
+
+func _label(sz: int, c: Color, parent: Node = null) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", c)
+	l.add_theme_color_override("font_outline_color", Color("10002b"))
+	l.add_theme_constant_override("outline_size", 8)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(parent if parent else self).add_child(l)
+	return l
+
+
+func _on_toast(text: String) -> void:
+	_toast.text = text
+	_toast_t = 2.2
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Game.busy \
+			and Game.input_mode == "kb" and not DisplayServer.is_touchscreen_available():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _process(delta: float) -> void:
+	_overlay.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Engine.has_meta("autoplay") \
+		and not Game.busy and Game.input_mode == "kb" and not _started_pad
+	_hint.text = {"kb": HINT_KB, "pad": HINT_PAD, "touch": HINT_TOUCH}[Game.input_mode]
+	_hint.visible = not (Game.input_mode == "touch" and Game.busy)
+	if Game.input_mode == "pad":
+		_started_pad = true
+	if _craft.visible and _craft_t > 0.2 and Input.is_action_just_pressed("ui_cancel"):
+		close_craft()
+	_dlg_t += delta
+	_craft_t += delta
+	if _dlg.visible and _dlg_t > 0.2 and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("jump")):
+		_next_line()
+	if _craft.visible and _craft_t > 0.2 and Input.is_action_just_pressed("interact"):
+		close_craft()
+	if _craft.visible:
+		_refresh_craft()
+	var pt := ""
+	if player and player.focus and not Game.busy:
+		pt = player.focus.prompt()
+		if Game.input_mode == "pad":
+			pt = pt.replace("E  ", "Y  ")
+		elif Game.input_mode == "touch":
+			pt = pt.replace("E  ", "TALK  ")
+	_prompt.text = pt
+	var crew_txt := ""
+	for c in get_tree().get_nodes_in_group("crew"):
+		if c.recruited:
+			crew_txt += "%s  %s\n" % [c.info["name"], "DOWN" if c.down else "%d%%" % int(100.0 * c.hp / c.max_hp)]
+	if crew_txt != "":
+		crew_txt = ("CREW - holding\n" if Game.crew_hold else "CREW - following\n") + crew_txt
+	_crew_lbl.text = crew_txt
+	_toast_t -= delta
+	_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
+	if player:
+		var st := player.hit_streak
+		if st != _last_streak and st > 1:
+			_combo_scale = 1.35
+		_last_streak = st
+		_combo.visible = st > 1
+		_combo.text = "%d HITS" % st
+		_combo_scale = lerpf(_combo_scale, 1.0, 1.0 - exp(-12.0 * delta))
+		_combo.scale = Vector2.ONE * _combo_scale
+	var parts := []
+	for id in ["wood", "stone", "fiber", "scrap", "shells", "rifle", "meat", "cooked", "fruit", "bandage", "part"]:
+		if Game.count(id) > 0:
+			parts.append("%s %d" % [Game.ITEM_NAMES[id], Game.count(id)])
+	_items.text = Game.WEAPONS[Game.weapon_level] + ("    " + "  ·  ".join(parts) if parts.size() > 0 else "")
+	_bars.queue_redraw()
+
+
+func _draw_hud() -> void:
+	var x := 28.0
+	var y := 28.0
+	var w := 320.0
+	_bars.draw_rect(Rect2(x - 3, y - 3, w + 6, 24), Color(0.05, 0.0, 0.1, 0.8))
+	var hpw := w * Game.hp / Game.max_hp
+	var rally := player.rally if player else 0.0
+	var rw := w * minf(Game.hp + rally, Game.max_hp) / Game.max_hp
+	_bars.draw_rect(Rect2(x, y, rw, 18), Color("ff9f1c"))
+	_bars.draw_rect(Rect2(x, y, hpw, 18), Color("ff4d6d"))
+	_bars.draw_rect(Rect2(x, y, hpw, 5), Color(1, 1, 1, 0.18))
+	_bars.draw_rect(Rect2(x - 3, y + 26, w * 0.75 + 6, 12), Color(0.05, 0.0, 0.1, 0.8))
+	_bars.draw_rect(Rect2(x, y + 29, w * 0.75 * Game.stamina / Game.max_stamina, 6), Color("5ef2ff"))
+	_bars.draw_rect(Rect2(x - 3, y + 40, w * 0.5 + 6, 10), Color(0.05, 0.0, 0.1, 0.8))
+	var hc := Color("e0a040") if Game.hunger > 25.0 else Color("ff5a3c").lerp(Color("e0a040"), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))
+	_bars.draw_rect(Rect2(x, y + 42, w * 0.5 * Game.hunger / 100.0, 5), hc)
+	# lock-on reticle
+	if player and player.lock_target and is_instance_valid(player.lock_target):
+		var cam := _bars.get_viewport().get_camera_3d()
+		var tp: Vector3 = player.lock_target.global_position + Vector3(0, 1.0, 0)
+		if cam and not cam.is_position_behind(tp):
+			var p := cam.unproject_position(tp)
+			var r := 18.0
+			var a := Time.get_ticks_msec() / 400.0
+			for i in 4:
+				var ang := a + i * PI / 2.0
+				var dir: Vector2 = Vector2(cos(ang), sin(ang))
+				_bars.draw_line(p + dir * r, p + dir * (r + 10.0), Color("ff6ad5"), 3.0)
+			_bars.draw_arc(p, r, 0, TAU, 24, Color(1, 0.4, 0.8, 0.6), 2.0)
+
+
+# ---- dialogue -------------------------------------------------------------------------------
+func _panel_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.02, 0.12, 0.92)
+	sb.border_color = Color("8a5ad0")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(18)
+	return sb
+
+
+func _build_dialogue() -> void:
+	_dlg = PanelContainer.new()
+	_dlg.add_theme_stylebox_override("panel", _panel_style())
+	_dlg.anchor_left = 0.5; _dlg.anchor_right = 0.5; _dlg.anchor_top = 1.0; _dlg.anchor_bottom = 1.0
+	_dlg.offset_left = -430.0; _dlg.offset_right = 430.0; _dlg.offset_top = -240.0; _dlg.offset_bottom = -110.0
+	_dlg.custom_minimum_size = Vector2(860, 110)
+	add_child(_dlg)
+	_dlg_text = _label(22, Color("f4e8ff"), _dlg)
+	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dlg_text.custom_minimum_size = Vector2(820, 70)
+	_dlg.visible = false
+
+
+func dialogue(lines: Array, done: Callable) -> void:
+	_lines = lines.duplicate()
+	_dlg_done = done
+	Game.busy = true
+	_dlg.visible = true
+	_dlg_t = 0.0
+	_dlg_text.text = _lines.pop_front() + _cont()
+
+
+func _cont() -> String:
+	return {"kb": "\n[E]", "pad": "\n[Y]", "touch": "\n[tap TALK]"}[Game.input_mode]
+
+
+func _next_line() -> void:
+	_dlg_t = 0.0
+	if _lines.is_empty():
+		_dlg.visible = false
+		Game.busy = false
+		if _dlg_done.is_valid():
+			_dlg_done.call()
+		return
+	_dlg_text.text = _lines.pop_front() + _cont()
+
+
+# ---- crafting -------------------------------------------------------------------------------
+func _build_craft() -> void:
+	_craft = PanelContainer.new()
+	_craft.add_theme_stylebox_override("panel", _panel_style())
+	_craft.anchor_left = 0.5; _craft.anchor_right = 0.5; _craft.anchor_top = 0.5; _craft.anchor_bottom = 0.5
+	_craft.offset_left = -300.0; _craft.offset_right = 300.0; _craft.offset_top = -230.0
+	_craft.custom_minimum_size = Vector2(600, 0)
+	add_child(_craft)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_craft.add_child(v)
+	var title := _label(28, Color("ffd8a0"), v)
+	title.text = "CAMPFIRE - craft & cook"
+	_craft_list = VBoxContainer.new()
+	_craft_list.add_theme_constant_override("separation", 6)
+	v.add_child(_craft_list)
+	for id in Game.RECIPES:
+		var b := Button.new()
+		b.name = id
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(560, 38)
+		b.pressed.connect(func(): Game.craft(id))
+		_craft_list.add_child(b)
+	var close := Button.new()
+	close.text = "Close"
+	close.add_theme_font_size_override("font_size", 18)
+	close.pressed.connect(close_craft)
+	v.add_child(close)
+	var tip := _label(15, Color(0.8, 0.75, 1.0, 0.8), v)
+	tip.text = "Resting here sets your respawn point."
+	_craft.visible = false
+
+
+func _refresh_craft() -> void:
+	for b in _craft_list.get_children():
+		var r: Array = Game.RECIPES[b.name]
+		var cost: Dictionary = r[1]
+		var parts := []
+		for k in cost:
+			parts.append("%d %s (%d)" % [cost[k], Game.ITEM_NAMES[k], Game.count(k)])
+		b.text = "%s  -  %s   ·   %s" % [r[0], r[2], ", ".join(parts)]
+		b.disabled = not Game.can_craft(b.name)
+
+
+func open_craft() -> void:
+	Game.busy = true
+	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_craft.visible = true
+	_craft_t = 0.0
+	_refresh_craft()
+	for b in _craft_list.get_children():
+		if not b.disabled:
+			b.grab_focus()
+			break
+	Game.toast.emit("Respawn point set")
+
+
+func close_craft() -> void:
+	_craft.visible = false
+	Game.busy = false
+	if _was_captured:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

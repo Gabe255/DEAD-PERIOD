@@ -1,0 +1,280 @@
+class_name Crew
+extends CharacterBody3D
+## A crew member. Waits where you find them; talk to them (E) and they join,
+## follow you in formation and fight beside you. G = hold position / follow.
+## If they go down, help them up (E) or they get back up on their own.
+
+const PEOPLE := {
+	"ray": {"name": "Ray", "role": "camp", "dmg": 0.0, "cd": 9.0, "hp": 130.0, "lines": []},
+	"mina": {"name": "Mina", "role": "zapper", "dmg": 16.0, "cd": 0.8, "hp": 90.0,
+		"lines": ["Mina: Whoa whoa - don't shoot! I'm not one of them!",
+			"Mina: Elijah? From Ms. Carter's class? Man, of all people.",
+			"Mina: I've been holed up in this gas station two days. My uncle's hunting rifle and a lot of patience.",
+			"Mina: Ray needs radio parts? I know exactly what to pull. Let's go - I've got your back."]},
+}
+const SLOTS := [Vector2(-1.7, 2.0), Vector2(1.7, 2.2), Vector2(-2.6, 3.8), Vector2(2.6, 3.9)]
+
+var id := "ray"
+var info: Dictionary
+var recruited := false
+var down := false
+var hp := 100.0
+var max_hp := 100.0
+var rig: SpriteRig
+var target: Node3D
+var slot := 0
+var player: Player
+var hold_pos := Vector3.ZERO
+var _t := 0.0
+var _st := 0.0
+var _cd := 0.0
+var _swing := -1.0
+var _swing_kind := "jab"
+var _yaw := 0.0
+var _down_t := 0.0
+var _hurt := 0.0
+var _hurtbox: Area3D
+var _tag: Label3D
+
+
+func _ready() -> void:
+	info = PEOPLE[id]
+	add_to_group("crew")
+	add_to_group("interact")
+	collision_layer = 0
+	collision_mask = 1
+	max_hp = info["hp"]
+	hp = max_hp
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new(); cap.radius = 0.3; cap.height = 1.7
+	cs.shape = cap; cs.position.y = 0.85
+	add_child(cs)
+	_hurtbox = Area3D.new()
+	_hurtbox.collision_layer = 0; _hurtbox.collision_mask = 0; _hurtbox.monitoring = false
+	var hs := CollisionShape3D.new(); var hc := CapsuleShape3D.new(); hc.radius = 0.4; hc.height = 1.7
+	hs.shape = hc; hs.position.y = 0.85
+	_hurtbox.add_child(hs)
+	add_child(_hurtbox)
+	rig = SpriteRig.new()
+	add_child(rig)
+	rig.build({"sprite": id})
+	_tag = Label3D.new()
+	_tag.text = info["name"]
+	_tag.font_size = 40; _tag.outline_size = 10
+	_tag.modulate = Color("ffe6a8"); _tag.outline_modulate = Color("201008")
+	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_tag.no_depth_test = true
+	_tag.pixel_size = 0.01
+	_tag.position.y = 2.25
+	add_child(_tag)
+	hold_pos = global_position
+
+
+func prompt() -> String:
+	if info["role"] == "camp":
+		return "E  Talk to " + info["name"]
+	if not recruited:
+		return "E  Talk to " + info["name"]
+	if down:
+		return "E  Help %s up" % info["name"]
+	return ""
+
+
+func interact(_p: Node) -> void:
+	if info["role"] == "camp":
+		var hud0 := get_tree().get_first_node_in_group("hud")
+		var w := get_tree().current_scene
+		if hud0 and w and w.has_method("ray_talk"):
+			var r: Array = w.ray_talk()
+			hud0.dialogue(r[0], r[1])
+		return
+	if not recruited:
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud:
+			hud.dialogue(info["lines"], _join)
+		else:
+			_join()
+	elif down:
+		_get_up(0.6)
+
+
+func _join() -> void:
+	recruited = true
+	Game.recruited[id] = true
+	slot = Game.recruited.size() - 1
+	add_to_group("allies")
+	_hurtbox.collision_layer = 8
+	_tag.modulate = Color("a8ffcf")
+	Game.toast.emit("%s joined the crew" % info["name"])
+	Sfx.play("clear", global_position, -6.0)
+
+
+func take_hit(damage: float, knock: Vector3, _from: Node = null, _unblockable := false) -> void:
+	if down or not recruited:
+		return
+	hp -= damage * 0.75
+	_hurt = 0.25
+	velocity += knock * 0.6
+	Sfx.play("hurt", global_position, -8.0)
+	if hp <= 0.0:
+		hp = 0.0
+		down = true
+		_down_t = 0.0
+		target = null
+		Game.toast.emit("%s is down! (E to help them up)" % info["name"])
+		var tw := create_tween()
+		tw.tween_property(rig, "rotation:x", 1.35, 0.4)
+
+
+func _get_up(frac: float) -> void:
+	down = false
+	hp = max_hp * frac
+	var tw := create_tween()
+	tw.tween_property(rig, "rotation:x", 0.0, 0.4)
+	Game.toast.emit("%s is back up" % info["name"])
+
+
+func _physics_process(delta: float) -> void:
+	_t += delta
+	_st += delta
+	_cd -= delta
+	_hurt = maxf(_hurt - delta, 0.0)
+	if player == null:
+		player = get_tree().get_first_node_in_group("player") as Player
+		return
+	if not is_on_floor():
+		velocity.y -= 24.0 * delta
+	var want := Vector3.ZERO
+	var speed := 0.0
+	var dp := player.global_position - global_position
+	if not recruited:
+		if Vector2(dp.x, dp.z).length() < 8.0:
+			_face(dp, delta)
+			rig.pose_locomotion(_t, 0.0, false, false)
+			if rig.has_anim("wave"):
+				rig._play("wave")   # waving you over
+			elif rig.has_anim("talk"):
+				rig._play("talk")
+		else:
+			rig.pose_locomotion(_t, 0.0, false, true)
+	elif down:
+		_down_t += delta
+		if _down_t > 15.0:
+			_get_up(0.4)
+	else:
+		hp = minf(hp + (6.0 if target == null else 0.0) * delta, max_hp)
+		_choose_target()
+		if target:
+			var dt := target.global_position - global_position
+			dt.y = 0
+			var reach := 14.0 if info["role"] == "zapper" else 1.5
+			_face(dt, delta)
+			if dt.length() > reach:
+				want = dt.normalized()
+				speed = 6.5
+			elif _cd <= 0.0 and _swing < 0.0:
+				_swing = 0.0
+				_swing_kind = "cross" if _swing_kind == "jab" else "jab"
+				if info["role"] == "tank":
+					_swing_kind = "hook"
+		else:
+			var goal: Vector3 = hold_pos
+			if not Game.crew_hold:
+				var f := player.facing_vec()
+				var r := f.cross(Vector3.UP)
+				var s: Vector2 = SLOTS[slot % SLOTS.size()]
+				goal = player.global_position - f * s.y + r * s.x
+			var dg := goal - global_position
+			dg.y = 0
+			if dg.length() > 0.7:
+				want = dg.normalized()
+				speed = clampf(dg.length() * 2.0, 2.0, 8.0)
+				_face(dg, delta)
+			elif Vector2(dp.x, dp.z).length() > 0.1 and not Game.crew_hold:
+				_face(player.facing_vec(), delta)
+			if dp.length() > 40.0 and not Game.crew_hold:
+				global_position = player.global_position - player.facing_vec() * 2.0 + Vector3(0, 1, 0)
+				velocity = Vector3.ZERO
+	velocity.x = move_toward(velocity.x, want.x * speed, 30.0 * delta)
+	velocity.z = move_toward(velocity.z, want.z * speed, 30.0 * delta)
+	if is_on_wall() and is_on_floor() and speed > 2.0:
+		velocity.y = 6.5
+	move_and_slide()
+	if global_position.y < -30.0:
+		global_position = player.global_position + Vector3(0, 1, 0)
+	# animation
+	if recruited and not down:
+		if _swing >= 0.0:
+			var dur: float = 0.55 if info["role"] != "tank" else 0.75
+			_swing += delta / dur
+			if info["role"] == "zapper":
+				rig.pose_attack("jab", _swing)
+			else:
+				rig.pose_attack(_swing_kind, _swing)
+			if _swing >= 0.45 and _swing - delta / dur < 0.45:
+				_strike()
+			if _swing >= 1.0:
+				_swing = -1.0
+				_cd = float(info["cd"]) * randf_range(0.85, 1.2)
+		else:
+			var flat := Vector2(velocity.x, velocity.z).length()
+			rig.pose_locomotion(_t, clampf(flat / 6.5, 0.0, 1.0), target != null, false)
+	rig.rotation.y = _yaw
+	rig.apply(delta, 18.0)
+	rig.flash(Color(1, 0.3, 0.3), _hurt * 2.0)
+	_tag.visible = not recruited or down or Vector2(dp.x, dp.z).length() > 14.0
+
+
+func _face(d: Vector3, delta: float) -> void:
+	if Vector2(d.x, d.z).length() > 0.05:
+		_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), 1.0 - exp(-12.0 * delta))
+
+
+func _choose_target() -> void:
+	if target and is_instance_valid(target) and not target.dead \
+			and target.global_position.distance_to(player.global_position) < 16.0:
+		return
+	target = null
+	var range_from := hold_pos if Game.crew_hold else player.global_position
+	var reach := (9.0 if Game.crew_hold else 12.0) * (1.6 if info["role"] == "zapper" else 1.0)
+	var best := INF
+	var taken := {}
+	for c in get_tree().get_nodes_in_group("crew"):
+		if c != self and c.target:
+			taken[c.target] = true
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.dead:
+			continue
+		var d: float = e.global_position.distance_to(range_from)
+		if d > reach:
+			continue
+		var score := d + (5.0 if taken.has(e) else 0.0)
+		if score < best:
+			best = score
+			target = e
+
+
+func _strike() -> void:
+	if target == null or not is_instance_valid(target) or target.dead:
+		return
+	var dmg: float = info["dmg"]
+	var d := target.global_position - global_position
+	d.y = 0
+	if info["role"] == "zapper":
+		_bolt(target, dmg)
+		return
+	if d.length() > 2.3:
+		return
+	target.take_hit(dmg, d.normalized() * (5.0 if info["role"] == "tank" else 2.5) + Vector3(0, 1, 0), self)
+	Sfx.play("hit", global_position, -8.0)
+
+
+func _bolt(t: Node3D, dmg: float) -> void:
+	# rifle shot: instant hit, with a quick tracer so you can see her helping
+	var from := global_position + Vector3(0, 1.35, 0)
+	var end := t.global_position + Vector3(0, float(t.get("height") if t.get("height") != null else 1.6) * 0.75, 0)
+	Fx.tracer(get_parent(), from, end)
+	Sfx.play("gunshot", global_position, -9.0)
+	var d := t.global_position - global_position
+	d.y = 0
+	t.take_hit(dmg, d.normalized() * 2.5, self)
