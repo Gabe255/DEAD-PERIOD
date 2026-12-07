@@ -11,6 +11,10 @@ var _groan_t := 0.0
 var _wander := Vector3.ZERO
 var _wander_t := 0.0
 
+## Ray's camp is a safe zone: zombies won't follow you in, and they back off while you're talking.
+const CAMP := Vector2(0, 0)
+const SAFE_R := 17.0
+
 const STATS := {
 	"walker": {"hp": 55.0, "speed": [1.5, 2.2], "dmg": 12.0, "h": 1.85, "r": 0.4, "poise": 0.0, "w": 1.0},
 	"runner": {"hp": 38.0, "speed": [4.6, 5.4], "dmg": 9.0, "h": 1.8, "r": 0.38, "poise": 0.0, "w": 0.9},
@@ -45,6 +49,7 @@ func _build() -> void:
 
 
 func _think(delta: float) -> void:
+	_animate()
 	var dist := flat_dist()
 	_cd -= delta
 	_groan_t -= delta
@@ -65,9 +70,17 @@ func _think(delta: float) -> void:
 				set_ai("chase")
 		"chase":
 			face_player(delta, 6.0)
+			var me := Vector2(global_position.x, global_position.z)
 			if not player_alive() or dist > aggro_range * 2.0:
 				set_ai("idle")
-			elif dist < (1.7 if kind != "tank" else 2.3) and _cd <= 0.0:
+			elif _player_safe():
+				# stop at the fence line; walk back out if already inside
+				if me.distance_to(CAMP) < SAFE_R + 3.0:
+					var out := (me - CAMP).normalized()
+					move_dir(Vector3(out.x, 0, out.y), _speed * 0.8, 10.0, delta)
+				else:
+					move_dir(Vector3.ZERO, 0, 10.0, delta)
+			elif dist < (1.7 if kind != "tank" else 2.3) and _cd <= 0.0 and not Game.busy:
 				set_ai("windup")
 			else:
 				var d := to_player(); d.y = 0
@@ -93,8 +106,52 @@ func _think(delta: float) -> void:
 				_cd = randf_range(0.7, 1.3)
 
 
+## Picks the sprite animation from what the zombie is doing.
+func _animate() -> void:
+	if rig == null:
+		return
+	match ai:
+		"windup":
+			rig.pose_attack("attack", 0.15 + 0.35 * _state_t / (0.45 if kind != "tank" else 0.75))
+		"swing":
+			rig.pose_attack("attack", 0.5 + 0.5 * clampf(_state_t / 0.3, 0.0, 1.0))
+		_:
+			var spd := Vector2(velocity.x, velocity.z).length()
+			rig.pose_locomotion(0.0, clampf(spd / 2.6, 0.0, 1.0) if kind != "runner" else (1.0 if spd > 0.5 else 0.0), false, false)
+
+
+func _player_safe() -> bool:
+	if Game.busy:
+		return true
+	if player == null or not is_instance_valid(player):
+		return false
+	return Vector2(player.global_position.x, player.global_position.z).distance_to(CAMP) < SAFE_R
+
+
+func _on_staggered() -> void:
+	if rig:
+		rig.pose_hurt()
+
+
+## Falls over and lies there a moment instead of squashing flat.
 func _die() -> void:
-	super._die()
+	dead = true
+	remove_from_group("enemies")
+	collision_layer = 0
+	$Hurtbox.collision_layer = 0
+	Sfx.play("splat", global_position, -4.0)
+	Fx.burst(get_parent(), global_position + Vector3(0, height * 0.6, 0), Color("5a1a14"), 10, 2.5)
+	_drop_loot()
+	died.emit(self)
+	if rig:
+		rig.flash(Color(1, 1, 1), 0.0)
+		rig.pose_dead()
+	if _bar:
+		_bar.visible = false
+	var tw := create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(self, "position:y", position.y - 0.6, 1.5)
+	tw.tween_callback(queue_free)
 	var w := get_tree().current_scene
 	if w and w.has_method("zombie_killed"):
 		w.zombie_killed(self)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cu0eouqh07mgx"
-path="res://.godot/imported/z_walker.png-b49f48ed4e393a83a0f1e8fc75769837.ctex"
+uid="uid://ckjt6xcudbriy"
+path="res://.godot/imported/run.png-347dbb11a89a4a2e1a6ce6de89d9c9da.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/zombies/z_walker.png"
-dest_files=["res://.godot/imported/z_walker.png-b49f48ed4e393a83a0f1e8fc75769837.ctex"]
+source_file="res://assets/sprites/zombies/tank/run.png"
+dest_files=["res://.godot/imported/run.png-347dbb11a89a4a2e1a6ce6de89d9c9da.ctex"]
 
 [params]
 

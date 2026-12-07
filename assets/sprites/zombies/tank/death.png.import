@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ck67shpy0huby"
-path="res://.godot/imported/z_runner.png-13dcfb177e1de85b6f6df8be5a686467.ctex"
+uid="uid://btwjh4vdiipad"
+path="res://.godot/imported/death.png-7a9cc30aad692dd32cac04443bb67b3e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/zombies/z_runner.png"
-dest_files=["res://.godot/imported/z_runner.png-13dcfb177e1de85b6f6df8be5a686467.ctex"]
+source_file="res://assets/sprites/zombies/tank/death.png"
+dest_files=["res://.godot/imported/death.png-7a9cc30aad692dd32cac04443bb67b3e.ctex"]
 
 [params]
 

@@ -347,6 +347,7 @@ func swap_next() -> void:
 
 func _shove() -> void:
 	_melee_cd = 0.6
+	get_tree().call_group("vm", "on_shove")
 	Sfx.play("whoosh", global_position, -4.0)
 	var center := global_position + facing_vec() * 1.2 + Vector3(0, 1.1, 0)
 	var shape := SphereShape3D.new(); shape.radius = 1.0
@@ -372,8 +373,8 @@ func _shove() -> void:
 
 # ---- getting hurt ---------------------------------------------------------------------------
 func take_hit(damage: float, knock: Vector3, _from: Node = null, _unblockable := false) -> void:
-	if state == S.DEAD or _invuln > 0.0:
-		return
+	if state == S.DEAD or _invuln > 0.0 or Game.busy:
+		return   # nobody gets hit mid-conversation
 	Game.damage(damage * Game.dmg_taken_mult())
 	_invuln = 0.45
 	velocity += knock * 0.5

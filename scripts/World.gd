@@ -1,15 +1,15 @@
 extends Node3D
 ## LOST SIGNAL: the woods outside Hollowbrook a few days into the outbreak.
-## Ray's camp, the highway, two horde fights that guard radio parts, and zombies wandering in.
+## Ray's camp (safe, fenced), the highway, two places to search for radio parts, and zombies wandering in.
 
 const SIZE := 260.0
 const STEP := 2.0
-const ARENAS := [
-	{"title": "THE CLEARING", "pos": Vector2(0, -46), "r": 13.0,
-		"waves": [[["walker", 4]], [["walker", 3], ["runner", 2]], [["runner", 3], ["walker", 3]]]},
-	{"title": "THE OVERPASS", "pos": Vector2(44, -100), "r": 15.0,
-		"waves": [[["walker", 4], ["runner", 2]], [["tank", 1], ["walker", 2]], [["runner", 4], ["tank", 1]]]},
+## Where the radio parts are: a crashed news van and a ranger shack. A few zombies hang around each.
+const PART_SPOTS := [
+	{"title": "NEWS VAN", "pos": Vector2(0, -46), "r": 13.0, "crowd": [["walker", 4], ["runner", 1]]},
+	{"title": "RANGER SHACK", "pos": Vector2(44, -100), "r": 15.0, "crowd": [["walker", 4], ["runner", 2], ["tank", 1]]},
 ]
+const ARENAS := PART_SPOTS
 const ROAD_Z := -78.0
 
 var noise := FastNoiseLite.new()
@@ -69,12 +69,9 @@ func _ready() -> void:
 	var hud: Node = load("res://scripts/HUD.gd").new()
 	hud.player = player
 	add_child(hud)
-	for a in ARENAS:
-		var ar := Arena3D.new()
-		ar.title = a["title"]; ar.radius = a["r"]; ar.waves = a["waves"]; ar.world = self
-		var p: Vector2 = a["pos"]
-		ar.position = Vector3(p.x, height_at(p.x, p.y), p.y)
-		add_child(ar)
+	for a in PART_SPOTS:
+		_part_spot(a)
+	_camp_fence()
 	for k in CREW_SPOTS:
 		var c := Crew.new()
 		c.id = k
@@ -102,7 +99,7 @@ func _ready() -> void:
 		_spawn_at("walker", Vector2(randf_range(-14, 14), randf_range(-26, -18)))
 	Game.inventory["ammo"] = 24
 	Game.inventory["fruit"] = 2
-	Game.toast.emit("You made it to Ray's camp. Talk to Ray (E / circle).")
+	Game.toast.emit("You made it to Ray's camp. Inside the fence you're safe. Talk to Ray (E / circle).")
 
 
 # ---- terrain --------------------------------------------------------------------------------
@@ -394,6 +391,77 @@ func _props() -> void:
 		add_child(bulb)
 
 
+## A crashed van or a little shack with the radio part inside, and some zombies around it.
+func _part_spot(a: Dictionary) -> void:
+	var p: Vector2 = a["pos"]
+	var y := height_at(p.x, p.y)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.position = Vector3(p.x, y, p.y)
+	body.rotation.y = 0.5
+	add_child(body)
+	var piece := func(size: Vector3, pos: Vector3, c: Color) -> void:
+		var mi := MeshInstance3D.new()
+		var b := BoxMesh.new(); b.size = size
+		mi.mesh = b
+		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
+		mi.material_override = m
+		mi.position = pos
+		body.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new(); sh.size = size
+		cs.shape = sh; cs.position = pos
+		body.add_child(cs)
+	if a["title"] == "NEWS VAN":
+		piece.call(Vector3(2.2, 2.2, 5.0), Vector3(-2.5, 1.2, 0), Color("e8e4dc"))      # van body, door side open
+		piece.call(Vector3(2.25, 0.5, 1.4), Vector3(-2.5, 2.5, 0.6), Color("3a6aa8"))   # roof dish base
+		piece.call(Vector3(2.26, 0.4, 5.02), Vector3(-2.5, 0.8, 0), Color("3a6aa8"))    # blue stripe
+	else:
+		piece.call(Vector3(4.0, 0.2, 4.0), Vector3(-3.0, 2.9, 0), Color("5a3a26"))      # shack roof
+		piece.call(Vector3(0.2, 2.8, 4.0), Vector3(-4.9, 1.4, 0), Color("7a5a3a"))      # back wall
+		piece.call(Vector3(4.0, 2.8, 0.2), Vector3(-3.0, 1.4, -1.9), Color("6a4a30"))
+		piece.call(Vector3(4.0, 2.8, 0.2), Vector3(-3.0, 1.4, 1.9), Color("6a4a30"))
+	var sign := Label3D.new()
+	sign.text = a["title"]
+	sign.font_size = 64; sign.outline_size = 14
+	sign.modulate = Color("ffd8a0"); sign.outline_modulate = Color("201008")
+	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.pixel_size = 0.014
+	sign.position = Vector3(p.x, y + 4.4, p.y)
+	add_child(sign)
+	Loot.place(self, Vector3(p.x - 0.5, y + 0.05, p.y + 0.4), "part")
+	Loot.place(self, Vector3(p.x + 2.5, y, p.y - 2.0), "box")
+	for c in a["crowd"]:
+		for i in int(c[1]):
+			var q := p + Vector2(randf_range(-9, 9), randf_range(-9, 9))
+			_spawn_at(c[0], q)
+
+
+## Low plank fence around camp: inside it you're safe, zombies won't follow you in.
+func _camp_fence() -> void:
+	var r := 17.0
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("7a5636"); wood.roughness = 1.0
+	var n := 34
+	for i in n:
+		var a := TAU * (i + 0.5) / n
+		if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.2:
+			continue   # gate facing the start
+		var x := cos(a) * r; var z := sin(a) * r
+		var mi := MeshInstance3D.new()
+		var b := BoxMesh.new(); b.size = Vector3(r * TAU / n, 0.9, 0.12)
+		mi.mesh = b
+		mi.material_override = wood
+		mi.position = Vector3(x, height_at(x, z) + 0.6, z)
+		mi.rotation = Vector3(0, -a + PI / 2, randf_range(-0.05, 0.05))
+		add_child(mi)
+		var post := MeshInstance3D.new()
+		var pb := BoxMesh.new(); pb.size = Vector3(0.18, 1.3, 0.18)
+		post.mesh = pb
+		post.material_override = wood
+		post.position = Vector3(cos(TAU * i / n) * r, height_at(x, z) + 0.6, sin(TAU * i / n) * r)
+		add_child(post)
+
+
 func _camp() -> void:
 	var y := height_at(0, 0)
 	var fire := Campfire.new()
@@ -638,8 +706,9 @@ func ray_talk() -> Array:
 		1:
 			return [["Ray: Gas station's north-west, past the clearing. Go get Mina."], func(): pass]
 		2:
-			return [["Ray: Those parts are in the horde spots - the Clearing and the Overpass.",
-				"Ray: Clear 'em out and grab what drops. Bring me two."], func(): _check_parts()]
+			return [["Ray: One part's in the crashed news van, just north of camp.",
+				"Ray: The other's in the ranger shack up past the highway, north-east. Watch for the big one there.",
+				"Ray: Inside the fence you're safe - they won't come in. Out there, aim for the head."], func(): _check_parts()]
 		3:
 			return [["Ray: That's them! Hold on..."], func(): _finish()]
 	return [["Ray: Rescue's coming. We hold this camp till then. You did good, kid."], func(): pass]
@@ -649,7 +718,7 @@ func _set_quest(q: int) -> void:
 	quest = q
 	match q:
 		1: Game.toast.emit("NEW GOAL: Find Mina at the gas station (north-west)")
-		2: Game.toast.emit("NEW GOAL: Get 2 radio parts from the horde spots")
+		2: Game.toast.emit("NEW GOAL: Find 2 radio parts (news van + ranger shack)")
 		3: Game.toast.emit("GOAL: Bring the radio parts back to Ray")
 
 
@@ -669,7 +738,7 @@ func objective() -> String:
 	match quest:
 		0: return "Talk to Ray"
 		1: return "Find Mina at the gas station (north-west)"
-		2: return "Radio parts: %d / 2  (clear the horde spots)" % mini(Game.count("part"), 2)
+		2: return "Radio parts: %d / 2  (news van N, ranger shack NE)" % mini(Game.count("part"), 2)
 		3: return "Bring the parts to Ray"
 	return "Hold the camp until rescue"
 

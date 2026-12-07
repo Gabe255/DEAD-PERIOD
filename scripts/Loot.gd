@@ -28,6 +28,11 @@ func _ready() -> void:
 		_box(Vector3(0.94, 0.08, 0.64), Vector3(0, 0.5, 0), Color("4a5a34"))
 		_box(Vector3(0.2, 0.2, 0.02), Vector3(0, 0.3, -0.31), Color("e8e0c8"))    # label
 		rotation.y = randf() * TAU
+	elif kind == "part":
+		_box(Vector3(0.4, 0.26, 0.3), Vector3(0, 0.5, 0), Color("3a3a40"))       # radio part: a little box
+		_box(Vector3(0.3, 0.04, 0.2), Vector3(0, 0.64, 0), Color("2a8a4a"))      # circuit board
+		_box(Vector3(0.03, 0.36, 0.03), Vector3(0.12, 0.8, 0), Color("c0c0c8"))  # antenna
+		_label("RADIO PART")
 	else:
 		var g := kind.substr(4)
 		var c: Color = {"shotgun": Color("5a3a22"), "ar": Color("2a2c30")}.get(g, Color("333333"))
@@ -36,18 +41,22 @@ func _ready() -> void:
 		_box(Vector3(0.1, 0.22, 0.12), Vector3(0, 0.48, 0.12), Color("222226"))
 		if g == "ar":
 			_box(Vector3(0.08, 0.26, 0.1), Vector3(0, 0.45, -0.1), Color("1a1a1e"))   # magazine
-		var lbl := Label3D.new()
-		lbl.text = Player.GUNS[g]["name"].to_upper()
-		lbl.font_size = 40; lbl.outline_size = 10
-		lbl.modulate = Color("ffe6a0"); lbl.outline_modulate = Color("201008")
-		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lbl.pixel_size = 0.01
-		lbl.position.y = 1.15
-		add_child(lbl)
-		var glow := OmniLight3D.new()
-		glow.light_color = Color("ffd890"); glow.light_energy = 0.8; glow.omni_range = 2.5
-		glow.position.y = 0.8
-		add_child(glow)
+		_label(Player.GUNS[g]["name"].to_upper())
+
+
+func _label(text: String) -> void:
+	var lbl := Label3D.new()
+	lbl.text = text
+	lbl.font_size = 40; lbl.outline_size = 10
+	lbl.modulate = Color("ffe6a0"); lbl.outline_modulate = Color("201008")
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.pixel_size = 0.01
+	lbl.position.y = 1.15
+	add_child(lbl)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("ffd890"); glow.light_energy = 0.8; glow.omni_range = 2.5
+	glow.position.y = 0.8
+	add_child(glow)
 
 
 func _box(size: Vector3, pos: Vector3, c: Color) -> void:
@@ -72,6 +81,8 @@ func prompt() -> String:
 		return ""
 	if kind == "box":
 		return "E  Open supply box"
+	if kind == "part":
+		return "E  Take the radio part"
 	return "E  Pick up " + Player.GUNS[kind.substr(4)]["name"]
 
 
@@ -94,6 +105,10 @@ func interact(p: Node) -> void:
 		tw.tween_property(_mesh, "scale", Vector3(1.1, 0.2, 1.1), 0.25)
 		tw.tween_interval(20.0)
 		tw.tween_callback(queue_free)
+	elif kind == "part":
+		Game.add_item("part", 1)
+		Sfx.play("pickup", global_position)
+		queue_free()
 	else:
 		p.give_gun(kind.substr(4))
 		queue_free()

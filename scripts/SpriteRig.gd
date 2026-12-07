@@ -23,9 +23,9 @@ const CHARS := {
 	"mite": {"single": "enemies/skitter_mite.png", "h": 0.62},
 	"spitter": {"single": "enemies/spitter.png", "h": 1.7},
 	"bella": {"tres": "bella/bella_frames.tres", "h": 0.78},
-	"z_walker": {"single": "zombies/z_walker.png", "h": 1.85},
-	"z_runner": {"single": "zombies/z_runner.png", "h": 1.8},
-	"z_tank": {"single": "zombies/z_tank.png", "h": 2.6},
+	"z_walker": {"strip": "zombies/walker", "fw": 100, "h": 1.85, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10}},
+	"z_runner": {"strip": "zombies/runner", "fw": 100, "h": 1.8, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10}},
+	"z_tank": {"strip": "zombies/tank", "fw": 100, "h": 2.4, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10}},
 }
 
 static var _cache := {}        # id -> [SpriteFrames, pixel_size, feet_y]
@@ -245,7 +245,9 @@ func _process(delta: float) -> void:
 		elif d < -0.15:
 			_right = false
 		spr.flip_h = not _right
-		if single and (id in ["husk", "brute", "mite", "spitter"] or id.begins_with("z_")):
+		if id.begins_with("z_"):
+			spr.flip_h = false    # zombies are drawn facing you
+		elif single and id in ["husk", "brute", "mite", "spitter"]:
 			spr.flip_h = _right   # enemy art is drawn facing left
 	# lying down (crew knocked out)
 	var down := absf(rotation.x) > 0.6
