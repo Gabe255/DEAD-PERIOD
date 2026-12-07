@@ -312,8 +312,7 @@ func loading(on: bool, chapter := "") -> void:
 		logo.texture = load("res://assets/ui/logo.png")
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.anchor_left = 1; logo.anchor_right = 1; logo.anchor_top = 1; logo.anchor_bottom = 1
-		logo.offset_left = -300; logo.offset_right = -40; logo.offset_top = -200; logo.offset_bottom = -64
+		logo.offset_left = 44; logo.offset_right = 324; logo.offset_top = 38; logo.offset_bottom = 186   # up in the sky of the big panel
 		bg.add_child(logo)
 		var h := Label.new()
 		h.text = "LOADING..."
