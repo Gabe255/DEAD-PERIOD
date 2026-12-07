@@ -72,6 +72,12 @@ var _los_t := 0.0
 var alert := 0.0            # 0..1: how sure it is something's there. 1 = it's coming for you
 var _heard := Vector3.ZERO
 var _lost_t := 0.0
+# memory: where it last lost you (and the closet, if it has a hunch) - it comes back to check
+var _memory := Vector3.INF
+var _memory_t := 0.0
+var _memory_age := 0.0
+var _closet: Node3D = null
+var _closet_sure := false
 var _distract_t := 0.0   # busy staring at where the bottle smashed
 var _corpse_t := 0.0      # > 0 while the body's fresh enough to use as a disguise
 var _mark: Label3D
@@ -131,6 +137,87 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 		_alarmed()
 
 
+## Keep the spot it lost you in; it wanders back to check every so often for a few minutes.
+func _remember(at: Vector3) -> void:
+	_memory = at
+	_memory_age = 0.0
+	_memory_t = randf_range(20.0, 35.0)
+
+
+func _recall(delta: float) -> void:
+	if _memory == Vector3.INF:
+		return
+	_memory_age += delta
+	_memory_t -= delta
+	if _memory_age > 240.0:
+		_memory = Vector3.INF   # forgot
+		_closet = null
+		return
+	if _memory_t <= 0.0:
+		_memory_t = randf_range(30.0, 50.0)
+		if global_position.distance_to(_memory) < 60.0:
+			_heard = _memory + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5))
+			alert = maxf(alert, 0.3)
+			set_ai("search")
+
+
+## You hid in a closet while it was after you. Sure = it watched you get in.
+func suspect_closet(spot: Node3D, sure: bool) -> void:
+	_closet = spot
+	_closet_sure = sure
+	_remember(spot.global_position)
+	if sure:
+		_heard = spot.global_position
+		alert = 0.9
+		set_ai("search")
+
+
+## Standing at the closet it suspects: maybe it yanks the doors open.
+func _check_closet() -> void:
+	if _closet == null or not is_instance_valid(_closet) or _state_t < 2.5:
+		return
+	if global_position.distance_to(_closet.global_position) > 1.8:
+		return
+	var p := _me()
+	var spot := _closet
+	_closet = null
+	var chance := 0.85 if _closet_sure else 0.3
+	if p and p.hidden_in == spot and randf() < chance:
+		Sfx.play("creak", global_position, 2.0)
+		Game.toast.emit("It tore the closet open!")
+		p.leave_hiding()
+		_alarmed()
+	else:
+		Sfx.play("creak", spot.global_position, -4.0)   # rattles the doors, finds nothing
+
+
+## Bodies left lying around give you away: one that spots a body goes to look, edgy.
+var _scan_t := randf()
+func _body_scan(delta: float) -> void:
+	_scan_t -= delta
+	if _scan_t > 0.0:
+		return
+	_scan_t = 1.0
+	var f := facing_vec()
+	for c in get_tree().get_nodes_in_group("corpses"):
+		if c == self or c.get_meta("found", false):
+			continue
+		var to: Vector3 = c.global_position - global_position; to.y = 0
+		if to.length() > 11.0 or f.dot(to.normalized()) < 0.2:
+			continue
+		if not Sight.clear(self, global_position + Vector3(0, 1.5, 0), c.global_position + Vector3(0, 0.3, 0)):
+			continue
+		c.set_meta("found", true)
+		distract(c.global_position)
+		alert = 0.75
+		if not Game.raid.is_empty():
+			Game.raid["found"] = int(Game.raid.get("found", 0)) + 1
+		var me := _me()
+		if me and me.global_position.distance_to(global_position) < 35.0:
+			Game.toast.emit("A zombie found a body - it's on edge now. Crouch + E drags bodies out of sight.")
+		return
+
+
 func _alarmed() -> void:
 	alert = 1.0
 	set_ai("chase")
@@ -146,6 +233,18 @@ func distract(at: Vector3) -> void:
 	set_ai("search")
 	_state_t = 0.0
 	_distract_t = 7.0
+
+
+## Something it can't ignore (firecrackers): even a zombie after you turns to look.
+func lure(at: Vector3) -> void:
+	if dead or kind == "tank":
+		return
+	_heard = at + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5))
+	alert = 0.8
+	_lost_t = 0.0
+	set_ai("search")
+	_state_t = 0.0
+	_distract_t = 6.0
 
 
 ## Something loud over there (a gunshot, an alarm).
@@ -174,6 +273,8 @@ func set_ai(s: String) -> void:
 			b.say("Jordan", ["WHAT WAS THAT?!", "Bro she just called the whole town!", "Oh no. Oh no no no."][randi() % 3])
 		return
 	if s == "chase" and ai in ["idle", "search"] and not dead:
+		if not Game.raid.is_empty():
+			Game.raid["spotted"] = true
 		_mark_t = 1.2
 		alert = 1.0
 		_lost_t = 0.0
@@ -187,6 +288,8 @@ func _me() -> Player:
 
 func prompt() -> String:
 	var me := _me()
+	if dead and me and me.crouched and is_in_group("corpses"):
+		return "E  Drag the body out of sight"
 	if dead and _corpse_t > 0.0 and me and Game.guts < 30.0 and kind != "crawler":
 		return "E  Smear its guts on you (zombies ignore you)"
 	if dead or kind == "tank" or not ai in ["idle", "search"] or me == null:
@@ -200,6 +303,15 @@ func prompt() -> String:
 
 func interact(p: Node) -> void:
 	if dead:
+		if p.get("crouched") and is_in_group("corpses") and p.has_method("begin_act"):
+			p.begin_act("grab", 1.4, func():
+				remove_from_group("corpses")
+				Sfx.play("drawer", global_position, -8.0)
+				Game.stat("hidden", 1)
+				var tw := create_tween()
+				tw.tween_property(self, "position:y", position.y - 1.0, 0.8)
+				tw.tween_callback(queue_free))
+			return
 		if _corpse_t > 0.0 and p.has_method("begin_act"):
 			p.begin_act("grab", 1.1, func():
 				Game.guts = 150.0
@@ -258,6 +370,8 @@ func _think(delta: float) -> void:
 		Sfx.play("groan%d" % (randi() % 3), global_position, -10.0 if kind != "tank" else -4.0)
 	match ai:
 		"idle":
+			_recall(delta)
+			_body_scan(delta)
 			_wander_t -= delta
 			if _wander_t <= 0.0:
 				_wander_t = randf_range(2.0, 5.0)
@@ -275,6 +389,7 @@ func _think(delta: float) -> void:
 			else:
 				move_dir(Vector3.ZERO, 0, 8.0, delta)
 				_yaw += sin(_state_t * 1.3) * delta * 1.5
+				_check_closet()
 				if _state_t > 12.0:
 					set_ai("idle")
 			_notice(delta, dist, 1.6)
@@ -300,6 +415,7 @@ func _think(delta: float) -> void:
 				set_ai("idle")
 			elif _lost_t > 5.0 and not horde:   # lost you: go look where it saw you last
 				alert = 0.6
+				_remember(_heard)
 				set_ai("search")
 			elif _player_safe():
 				# stop at the fence line; walk back out if already inside
@@ -430,6 +546,7 @@ func _die() -> void:
 	if _bar:
 		_bar.visible = false
 	_corpse_t = 1.0
+	add_to_group("corpses")
 	var tw := create_tween()
 	tw.tween_interval(24.0)
 	tw.tween_property(self, "position:y", position.y - 0.6, 1.5)

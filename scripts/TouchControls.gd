@@ -33,6 +33,7 @@ func _ready() -> void:
 		["sprint", "RUN", Vector2(1, 1), Vector2(-52, -265), 38.0],      # right thumb, with everything else
 		["crouch", "CROUCH", Vector2(1, 1), Vector2(-415, -85), 40.0],
 		["pause", "II", Vector2(0.5, 0), Vector2(0, 46), 28.0],
+		["bag", "BAG", Vector2(0.5, 0), Vector2(-74, 46), 28.0],
 		["flashlight", "LIGHT", Vector2(0.5, 0), Vector2(74, 46), 28.0],   # small, up top, only when it's dark
 		["swap", "SWAP", Vector2(1, 0), Vector2(-60, 250), 34.0],
 		["bella", "BELLA", Vector2(1, 0), Vector2(-145, 250), 34.0],
@@ -72,7 +73,7 @@ func _visible_button(b: Array) -> bool:
 			return ph == null or not ph.get("holstered")
 		"throw":
 			var pt: Node = get_tree().get_first_node_in_group("player")
-			return pt != null and pt.get("holstered") and Game.count("bottle") + Game.count("rock") > 0
+			return pt != null and pt.get("holstered") and Game.THROWABLES.any(func(t): return Game.count(t) > 0)
 		"flashlight":
 			var pf: Node = get_tree().get_first_node_in_group("player")
 			var st: Node = pf.get("stealth") if pf else null
@@ -165,6 +166,11 @@ func _input(e: InputEvent) -> void:
 				Input.action_release("sprint")
 		else:
 			Input.action_press(role)
+			if role in ["pause", "bag"]:   # menus listen in _input, which action_press never reaches
+				var ev := InputEventAction.new()
+				ev.action = role
+				ev.pressed = true
+				Input.parse_input_event(ev)
 		_fingers[_next_slot] = {"idx": e.index, "pos": e.position, "role": role}
 		_next_slot += 1
 	elif e is InputEventScreenTouch:

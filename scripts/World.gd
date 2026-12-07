@@ -87,6 +87,7 @@ func _ready() -> void:
 	music.finished.connect(music.play)
 	music.play()
 	add_child(load("res://scripts/PauseMenu.gd").new())
+	add_child(load("res://scripts/Backpack.gd").new())
 	add_child(load("res://scripts/TouchControls.gd").new())
 	var hud: Node = load("res://scripts/HUD.gd").new()
 	hud.player = player
@@ -150,6 +151,7 @@ func _ready() -> void:
 			Game.days_best = d - 1
 			Game.save_progress()
 		Game.stat("days", 1)
+		Game.journal_day(d - 1)
 		Game.toast.emit("Survived day %d   (best: %d)" % [d - 1, Game.days_best]))
 	Game.inventory["ammo"] = 24
 	Game.inventory["fruit"] = 1
@@ -838,12 +840,15 @@ func _process(delta: float) -> void:
 		Game.night = 1.0 if daynight.is_night() else (0.5 if daynight.f >= daynight.DUSK else 0.0)
 		var p := player.global_position
 		var inside := false
+		var in_h: Node = null
 		for h in get_tree().get_nodes_in_group("houses"):
 			var lp: Vector3 = h.to_local(p)
 			if absf(lp.x) < h.W * 0.5 and absf(lp.z) < h.D * 0.5 and lp.y < 3.0:
 				inside = true
+				in_h = h
 				break
 		Game.indoors = inside
+		_raid_tick(in_h)
 		var warm := false
 		for c in get_tree().get_nodes_in_group("campfires"):
 			if c.global_position.distance_to(p) < 6.0:
@@ -1126,7 +1131,38 @@ func _arrive_camp() -> void:
 		var sp: Vector2 = spots[i % spots.size()]
 		sv.global_position = Vector3(sp.x, height_at(sp.x, sp.y), sp.y)
 
+## Ghost rating: how clean was that house? Graded when you walk back out.
+var _raid_h: Node = null
+func _raid_tick(h: Node) -> void:
+	if h == _raid_h:
+		return
+	if _raid_h and is_instance_valid(_raid_h) and not Game.raid.is_empty():
+		var r := Game.raid
+		var secs := Time.get_ticks_msec() / 1000.0 - float(r["t"])
+		if secs > 6.0 and int(Game.stats.get("looted", 0)) > int(r["loot0"]):
+			var g := "GHOST"
+			var why := "nobody saw you"
+			if r.get("alarm", false) or (r.get("spotted", false) and int(r.get("kills", 0)) > 1):
+				g = "LOUD"; why = "the whole block heard that"
+			elif r.get("spotted", false):
+				g = "SEEN"; why = "something spotted you"
+			elif int(r.get("found", 0)) > 0 or int(r.get("kills", 0)) > 0:
+				g = "QUIET"; why = "clean, but you left a trace"
+			var stars: String = {"GHOST": "***", "QUIET": "**-", "SEEN": "*--", "LOUD": "---"}[g]
+			Game.toast.emit("HOUSE CLEARED  %s  %s - %s" % [stars, g, why])
+			if g == "GHOST":
+				Game.stat("ghost_houses", 1)
+			var best: String = _raid_h.get_meta("grade", "")
+			if best == "" or ["LOUD", "SEEN", "QUIET", "GHOST"].find(g) > ["LOUD", "SEEN", "QUIET", "GHOST"].find(best):
+				_raid_h.set_meta("grade", g)
+			Game.journal_note("Raided a house on %s: %s." % [str(_raid_h.get("street_name")) if _raid_h.get("street_name") else "the block", g.to_lower()])
+	_raid_h = h
+	Game.raid = {} if h == null else {"t": Time.get_ticks_msec() / 1000.0, "loot0": int(Game.stats.get("looted", 0)), "kills": 0}
+
+
 func zombie_killed(_z: Node) -> void:
+	if not Game.raid.is_empty():
+		Game.raid["kills"] = int(Game.raid.get("kills", 0)) + 1
 	kills += 1
 	Game.stat("kills", 1)
 	if banter:

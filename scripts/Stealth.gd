@@ -46,9 +46,16 @@ func _physics_process(delta: float) -> void:
 # ---- throwables -----------------------------------------------------------------------------
 ## Toss a bottle or rock. Where it lands, zombies go look - and stop looking at you.
 func throw() -> void:
-	var k := "bottle" if Game.count("bottle") > 0 else ("rock" if Game.count("rock") > 0 else "")
+	var k := ""
+	if Game.throw_pick != "" and Game.count(Game.throw_pick) > 0:
+		k = Game.throw_pick
+	else:
+		for t in Game.THROWABLES:
+			if Game.count(t) > 0:
+				k = t
+				break
 	if k == "":
-		Game.toast.emit("Nothing to throw - look for bottles and rocks")
+		Game.toast.emit("Nothing to throw - look for bottles, rocks, firecrackers, smoke cans")
 		return
 	Game.add_item(k, -1)
 	var b := RigidBody3D.new()
@@ -67,6 +74,11 @@ func throw() -> void:
 		mi.mesh = cy
 		m.albedo_color = Color(0.25, 0.55, 0.3)
 		m.roughness = 0.2
+	elif k == "firecracker" or k == "smoke":
+		var cy2 := CylinderMesh.new(); cy2.top_radius = 0.035 if k == "smoke" else 0.02; cy2.bottom_radius = cy2.top_radius
+		cy2.height = 0.16 if k == "smoke" else 0.14
+		mi.mesh = cy2
+		m.albedo_color = Color("d83a2a") if k == "firecracker" else Color("8a8e90")
 	else:
 		var sp := SphereMesh.new(); sp.radius = 0.07; sp.height = 0.12
 		mi.mesh = sp
@@ -87,6 +99,12 @@ func throw() -> void:
 			return
 		landed[0] = true
 		var at := b.global_position
+		if k == "firecracker":
+			_firecracker(b)
+			return
+		if k == "smoke":
+			_smoke(b)
+			return
 		Sfx.play("bottle_smash" if k == "bottle" else "rock_thud", at, 4.0 if k == "bottle" else 0.0)
 		if k == "bottle":
 			Fx.burst(b.get_parent(), at, Color(0.4, 0.7, 0.45), 10, 3.0)
@@ -105,6 +123,73 @@ func throw() -> void:
 	var tg := Timer.new(); tg.wait_time = 30.0; tg.one_shot = true; tg.autostart = true
 	b.add_child(tg)
 	tg.timeout.connect(b.queue_free)
+
+
+## A string of firecrackers: a short fuse, then a few seconds of pops. Everything around comes to look,
+## and some of the ones already after you break off too.
+func _firecracker(b: RigidBody3D) -> void:
+	Game.stat("thrown", 1)
+	Sfx.play("click", b.global_position, -4.0)
+	var pops := [0]
+	var t := Timer.new(); t.wait_time = 1.2; t.autostart = true
+	b.add_child(t)
+	t.timeout.connect(func():
+		t.wait_time = randf_range(0.18, 0.45)
+		var at := b.global_position
+		Sfx.play("pop", at, 6.0)
+		Fx.burst(b.get_parent(), at + Vector3(0, 0.1, 0), Color("ffd060"), 6, 4.0)
+		for z in get_tree().get_nodes_in_group("enemies"):
+			if z.get("dead") or z.global_position.distance_to(at) > 32.0:
+				continue
+			if z.get("ai") == "chase":
+				if pops[0] == 0 and randf() < 0.5 and z.has_method("lure"):
+					z.lure(at)
+			elif z.has_method("lure"):
+				z.lure(at)
+		pops[0] += 1
+		if pops[0] >= 9:
+			t.stop()
+			b.queue_free())
+
+
+## A smoke can: a thick cloud nobody can see through for a while.
+func _smoke(b: RigidBody3D) -> void:
+	Game.stat("thrown", 1)
+	var at := b.global_position
+	Sfx.play("hiss", at, -2.0)
+	var cloud := Node3D.new()
+	cloud.add_to_group("smoke")
+	cloud.set_meta("r", 3.6)
+	b.get_parent().add_child(cloud)
+	cloud.global_position = at + Vector3(0, 0.6, 0)
+	var pt := CPUParticles3D.new()
+	var qm := QuadMesh.new(); qm.size = Vector2(1.6, 1.6)
+	var mm := StandardMaterial3D.new()
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.vertex_color_use_as_albedo = true
+	qm.material = mm
+	pt.mesh = qm
+	pt.amount = 40 if Game.low_spec else 70
+	pt.lifetime = 3.5
+	pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	pt.emission_sphere_radius = 1.6
+	pt.direction = Vector3.UP; pt.spread = 80.0
+	pt.initial_velocity_min = 0.2; pt.initial_velocity_max = 0.7
+	pt.gravity = Vector3(0, 0.12, 0)
+	pt.scale_amount_min = 1.2; pt.scale_amount_max = 2.6
+	pt.color = Color(0.78, 0.8, 0.82, 0.55)
+	cloud.add_child(pt)
+	b.queue_free()
+	var life := Timer.new(); life.wait_time = 11.0; life.one_shot = true; life.autostart = true
+	cloud.add_child(life)
+	life.timeout.connect(func():
+		cloud.remove_from_group("smoke")
+		pt.emitting = false
+		var gone := Timer.new(); gone.wait_time = 3.6; gone.one_shot = true; gone.autostart = true
+		cloud.add_child(gone)
+		gone.timeout.connect(cloud.queue_free))
 
 
 ## Every zombie in range that isn't already chasing goes to check out `at`.

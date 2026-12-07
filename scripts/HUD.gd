@@ -237,6 +237,7 @@ func _draw_hud() -> void:
 			var dy := fmod(Time.get_ticks_msec() * 0.03 + i * 7.0, 20.0)
 			_bars.draw_circle(Vector2(bx + i * 9.0, y + 4 + dy), 3.5, Color(0.85, 0.05, 0.08, 1.0 - dy / 20.0))
 		_bars.draw_string(ThemeDB.fallback_font, Vector2(bx + 30, y + 16), "BLEEDING", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.25, 0.25, 0.6 + 0.4 * pulse))
+	_noise_meter()
 	# lock-on reticle
 	if player and player.lock_target and is_instance_valid(player.lock_target):
 		var cam := _bars.get_viewport().get_camera_3d()
@@ -250,6 +251,51 @@ func _draw_hud() -> void:
 				var dir: Vector2 = Vector2(cos(ang), sin(ang))
 				_bars.draw_line(p + dir * r, p + dir * (r + 10.0), Color("ff6ad5"), 3.0)
 			_bars.draw_arc(p, r, 0, TAU, 24, Color(1, 0.4, 0.8, 0.6), 2.0)
+
+
+## Stealth readout around the crosshair: sound bars under it (how far you can be heard),
+## and an eye over it that fills as the most suspicious zombie nearby gets closer to spotting you.
+func _noise_meter() -> void:
+	if player == null or Game.calm or Game.cutscene:
+		return
+	var c := _bars.get_viewport_rect().size * 0.5
+	var lvl := clampf(float(player.noise) / 16.0, 0.0, 1.0)
+	if player.hidden_in:
+		lvl = 0.0
+	var lit := int(ceil(lvl * 5.0))
+	for i in 5:
+		var h := 5.0 + i * 3.0
+		var col := Color(1, 1, 1, 0.18)
+		if i < lit:
+			col = Color("7be05a").lerp(Color("ff4a3a"), i / 4.0)
+			col.a = 0.85
+		_bars.draw_rect(Rect2(c.x - 22 + i * 9, c.y + 44 - h, 6, h), col)
+	var watch := 0.0
+	var hunted := false
+	for z in get_tree().get_nodes_in_group("enemies"):
+		if z.get("dead") or z.global_position.distance_squared_to(player.global_position) > 900.0:
+			continue
+		var a: float = z.get("alert") if z.get("alert") != null else 0.0
+		watch = maxf(watch, a)
+		if z.get("ai") == "chase" and z.get("player") == player:
+			hunted = true
+	if hunted:
+		watch = 1.0
+	if watch > 0.04:
+		var e := Vector2(c.x, c.y - 40)
+		var col := Color("ffd040").lerp(Color("ff3030"), watch)
+		var pts := PackedVector2Array()
+		for i in 13:
+			var t := PI * i / 12.0
+			pts.append(e + Vector2(-cos(t) * 16, -sin(t) * 7))
+		for i in range(1, 12):
+			var t := PI * i / 12.0
+			pts.append(e + Vector2(cos(t) * 16, sin(t) * 7))
+		_bars.draw_colored_polygon(pts, Color(0, 0, 0, 0.45))
+		_bars.draw_polyline(pts + PackedVector2Array([pts[0]]), col, 2.0)
+		_bars.draw_circle(e, 2.0 + 4.0 * watch, col)
+		if hunted:
+			_bars.draw_string(ThemeDB.fallback_font, e + Vector2(22, 6), "SPOTTED", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
 
 
 # ---- dialogue -------------------------------------------------------------------------------

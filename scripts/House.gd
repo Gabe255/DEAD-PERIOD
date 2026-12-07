@@ -23,6 +23,10 @@ var barricaded := false
 var _door_xf: Transform3D
 var _boards: Node3D
 var owner_name := ""    # a camp survivor's old house: their family photo is inside
+var powered := false     # still on the grid: lit windows and an armed alarm, until you flip the breaker
+var _alarm_armed := false
+var _glow: Array = []
+var _alarm_p: AudioStreamPlayer3D
 
 
 func _ready() -> void:
@@ -48,9 +52,13 @@ func _ready() -> void:
 	_piece(body, Vector3(sr, WALL_H, t), Vector3(hx - sr * 0.5, WALL_H * 0.5, hz), _wall_mat.albedo_color, "siding")
 	_piece(body, Vector3(dw, WALL_H - 2.2, t), Vector3(dx, 2.2 + (WALL_H - 2.2) * 0.5, hz), _wall_mat.albedo_color, "siding")
 	_piece(body, Vector3(2.4, 0.2, 1.6), Vector3(dx, 0.1, hz + 0.9), Color("9a9a96"))               # porch step
+	powered = not store and not home and randf() < 0.35
+	_alarm_armed = powered
 	# windows (some boarded up)
 	for wx in ([-2.2] if store else ([-3.6, 0.2] if home else [-2.6, 2.6])):
-		_piece(null, Vector3(1.3, 1.0, 0.06), Vector3(wx, 1.6, hz + 0.11), Color("3a4a62"))
+		var pane := _piece(null, Vector3(1.3, 1.0, 0.06), Vector3(wx, 1.6, hz + 0.11), Color("3a4a62"))
+		if powered:
+			_glow.append(pane)
 		if randf() < 0.5:
 			_piece(null, Vector3(1.5, 0.16, 0.08), Vector3(wx, 1.6, hz + 0.15), Color("7a5a3a"))
 	_piece(null, Vector3(0.06, 1.0, 1.3), Vector3(-hx - 0.11, 1.6, 0), Color("3a4a62"))
@@ -69,6 +77,8 @@ func _ready() -> void:
 		_gable_roof()
 		_piece(body, Vector3(W, 0.12, D), Vector3(0, WALL_H, 0), Color("d8d0c0"))    # ceiling
 	_make_door(dw, hz)
+	if powered:
+		_power_on(hx)
 	if store:
 		# shelves + counter
 		for sx in [-2.0, 0.4]:
@@ -160,6 +170,7 @@ func open_door() -> void:
 func swing_open() -> void:
 	Sfx.play("creak", door.global_position, -8.0)
 	open_door()
+	_trip_alarm()
 	if _boards:
 		_boards.queue_free()
 		_boards = null
@@ -218,6 +229,7 @@ func kick_in(by: Node, shot := false) -> void:
 		return
 	broken = true
 	wrecked = true
+	_trip_alarm()
 	door.transform = _door_xf
 	Sfx.play("door_kick", door.global_position, 2.0)
 	if shot:
@@ -464,3 +476,62 @@ func _cat_bolt(at: Vector3) -> void:
 			lines.append(["Mina", "Cat: one. Elijah: zero."])
 		var l: Array = lines[randi() % lines.size()]
 		b.say(l[0], l[1])
+
+
+# ---- power: lit windows, a house alarm, and the breaker box that shuts it all off ------------
+func _power_on(hx: float) -> void:
+	for pane in _glow:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("ffd890"); m.emission_enabled = true
+		m.emission = Color("ffc870"); m.emission_energy_multiplier = 1.4
+		pane.material_override = m
+	var box := _piece(null, Vector3(0.45, 0.6, 0.14), Vector3(hx + 0.17, 1.3, -1.6), Color("6a7078"))   # breaker box
+	_piece(null, Vector3(0.08, 0.08, 0.04), Vector3(hx + 0.25, 1.45, -1.6), Color("40e060"))       # little green "on" light
+	var u := Usable.new()
+	u.text = "E  Flip the breaker (kill the power + the house alarm)"
+	u.position = box.position
+	u.on_use = func():
+		cut_power()
+		u.enabled = false
+	add_child(u)
+
+
+func cut_power() -> void:
+	if not powered:
+		return
+	powered = false
+	_alarm_armed = false
+	Sfx.play("click", global_position, 0.0)
+	Sfx.play("alarm_die", global_position, -10.0)
+	for pane in _glow:
+		pane.material_override = null
+	Game.toast.emit("Power's off. The alarm won't go now.")
+	Game.stat("breakers", 1)
+
+
+func _trip_alarm() -> void:
+	if not _alarm_armed:
+		return
+	_alarm_armed = false
+	if not Game.raid.is_empty():
+		Game.raid["alarm"] = true
+	Game.toast.emit("HOUSE ALARM! Should've flipped the breaker first.")
+	_alarm_p = AudioStreamPlayer3D.new()
+	_alarm_p.stream = Sfx.looped("car_alarm")
+	_alarm_p.pitch_scale = 1.3
+	_alarm_p.max_distance = 70.0
+	_alarm_p.volume_db = 4.0
+	add_child(_alarm_p)
+	_alarm_p.position = Vector3(0, WALL_H, D * 0.5)
+	_alarm_p.play()
+	var at := global_position
+	for z in get_tree().get_nodes_in_group("enemies"):
+		if z.has_method("hear") and z.global_position.distance_to(at) < 35.0:
+			z.hear(at, 1.0)
+	var bt = get_tree().current_scene.get("banter")
+	if bt:
+		bt.react("alarm")
+	Game.push_style(0.15)
+	get_tree().create_timer(9.0).timeout.connect(func():
+		if is_instance_valid(_alarm_p):
+			_alarm_p.queue_free())

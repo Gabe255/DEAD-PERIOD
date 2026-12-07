@@ -45,7 +45,40 @@ var _hitstop_until := 0
 
 const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "berries": "Berries", "wood": "Wood", "fiber": "Cloth",
 	"stone": "Stone", "meat": "Raw meat", "cooked": "Cooked meat", "bandage": "Bandage",
-	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo"}
+	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo",
+	"firecracker": "Firecrackers", "smoke": "Smoke can"}
+const THROWABLES := ["bottle", "rock", "firecracker", "smoke"]
+var raid := {}   # the house you're in right now: was it clean? (ghost rating)
+var throw_pick := ""   # chosen in the backpack; empty = whatever you've got
+var journal: Array = []   # Elijah's notebook: "Day 2 - ..." lines, newest last
+var _day_mark := {}       # stats at the start of the day, for the journal's end-of-day line
+
+
+func cur_day() -> int:
+	var w := get_tree().current_scene if get_tree() else null
+	var dn = w.get("daynight") if w else null
+	return int(dn.day) if dn else 1
+
+
+func journal_note(t: String) -> void:
+	var line := "Day %d - %s" % [cur_day(), t]
+	if journal.is_empty() or journal[-1] != line:
+		journal.append(line)
+	if journal.size() > 80:
+		journal.pop_front()
+
+
+## Written at dawn: a quick look back at yesterday, the way Elijah would put it.
+func journal_day(d: int) -> void:
+	var k := int(stats.get("kills", 0)) - int(_day_mark.get("kills", 0))
+	var l := int(stats.get("looted", 0)) - int(_day_mark.get("looted", 0))
+	var g := int(stats.get("ghost_houses", 0)) - int(_day_mark.get("ghost_houses", 0))
+	var mood: String = ["Still here.", "Made it through another one.", "Bella slept on my feet all night.", "Jordan snored like a chainsaw.", "Didn't sleep much."][randi() % 5]
+	var line := "Day %d - %s %d of them down, grabbed %d things" % [d, mood, k, l]
+	if g > 0:
+		line += ", %d %s nobody even knew I was in" % [g, "house" if g == 1 else "houses"]
+	journal.append(line + ".")
+	_day_mark = stats.duplicate()
 const WEAPONS := ["Pistol"]
 ## id -> [label, cost {item: n}, what it does]
 const RECIPES := {
@@ -142,6 +175,7 @@ func _bind_inputs() -> void:
 		"place_spikes": [["k", KEY_B], ["j", JOY_BUTTON_BACK]],
 		"place_fire": [["k", KEY_H]],
 		"throw": [["k", KEY_Z]],
+		"bag": [["k", KEY_I], ["k", KEY_J]],
 		"flashlight": [["k", KEY_L], ["j", JOY_BUTTON_TOUCHPAD]],
 		"pause": [["k", KEY_ESCAPE], ["k", KEY_P], ["j", JOY_BUTTON_START]],
 		# kept so menus / dialogue that listen for them still work
@@ -357,6 +391,10 @@ func push_style(v: float) -> void:
 
 ## Fresh start (from the title screen).
 func new_game() -> void:
+	journal = ["Day 1 - Last day of school. Then everything happened. Writing this down so I remember."]
+	_day_mark = {}
+	throw_pick = ""
+	raid = {}
 	calm = false
 	cutscene = false
 	hp = max_hp

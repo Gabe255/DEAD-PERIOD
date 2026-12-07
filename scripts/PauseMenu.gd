@@ -114,6 +114,14 @@ func _build() -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			get_tree().change_scene_to_file("res://scenes/Intro.tscn"))
 		_box.add_child(quit)
+		var bag := Button.new()
+		bag.text = "Backpack + journal"
+		bag.add_theme_font_size_override("font_size", 20)
+		bag.pressed.connect(func():
+			close()
+			var bp = get_tree().get_first_node_in_group("backpack")
+			if bp: bp.open())
+		_box.add_child(bag)
 	_title("Difficulty", 22)
 	var diff := OptionButton.new()
 	for d in ["Easy - zombies hit softer, more loot", "Normal", "Hard - harder hits, less loot, body warmth matters"]:

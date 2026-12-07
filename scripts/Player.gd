@@ -1026,12 +1026,18 @@ func hide_in(spot: Node3D) -> void:
 	noise = 0.0
 	if stealth.light_on:
 		stealth.toggle_light()
+	var watched := false
 	for z in get_tree().get_nodes_in_group("enemies"):
-		if z.get("ai") == "chase" and z.global_position.distance_to(global_position) < 5.0 and Sight.sees(z, self):
-			return   # it watched you climb in: no fooling it
+		if z.get("ai") == "chase" and z.global_position.distance_to(global_position) < 9.0 and Sight.sees(z, self) and z.has_method("suspect_closet"):
+			z.suspect_closet(spot, true)   # it watched you climb in: it's coming to pull the doors open
+			watched = true
+	if watched:
+		return
 	for z in get_tree().get_nodes_in_group("enemies"):
 		if z.get("ai") == "chase":
-			z.set("_lost_t", 3.5)   # out of sight: it gives up soon
+			z.set("_lost_t", 3.5)   # out of sight: it gives up soon...
+			if z.has_method("suspect_closet") and z.global_position.distance_to(global_position) < 15.0:
+				z.suspect_closet(spot, false)   # ...but it remembers this room
 	Game.stat("hid", 1)
 	var bt = get_tree().current_scene.get("banter")
 	if bt and randf() < 0.3:
