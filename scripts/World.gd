@@ -107,6 +107,7 @@ func _ready() -> void:
 	horde.world = self; horde.dn = daynight
 	add_child(horde)
 	_camp_fence()
+	_supply_crate()
 	for k in CREW_SPOTS:
 		var c := Crew.new()
 		c.id = k
@@ -583,6 +584,72 @@ func _part_spot(a: Dictionary) -> void:
 
 
 ## Low plank fence around camp: inside it you're safe, zombies won't follow you in.
+## Everyone you rescued pulls their weight: Rosa cooks, Mr. Okafor makes bandages, Dev strips scrap,
+## Tyler fills water bottles. It piles up in the crate by Ray until you come grab it.
+const CAMP_JOBS := {"rosa": ["cooked", 1, "Rosa cooked"], "okafor": ["bandage", 1, "Mr. Okafor made"], "dev": ["scrap", 3, "Dev pulled"], "tyler": ["water", 1, "Tyler filled"]}
+var camp_supply := {}
+var _supply_t := 0.0
+var _crate_use: Usable
+
+
+func _supply_crate() -> void:
+	var at := Vector3(-5.5, 0, 4.6)
+	at.y = height_at(at.x, at.z)
+	var crate := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = Vector3(1.1, 0.6, 0.7)
+	crate.mesh = bm
+	var m := StandardMaterial3D.new(); m.albedo_color = Color("8a6a40"); m.roughness = 1.0
+	Tex.apply(m, "planks", 1.4)
+	crate.material_override = m
+	crate.position = at + Vector3(0, 0.3, 0)
+	add_child(crate)
+	var lbl := Label3D.new()
+	lbl.text = "CAMP SUPPLIES"
+	lbl.font_size = 28; lbl.outline_size = 8; lbl.pixel_size = 0.008
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.position = at + Vector3(0, 1.1, 0)
+	add_child(lbl)
+	_crate_use = Usable.new()
+	_crate_use.position = at + Vector3(0, 0.6, 0)
+	_crate_use.text = "Camp supplies: empty for now"
+	_crate_use.on_use = func():
+		if camp_supply.is_empty():
+			Game.toast.emit("Nothing yet - the people you rescue work here and fill this up.")
+			return
+		var parts: Array = []
+		for k in camp_supply:
+			Game.inventory[k] = Game.count(k) + int(camp_supply[k])
+			parts.append("%d %s" % [camp_supply[k], Game.ITEM_NAMES.get(k, k)])
+		Game.toast.emit("Took from the crate: " + ", ".join(parts))
+		Sfx.play("drawer", _crate_use.global_position, -4.0)
+		camp_supply = {}
+		_crate_text()
+	add_child(_crate_use)
+
+
+func _crate_text() -> void:
+	if _crate_use == null:
+		return
+	var n := 0
+	for k in camp_supply:
+		n += int(camp_supply[k])
+	_crate_use.text = ("E  Take camp supplies (%d things)" % n) if n > 0 else "Camp supplies: empty for now"
+
+
+func _camp_work(delta: float) -> void:
+	_supply_t += delta
+	if _supply_t < 75.0:
+		return
+	_supply_t = 0.0
+	for who in Game.saved:
+		var j: Array = CAMP_JOBS.get(who, [])
+		if j.is_empty():
+			continue
+		var cap := 8 if j[0] != "scrap" else 20
+		camp_supply[j[0]] = mini(int(camp_supply.get(j[0], 0)) + int(j[1]), cap)
+	_crate_text()
+
+
 func _camp_fence() -> void:
 	var r := 17.0
 	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("7a5636"); wood.roughness = 1.0
@@ -834,6 +901,7 @@ func _rain_barrel(at: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_story_tick()
+	_camp_work(delta)
 	_env_t -= delta
 	if _env_t <= 0.0 and player:
 		_env_t = 0.3

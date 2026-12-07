@@ -41,6 +41,9 @@ var _tag: Label3D
 
 var _stuck_t := 0.0
 var focus_target: Node3D        # "take that one out" order
+var job := "follow"             # follow / guard (a post on the camp fence) / scavenge (out on a supply run)
+var _job_t := 0.0
+const POSTS := {"jordan": 0.9, "anna": 2.3, "mina": 4.2}   # where on the fence each one stands (angle round camp)
 var _task_pos := Vector3.INF
 var _task_t := 0.0
 var _task_cb: Callable
@@ -102,7 +105,70 @@ func prompt() -> String:
 		return "E  Talk to " + info["name"]
 	if down:
 		return "E  Help %s up" % info["name"]
+	if _in_camp(player.global_position if player else global_position):
+		return "E  Give %s a job  (now: %s)" % [info["name"], {"follow": "with you", "guard": "guarding camp", "scavenge": "out scavenging"}[job]]
 	return ""
+
+
+func _in_camp(p: Vector3) -> bool:
+	var w := get_tree().current_scene
+	return Vector2(p.x, p.z).length() < 17.5 and w and w.get("quest") != null and int(w.get("quest")) >= 0
+
+
+func _give_job() -> void:
+	ChoiceMenu.ask(get_tree(), info["name"], ["Come with me", "Guard the camp - watch the fence", "Go scavenging - back in about 2 minutes", "Never mind"], _job_picked)
+
+
+func _job_picked(i: int) -> void:
+	if i == 0:
+		job = "follow"
+		Game.toast.emit("%s: Right behind you." % info["name"])
+	elif i == 1:
+		job = "guard"
+		var a: float = POSTS.get(id, 1.5)
+		hold_pos = Vector3(cos(a) * 15.5, global_position.y, sin(a) * 15.5)
+		Game.toast.emit("%s: I got the fence. Nothing's getting in." % info["name"])
+	elif i == 2:
+		_leave_scavenging()
+
+
+## Out on a supply run: gone for a while, then walks back in through the gate with whatever they found.
+func _leave_scavenging() -> void:
+	job = "scavenge"
+	_job_t = randf_range(100.0, 140.0)
+	Game.toast.emit("%s heads out to scavenge. Back in a couple minutes." % info["name"])
+	visible = false
+	_hurtbox.collision_layer = 0
+	remove_from_group("allies")
+	target = null
+	Game.journal_note("%s went out on a supply run." % info["name"])
+
+
+func _back_from_scavenging() -> void:
+	job = "follow"
+	visible = true
+	_hurtbox.collision_layer = 8
+	add_to_group("allies")
+	var gate := Vector3(0, 0, 16.0)
+	var w := get_tree().current_scene
+	global_position = Vector3(gate.x, (w.height_at(gate.x, gate.z) if w and w.has_method("height_at") else 0.0) + 0.5, gate.z)
+	velocity = Vector3.ZERO
+	var pool := ["scrap", "scrap", "ammo", "fruit", "water", "bandage", "bottle", "battery", "firecracker", "smoke", "rifle", "shells"]
+	var got := {}
+	for k in randi_range(3, 6):
+		var it: String = pool[randi() % pool.size()]
+		var n := randi_range(4, 10) if it in ["ammo", "scrap"] else 1
+		got[it] = int(got.get(it, 0)) + n
+		Game.inventory[it] = Game.count(it) + n
+	var parts: Array = []
+	for k in got:
+		parts.append("%d %s" % [got[k], Game.ITEM_NAMES.get(k, k)])
+	var hurt := randf() < 0.2
+	if hurt:
+		hp = max_hp * 0.45
+	Game.toast.emit("%s is back%s  +%s" % [info["name"], " - limping, but okay" if hurt else "!", ", ".join(parts)])
+	Game.journal_note("%s came back from a run with %s%s." % [info["name"], ", ".join(parts), " (got hurt)" if hurt else ""])
+	Game.stat("runs", 1)
 
 
 func interact(_p: Node) -> void:
@@ -121,6 +187,8 @@ func interact(_p: Node) -> void:
 			_join()
 	elif down:
 		_get_up(0.6)
+	elif _in_camp(player.global_position if player else global_position):
+		_give_job()
 
 
 ## Already with you when the game starts (the escape from school): no toast, no sound.
@@ -177,6 +245,11 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		player = get_tree().get_first_node_in_group("player") as Player
 		return
+	if job == "scavenge":
+		_job_t -= delta
+		if _job_t <= 0.0:
+			_back_from_scavenging()
+		return
 	if not is_on_floor():
 		velocity.y -= 24.0 * delta
 	var want := Vector3.ZERO
@@ -230,7 +303,7 @@ func _physics_process(delta: float) -> void:
 						cb.call()
 		else:
 			var goal: Vector3 = hold_pos
-			if not Game.crew_hold:
+			if not Game.crew_hold and job != "guard":
 				var f := player.facing_vec()
 				var r := f.cross(Vector3.UP)
 				var s: Vector2 = SLOTS[slot % SLOTS.size()]
@@ -241,9 +314,11 @@ func _physics_process(delta: float) -> void:
 				want = dg.normalized()
 				speed = clampf(dg.length() * 2.0, 2.0, 8.0)
 				_face(dg, delta)
+			elif job == "guard":
+				_face(Vector3(hold_pos.x, 0, hold_pos.z), delta)   # facing out over the fence
 			elif Vector2(dp.x, dp.z).length() > 0.1 and not Game.crew_hold and not (id == "anna" and _idle_t > 9.0):
 				_face(player.facing_vec(), delta)
-			if dp.length() > 40.0 and not Game.crew_hold:
+			if dp.length() > 40.0 and not Game.crew_hold and job != "guard":
 				global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 2.0)
 				velocity = Vector3.ZERO
 	# you crouch, they crouch: everyone sneaks together (unless they're already fighting)
@@ -343,12 +418,12 @@ func _choose_target() -> void:
 	focus_target = null
 	var sneaky := Game.style < -0.35 or Game.guts > 0.0
 	if target and is_instance_valid(target) and not target.dead \
-			and target.global_position.distance_to(player.global_position) < 16.0 and Sight.sees(self, target) \
+			and target.global_position.distance_to(hold_pos if job == "guard" else player.global_position) < (24.0 if job == "guard" else 16.0) and Sight.sees(self, target) \
 			and not (sneaky and not target.get("ai") in ["chase", "windup", "swing", "scream"]):
 		return
 	target = null
-	var range_from := hold_pos if Game.crew_hold else player.global_position
-	var reach := (9.0 if Game.crew_hold else 12.0) * (1.6 if info["role"] == "zapper" else 1.0)
+	var range_from := hold_pos if (Game.crew_hold or job == "guard") else player.global_position
+	var reach := (16.0 if job == "guard" else (9.0 if Game.crew_hold else 12.0)) * (1.6 if info["role"] == "zapper" else 1.0)
 	var best := INF
 	var taken := {}
 	for c in get_tree().get_nodes_in_group("crew"):

@@ -29,7 +29,7 @@ const CHARS := {
 	"mom": {"strip": "people/mom", "fw": 100, "h": 1.68, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
 	"lunch": {"strip": "people/lunch", "fw": 100, "h": 1.7, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
 	"ava": {"strip": "people/ava", "fw": 100, "h": 1.22, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "search": 6}},
-	"ben": {"strip": "people/ben", "fw": 100, "h": 1.05, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "search": 6}},
+	"ben": {"strip": "people/ben", "fw": 100, "h": 0.98, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "search": 6}},
 	"kid2": {"strip": "people/kid2", "fw": 100, "h": 1.72, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
 	"husk": {"single": "enemies/husk.png", "h": 2.05},
 	"brute": {"single": "enemies/brute.png", "h": 2.3},
