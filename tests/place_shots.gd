@@ -136,6 +136,9 @@ func _process(delta: float) -> bool:
 						n.visible = false
 				step = 5; t = 0
 		5:
+			for n in _all(w):   # name tags get switched back on by their owners every frame
+				if n is Label3D:
+					n.visible = false
 			if t > 1.2:
 				var s = shots.pop_front()
 				root.get_viewport().get_texture().get_image().save_png(out + "/" + s[0] + ".png")
