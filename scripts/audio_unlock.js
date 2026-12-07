@@ -45,8 +45,18 @@
   ["touchend", "pointerup", "mousedown", "keydown", "click"].forEach(function (ev) {
     window.addEventListener(ev, unlock, true);
   });
-  // coming back to the tab/app: wake the sound up again
+  // Leaving the game (typing a comment, voice dictation, another app): let go of the phone's audio
+  // so the microphone works. Holding "playback" mode blocks dictation on iPhone ("mic has no sound").
+  // The game keeps running; sound comes back on the next tap.
+  function release() {
+    try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) {}
+    if (silent && !silent.paused) silent.pause();
+    for (var i = 0; i < ctxs.length; i++) if (ctxs[i].state === "running") ctxs[i].suspend();
+  }
+  window.addEventListener("blur", release);
+  window.addEventListener("pagehide", release);
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) for (var i = 0; i < ctxs.length; i++) if (ctxs[i].state === "suspended") ctxs[i].resume();
+    if (document.hidden) release();
+    else for (var i = 0; i < ctxs.length; i++) if (ctxs[i].state === "suspended") ctxs[i].resume();
   });
 })();

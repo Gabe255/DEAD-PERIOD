@@ -14,7 +14,7 @@ config/name="Dead Period"
 config/description="First-person zombie survival shooter."
 run/main_scene="res://scenes/Intro.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://assets/icon/icon.png"
 
 [autoload]
 

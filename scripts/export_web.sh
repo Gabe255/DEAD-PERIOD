@@ -19,4 +19,7 @@ h = h.replace("</title>", "</title>\n<link rel=\"artifact-thumbnail\" href=\"thu
 open(p, "w").write(h)
 PY
 cp web/thumb.jpg build/web/thumb.jpg
+# the zombie icon: browser tab + iPhone home screen
+cp assets/icon/icon_180.png build/web/index.apple-touch-icon.png
+cp assets/icon/icon.png build/web/index.icon.png
 echo "Web build ready in build/web"

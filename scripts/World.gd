@@ -691,6 +691,7 @@ func _police_car(at: Vector2) -> void:
 	_car_box(car, Vector3(1.82, 0.5, 2.0), Vector3(0, 1.45, 0.2), Color("10141c"))
 	_car_box(car, Vector3(0.5, 0.15, 0.3), Vector3(-0.35, 1.78, 0.2), Color("ff2a2a"), 2.0)
 	_car_box(car, Vector3(0.5, 0.15, 0.3), Vector3(0.35, 1.78, 0.2), Color("2a5aff"), 2.0)
+	CarParts.wheels(car, 1.4, 0.95)
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new(); sh.size = Vector3(2.0, 1.6, 4.4)
 	cs.shape = sh; cs.position.y = 0.8
@@ -714,6 +715,7 @@ func _road() -> void:
 		_car_box(car, Vector3(2.0, 0.8, 4.2), Vector3(0, 0.65, 0), col)
 		_car_box(car, Vector3(1.8, 0.65, 2.2), Vector3(0, 1.35, 0.2), col.darkened(0.2))
 		_car_box(car, Vector3(1.82, 0.45, 2.0), Vector3(0, 1.38, 0.2), Color("10141c"))
+		CarParts.wheels(car, 1.35, 0.95)
 		for s in [-1.0, 1.0]:
 			_car_box(car, Vector3(0.3, 0.12, 0.05), Vector3(0.6 * s, 0.75, -2.11), Color("ffe6a0"), 1.5 if randf() < 0.4 else 0.0)
 		var cs := CollisionShape3D.new()
@@ -886,6 +888,7 @@ func _wreck(at: Vector2, rot: float, col: Color, tilt := 0.0) -> StaticBody3D:
 	_car_box(car, Vector3(2.0, 0.8, 4.2), Vector3(0, 0.65, 0), col)
 	_car_box(car, Vector3(1.8, 0.65, 2.2), Vector3(0, 1.35, 0.2), col.darkened(0.2))
 	_car_box(car, Vector3(1.82, 0.45, 2.0), Vector3(0, 1.38, 0.2), Color("10141c"))
+	CarParts.wheels(car, 1.35, 0.95)
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new(); bs.size = Vector3(2.0, 1.8, 4.2)
 	cs.shape = bs; cs.position.y = 0.9
@@ -954,6 +957,16 @@ func _downtown() -> void:
 	# yellow bus crashed into the flagpole, the school cop's car with the door open
 	var bus := _solid(Vector3(2.6, 2.8, 11), Vector3(-46, y + 1.5, MAIN.y + 7.5), Color("e8b020"), "", 0.25)
 	bus.rotation.z = 0.04
+	CarParts.wheels(bus, 3.8, 1.2, 0.52, -0.98, true, 0.34)
+	for side in [-1.0, 1.0]:
+		var win := MeshInstance3D.new(); var wb := BoxMesh.new(); wb.size = Vector3(0.04, 0.8, 8.6)
+		win.mesh = wb; win.position = Vector3(side * 1.31, 0.55, 0.6)
+		var wm := StandardMaterial3D.new(); wm.albedo_color = Color("1a2430"); win.material_override = wm
+		bus.add_child(win)
+		var st := MeshInstance3D.new(); var sb := BoxMesh.new(); sb.size = Vector3(0.04, 0.12, 10.8)
+		st.mesh = sb; st.position = Vector3(side * 1.31, -0.15, 0)
+		var sm := StandardMaterial3D.new(); sm.albedo_color = Color("101010"); st.material_override = sm
+		bus.add_child(st)
 	_police_car(Vector2(-47, MAIN.y - 6))
 	# shops
 	var mart := _shop("MART", Color("c03028"), -28.0, false)

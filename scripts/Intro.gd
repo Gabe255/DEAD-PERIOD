@@ -23,6 +23,8 @@ var _diff_first: Button
 var _settings: Node
 var _skip_story := false
 var _fade_tw: Tween
+var _bars: Array = []
+var _bars_k := 0.0
 
 ## [time, kind, who, line / value]. "look" turns Elijah's head (yaw in radians, + = left).
 const BEATS := [
@@ -170,6 +172,7 @@ func _outback() -> void:
 	_box(car, Vector3(0.06, 0.8, 1.1), Vector3(-1.4, 0.8, -0.3), Color("e8e8ec")).rotation.y = -0.9
 	_box(car, Vector3(0.6, 0.15, 0.3), Vector3(-0.35, 1.78, 0.2), Color("ff2a2a"), 3.0)
 	_box(car, Vector3(0.6, 0.15, 0.3), Vector3(0.35, 1.78, 0.2), Color("2a5aff"), 3.0)
+	CarParts.wheels(car, 1.4, 0.95)
 	# the crew, out of breath
 	_rig(r, "jordan", Vector3(-1.2, 0, -2.6), "talk")
 	_rig(r, "mina", Vector3(0.0, 0, -3.1), "idle")
@@ -337,6 +340,7 @@ func _build_ui() -> void:
 	_ui = CanvasLayer.new()
 	add_child(_ui)
 	_box_sub = SubtitleBox.new(900.0, int(24 * Game.setting("sub_size", 1.0)))
+	_bars = Cine.bars(_ui)
 	_ui.add_child(_box_sub)
 	# big centered text for captions and the title card
 	_sub = Label.new()
@@ -347,6 +351,7 @@ func _build_ui() -> void:
 	_sub.add_theme_font_size_override("font_size", 30)
 	_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_sub.add_theme_constant_override("outline_size", 8)
+	Cine.style_caption(_sub, 32)
 	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_skip_lbl = Label.new()
 	_skip_lbl.text = "HOLD ANYWHERE (or any button) TO SKIP"
@@ -478,6 +483,8 @@ func _say(who: String, text: String) -> void:
 
 func _process(delta: float) -> void:
 	_skip_lbl.visible = _t >= 0.0
+	_bars_k = move_toward(_bars_k, 1.0 if _t >= 0.0 else 0.0, delta * 2.0)
+	Cine.set_bars(_bars, _bars_k)
 	if _t < 0.0:
 		# main menu: slow drift around the campfire, flickering firelight
 		_menu_t += delta

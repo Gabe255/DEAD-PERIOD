@@ -38,7 +38,10 @@ var _collapse_kid: Node3D
 var _teacher: Node3D
 var _tv_said := false
 var _music: AudioStreamPlayer
+var _bars: Array = []
+var _bars_k := 0.0
 var _chat_t := 6.0
+var _cough_t := 3.0
 var _chat_i := 0
 const HALL_CHAT := [
 	["Kid", "Bro, Mr. Briggs coughed so hard he threw up in the trash can. In FRONT of us."],
@@ -287,10 +290,105 @@ func _home() -> void:
 	_light(r, Vector3(-4, 2.7, -2), Color("ffe8c8"), 0.8, 6.0)
 	_door = _usable(r, Vector3(3.0, 1.0, 4.1), "E  Catch the bus", func(): _to_bus())
 	_door.enabled = false
-	# the front yard and street out the door
-	_box(r, Vector3(30, 0.1, 12), Vector3(0, -0.05, 11), Color("5a8a4a"), true)
-	_box(r, Vector3(30, 0.12, 3), Vector3(0, -0.02, 13), Color("4a4a4e"), false)
-	_box(r, Vector3(1.4, 0.04, 6), Vector3(3.0, 0.0, 7.5), Color("9a988e"), false)          # path
+	# ---- more of Elijah's room
+	_box(r, Vector3(1.4, 1.8, 0.35), Vector3(-3.4, 0.9, 4.25), Color("6a4a30"))            # shelf on the south wall
+	for i in 3:
+		_box(r, Vector3(1.3, 0.03, 0.3), Vector3(-3.4, 0.5 + i * 0.5, 4.05), Color("4a3020"), false)
+	_box(r, Vector3(0.12, 0.3, 0.12), Vector3(-3.8, 1.17, 4.05), Color("e8c040"), false, 0.3)        # little league trophy
+	_box(r, Vector3(0.35, 0.22, 0.25), Vector3(-3.0, 1.62, 4.08), Color("ffffff"), false)            # sneaker box
+	_box(r, Vector3(0.2, 0.15, 0.03), Vector3(-3.3, 0.6, 4.0), Color("d0b070"), false)               # photo: Elijah + Jordan, age 3
+	_box(r, Vector3(0.5, 0.08, 0.3), Vector3(-2.8, 0.84, -3.75), Color("1a1a1a"), false)             # game console
+	_box(r, Vector3(0.16, 0.05, 0.1), Vector3(-2.2, 0.83, -3.7), Color("2a2a2a"), false)             # controller
+	_box(r, Vector3(0.22, 0.2, 0.08), Vector3(-3.05, 0.92, -4.1), Color("c83030"), false)            # headphones
+	_box(r, Vector3(0.3, 0.3, 0.04), Vector3(-3.2, 2.35, -4.42), Color("f0f0f0"), false)             # wall clock
+	_box(r, Vector3(0.02, 0.12, 0.02), Vector3(-3.2, 2.38, -4.39), Color("101010"), false)
+	_box(r, Vector3(1.2, 1.0, 0.03), Vector3(-1.95, 2.0, -4.43), Color("2a3a6a"), false)            # corkboard + photos
+	for i in 5:
+		_box(r, Vector3(0.18, 0.13, 0.01), Vector3(-2.4 + (i % 3) * 0.4, 2.2 - (i / 3) * 0.35, -4.41),
+			[Color("e8d8b0"), Color("a0c8e8"), Color("e8a0a0")][i % 3], false)
+	for i in 9:   # string lights along the top of the wall
+		_box(r, Vector3(0.07, 0.07, 0.07), Vector3(-5.6 + i * 0.5, 2.78 - (i % 2) * 0.06, -4.38),
+			[Color("ffd080"), Color("ff80a0"), Color("80d0ff")][i % 3], false, 2.0)
+	_box(r, Vector3(1.2, 0.18, 0.8), Vector3(-4.7, 0.09, -0.2), Color("8a6a4a"), false)              # Bella's dog bed
+	_box(r, Vector3(1.0, 0.1, 0.6), Vector3(-4.7, 0.2, -0.2), Color("c84a4a"), false)
+	_box(r, Vector3(0.24, 0.24, 0.24), Vector3(-2.2, 0.12, 1.9), Color("e07020"), false)            # basketball
+	_box(r, Vector3(0.5, 0.5, 0.4), Vector3(-5.6, 0.25, 3.6), Color("a09070"))                      # laundry basket
+	_box(r, Vector3(0.45, 0.2, 0.35), Vector3(-5.6, 0.55, 3.6), Color("4a6a9a"), false)
+	_box(r, Vector3(0.08, 2.1, 1.0), Vector3(-5.9, 1.05, 0.5), Color("e8e0d0"), false)               # closet door
+	_box(r, Vector3(0.04, 0.1, 0.04), Vector3(-5.84, 1.0, 0.15), Color("c0c0c0"), false)
+	for cz in [-1.95, -0.05]:   # curtains on the side window
+		_box(r, Vector3(0.05, 1.5, 0.3), Vector3(-5.88, 1.75, cz), Color("3a4a8a"), false)
+	# ---- the front yard and street out the door
+	_box(r, Vector3(40, 0.1, 30), Vector3(0, -0.05, 18), Color("5a8a4a"), true)                       # lawn
+	_box(r, Vector3(40, 0.12, 4.5), Vector3(0, -0.02, 16), Color("3e3e44"), false)                    # street
+	for i in 8:
+		_box(r, Vector3(1.6, 0.13, 0.15), Vector3(-17 + i * 5, -0.01, 16), Color("e8d040"), false)    # center line
+	_box(r, Vector3(40, 0.14, 1.6), Vector3(0, 0.0, 13), Color("a8a49a"), false)                      # sidewalk
+	_box(r, Vector3(1.4, 0.04, 8), Vector3(3.0, 0.0, 8.5), Color("9a988e"), false)                     # front path
+	_box(r, Vector3(3.2, 0.05, 5), Vector3(-3.5, 0.0, 9.5), Color("6a6a6e"), false)                    # driveway
+	_box(r, Vector3(2.4, 0.15, 1.2), Vector3(3.0, 0.07, 4.9), Color("8a8a84"), false)                  # porch step
+	for i in 16:   # white picket fence along the sidewalk, gap for the path and the driveway
+		var fx := -15.0 + i * 2.0
+		if absf(fx - 3.0) < 1.2 or absf(fx + 3.5) < 2.0:
+			continue
+		_box(r, Vector3(2.0, 0.08, 0.06), Vector3(fx, 0.75, 12.0), Color("f0f0ea"), false)
+		_box(r, Vector3(2.0, 0.08, 0.06), Vector3(fx, 0.4, 12.0), Color("f0f0ea"), false)
+		for k in 4:
+			_box(r, Vector3(0.1, 1.0, 0.05), Vector3(fx - 0.75 + k * 0.5, 0.5, 12.0), Color("f8f8f2"), false)
+	var mb := Node3D.new(); mb.position = Vector3(1.4, 0, 12.4); r.add_child(mb)        # mailbox
+	_box(mb, Vector3(0.08, 1.1, 0.08), Vector3(0, 0.55, 0), Color("4a3a2a"), false)
+	_box(mb, Vector3(0.3, 0.3, 0.5), Vector3(0, 1.2, 0), Color("2a4a8a"), false)
+	_box(mb, Vector3(0.04, 0.2, 0.06), Vector3(0.17, 1.35, 0.1), Color("d82020"), false)
+	# Mom's car's gone (she left for work); a neighbor's car on the street
+	var car := Node3D.new(); car.position = Vector3(-9.0, 0, 15.0); r.add_child(car)
+	_box(car, Vector3(4.2, 0.8, 2.0), Vector3(0, 0.65, 0), Color("7a2a2a"), false)
+	_box(car, Vector3(2.2, 0.65, 1.8), Vector3(0.2, 1.35, 0), Color("5a1e1e"), false)
+	_box(car, Vector3(2.0, 0.45, 1.82), Vector3(0.2, 1.38, 0), Color("10141c"), false)
+	CarParts.wheels(car, 1.35, 0.95, 0.36, 999.0, false)
+	_box(r, Vector3(0.15, 4.5, 0.15), Vector3(9.0, 2.25, 13.6), Color("5a5a60"), false)               # streetlight
+	_box(r, Vector3(1.2, 0.12, 0.3), Vector3(8.5, 4.5, 13.6), Color("5a5a60"), false)
+	# trees: trunk, a few branches, layered leafy canopy in a couple of greens
+	for tp in [Vector3(-8, 0, 7), Vector3(9, 0, 8), Vector3(-14, 0, 10), Vector3(14, 0, 6), Vector3(-6, 0, 21), Vector3(6, 0, 22), Vector3(17, 0, 21)]:
+		_tree(r, tp, randf_range(4.5, 6.5))
+	for bp in [Vector3(-1.2, 0, 5.2), Vector3(5.6, 0, 5.2), Vector3(7.2, 0, 5.3), Vector3(-1.0, 0, 11.4)]:
+		_blob(r, bp + Vector3(0, 0.4, 0), Vector3(1.2, 0.8, 0.9), Color("3a6a2e"))
+	# the neighbors' houses across the street
+	for hx in [-12.0, 0.0, 12.0]:
+		var hc: Color = [Color("c8b89a"), Color("9ab0c0"), Color("d0a08a")][int(hx / 12.0 + 1)]
+		_box(r, Vector3(8, 3.4, 6), Vector3(hx, 1.7, 23), hc, false)
+		var roof := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(8.6, 1.8, 6.4)
+		roof.mesh = pm; roof.position = Vector3(hx, 4.3, 23)
+		var rm := StandardMaterial3D.new(); rm.albedo_color = Color("5a3a32"); roof.material_override = rm
+		r.add_child(roof)
+		_box(r, Vector3(1.1, 2.1, 0.05), Vector3(hx, 1.05, 19.98), Color("6a4a30"), false)
+		for wx in [-2.6, 2.6]:
+			_box(r, Vector3(1.3, 1.0, 0.05), Vector3(hx + wx, 1.9, 19.98), Color("cfe6ff"), false, 0.3)
+
+
+## A leafy tree: trunk, two branches, three overlapping canopy blobs.
+func _tree(parent: Node3D, at: Vector3, h: float) -> void:
+	var tr := Color("5a4030")
+	_box(parent, Vector3(0.35, h * 0.6, 0.35), at + Vector3(0, h * 0.3, 0), tr, true)
+	var br := _box(parent, Vector3(0.14, h * 0.3, 0.14), at + Vector3(0.45, h * 0.55, 0), tr, false)
+	br.rotation.z = -0.7
+	var br2 := _box(parent, Vector3(0.12, h * 0.25, 0.12), at + Vector3(-0.35, h * 0.62, 0.2), tr, false)
+	br2.rotation.z = 0.6
+	var g1 := Color("3a6a2e"); var g2 := Color("4a7a34"); var g3 := Color("2e5a26")
+	_blob(parent, at + Vector3(0, h * 0.72, 0), Vector3(2.4, 1.9, 2.4) * (h / 5.5), g1)
+	_blob(parent, at + Vector3(0.8, h * 0.62, 0.4), Vector3(1.6, 1.3, 1.6) * (h / 5.5), g2)
+	_blob(parent, at + Vector3(-0.7, h * 0.66, -0.5), Vector3(1.7, 1.4, 1.7) * (h / 5.5), g3)
+	_blob(parent, at + Vector3(0.2, h * 0.9, 0.1), Vector3(1.5, 1.2, 1.5) * (h / 5.5), g2)
+
+
+func _blob(parent: Node3D, at: Vector3, sz: Vector3, c: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sm.radial_segments = 10; sm.rings = 6
+	mi.mesh = sm
+	mi.scale = sz
+	mi.position = at
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 1.0
+	mi.material_override = m
+	parent.add_child(mi)
 
 
 func _go_home() -> void:
@@ -389,9 +487,11 @@ func _bus() -> void:
 	_box(cop, Vector3(2.0, 0.6, 1.8), Vector3(0, 1.45, 0), Color("1a1c24"), false)
 	_box(cop, Vector3(0.3, 0.15, 0.6), Vector3(0, 1.82, -0.4), Color("ff2a2a"), false, 3.0)
 	_box(cop, Vector3(0.3, 0.15, 0.6), Vector3(0, 1.82, 0.4), Color("2a5aff"), false, 3.0)
+	CarParts.wheels(cop, 1.4, 0.95, 0.36, 999.0, false)
 	_ambulance = Node3D.new(); _ambulance.position = BUS + Vector3(60, 0, -3.2); add_child(_ambulance)
 	_box(_ambulance, Vector3(5.5, 2.4, 2.2), Vector3(0, 1.4, 0), Color("f0f0f0"), false)
 	_box(_ambulance, Vector3(5.52, 0.35, 2.22), Vector3(0, 1.2, 0), Color("d82020"), false)
+	CarParts.wheels(_ambulance, 1.8, 1.05, 0.42, 999.0, false)
 	_box(_ambulance, Vector3(0.4, 0.2, 1.6), Vector3(-2.2, 2.7, 0), Color("ff3030"), false, 4.0)
 	_ambulance.visible = false
 
@@ -407,7 +507,10 @@ const BUS_BEATS := [
 	[15.0, "sub", "Jordan", "That's like the fourth ambulance I seen this morning."],
 	[18.4, "sub", "Elijah", "My mom got called in early. She said half the town called 911 last night."],
 	[22.4, "look", "", "0.0"],
+	[22.4, "cough", "", ""],
 	[22.6, "caption", "", "(somebody in the back won't stop coughing)"],
+	[23.9, "cough", "", ""],
+	[25.0, "cough", "", ""],
 	[25.4, "look", "", "2.4"],
 	[25.6, "sub", "Jordan", "Ayo! Cover your mouth back there! ...Nasty."],
 	[28.6, "look", "", "-0.2"],
@@ -699,7 +802,11 @@ const LUNCH_BEATS := [
 	[9.8, "sub", "Jordan", "'Cause everybody's sick. More fries for us. Elijah, you eating those?"],
 	[13.4, "sub", "Elijah", "Touch my fries and you're getting sick too."],
 	[16.4, "look", "", "2.05"],
+	[15.2, "cough", "", ""],
+	[16.0, "cough", "", ""],
 	[16.6, "collapse", "", ""],
+	[17.6, "cough", "", ""],
+	[18.9, "cough", "", ""],
 	[17.0, "caption", "", "(a kid at the next table starts coughing... and doesn't stop)"],
 	[20.0, "teacher", "", ""],
 	[20.4, "sub", "Elijah", "Yo... is he okay?"],
@@ -756,6 +863,8 @@ func _auto_tour() -> void:
 
 
 func _process(delta: float) -> void:
+	_bars_k = move_toward(_bars_k, 1.0 if _stage in ["bus", "lunch"] else 0.0, delta * 2.0)
+	Cine.set_bars(_bars, _bars_k)
 	_skip_lbl.visible = _stage in ["bus", "lunch"]
 	# queued lines while you walk around
 	if not _q.is_empty():
@@ -775,6 +884,12 @@ func _process(delta: float) -> void:
 		_line("Elijah", "...Weird.", 1.8)
 		_line("TV", "...Hollowbrook General is now asking people NOT to come to the emergency room unless-", 4.2)
 		_line("Elijah", "Bella, you hear that? Stay inside today. For real.", 3.0)
+	# sick kids coughing down the hall
+	if _stage == "hall":
+		_cough_t -= delta
+		if _cough_t <= 0.0:
+			_cough_t = randf_range(5.0, 11.0)
+			Sfx.ui("cough%d" % (randi() % 4), randf_range(-16.0, -9.0))
 	# the hallway: bits of conversation from kids walking past
 	if _stage == "hall" and _q.is_empty() and _q_t <= 0.0:
 		_chat_t -= delta
@@ -829,6 +944,7 @@ func _process(delta: float) -> void:
 				Sfx.ui("hurt", -8.0)
 				_play_music("prologue_uneasy", -6.0)
 			"teacher": _teacher.visible = true
+			"cough": Sfx.ui("cough%d" % (randi() % 4), -7.0)
 			"bell": Sfx.ui("alert", -4.0)
 			"fade":
 				_sub.say("", "")
@@ -912,7 +1028,9 @@ func _build_ui() -> void:
 	_caption.add_theme_color_override("font_color", Color("e8e0d0"))
 	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_caption.add_theme_constant_override("outline_size", 8)
+	Cine.style_caption(_caption, 30)
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bars = Cine.bars(_ui)
 	_ui.add_child(_caption)
 	_skip_lbl = Label.new()
 	_skip_lbl.text = "HOLD ANYWHERE TO SKIP"
