@@ -120,7 +120,10 @@ func _process(delta: float) -> void:
 			rig._play("walk")
 			var to := Vector3(-global_position.x, 0, -global_position.z)   # camp is at the origin
 			if to.length() > 1.0:
-				global_position += to.normalized() * 3.2 * delta
+				var dl := _steer(to.normalized())
+				if dl == Vector3.ZERO:   # boxed in: they slip off out of sight instead of through a wall
+					_leave_t = maxf(_leave_t, 21.0)
+				global_position += dl * 3.2 * delta
 				global_position.y = world.height_at(global_position.x, global_position.z) if world else global_position.y
 			if _leave_t > 22.0 or (p and p.global_position.distance_to(global_position) > 60.0):
 				queue_free()
@@ -159,7 +162,12 @@ func _camp_life(delta: float, p: Node3D) -> void:
 		var to := _goal - global_position
 		to.y = 0
 		if to.length() > 0.4:
-			global_position += to.normalized() * 1.6 * delta
+			var dc := _steer(to.normalized())
+			if dc == Vector3.ZERO:
+				_goal = Vector3.INF   # can't get there without walking through something: pick something else
+				_act_t = 0.0
+				return
+			global_position += dc * 1.6 * delta
 			global_position.y = world.height_at(global_position.x, global_position.z) if world else global_position.y
 			_face_to(_goal)
 			rig._play("walk")
@@ -229,3 +237,12 @@ func _face_to(at: Vector3) -> void:
 	var d := at - global_position
 	if Vector2(d.x, d.z).length() > 0.05:
 		rig.rotation.y = atan2(-d.x, -d.z)
+
+
+## Walk around walls, tents and fences instead of through them: try straight, then angled off to each side.
+func _steer(d: Vector3) -> Vector3:
+	for ang in [0.0, 0.6, -0.6, 1.2, -1.2]:
+		var t := d.rotated(Vector3.UP, ang)
+		if not Sight.blocked(self, global_position, t, 0.7):
+			return t
+	return Vector3.ZERO

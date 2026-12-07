@@ -244,7 +244,7 @@ func _physics_process(delta: float) -> void:
 			elif Vector2(dp.x, dp.z).length() > 0.1 and not Game.crew_hold and not (id == "anna" and _idle_t > 9.0):
 				_face(player.facing_vec(), delta)
 			if dp.length() > 40.0 and not Game.crew_hold:
-				global_position = player.global_position - player.facing_vec() * 2.0 + Vector3(0, 1, 0)
+				global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 2.0)
 				velocity = Vector3.ZERO
 	velocity.x = move_toward(velocity.x, want.x * speed, 30.0 * delta)
 	velocity.z = move_toward(velocity.z, want.z * speed, 30.0 * delta)
@@ -259,7 +259,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 6.5
 	move_and_slide()
 	if global_position.y < -30.0:
-		global_position = player.global_position + Vector3(0, 1, 0)
+		global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 1.5)
 	# animation
 	if recruited and not down:
 		if _swing >= 0.0:

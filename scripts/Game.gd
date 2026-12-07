@@ -38,7 +38,7 @@ var low_spec := false     # phones: lighter graphics
 var recruited := {}
 var difficulty := 1        # 0 easy, 1 normal, 2 hard
 var settings := {"sens": 1.0, "shake": 1.0, "aim_assist": 1.0, "invert_y": 0.0, "toggle_aim": 0.0,
-	"sub_size": 1.0, "music": 0.7, "sfx": 1.0, "flash": 1.0, "seen_warning": 0.0, "tutorial": 1.0}
+	"sub_size": 1.0, "music": 0.7, "sfx": 1.0, "flash": 1.0, "seen_warning": 0.0, "tutorial": 1.0, "fps": 60.0}
 const SETTINGS_PATH := "user://settings.cfg"
 signal crafted(id: String)
 var _hitstop_until := 0
@@ -442,6 +442,13 @@ func save_settings() -> void:
 	cf.set_value("s", "difficulty", difficulty)
 	cf.save(SETTINGS_PATH)
 	apply_audio()
+	apply_fps()
+
+
+## FPS limit: a steady 30 or 60 instead of the browser pushing as hard as it can (keeps phones cool,
+## stops memory spikes on long sessions). 0 = no limit.
+func apply_fps() -> void:
+	Engine.max_fps = int(setting("fps", 60.0))
 
 
 func load_settings() -> void:
@@ -450,6 +457,7 @@ func load_settings() -> void:
 		for k in settings:
 			settings[k] = cf.get_value("s", k, settings[k])
 		difficulty = cf.get_value("s", "difficulty", 1)
+	apply_fps()
 	apply_audio()
 
 

@@ -298,8 +298,29 @@ func _menu_set() -> void:
 	set.add_child(moon)
 	# night sky and ground fog for the menu camera only (the classroom keeps its daylight)
 	_menu_env = Environment.new()
-	_menu_env.background_mode = Environment.BG_COLOR
-	_menu_env.background_color = Color("0a1020")
+	# a real night sky: deep blue to black, stars, a soft glow around the moon
+	var sky := Sky.new()
+	var ssm := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """shader_type sky;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void sky() {
+	vec3 d = EYEDIR;
+	float up = clamp(d.y, 0.0, 1.0);
+	vec3 col = mix(vec3(0.07, 0.09, 0.16), vec3(0.008, 0.012, 0.03), pow(up, 0.55));
+	vec2 g = vec2(atan(d.x, d.z) * 180.0, d.y * 220.0);
+	vec2 c = floor(g);
+	float s = h(c);
+	float star = step(0.985, s) * smoothstep(0.5, 0.0, length(fract(g) - 0.5)) * smoothstep(0.02, 0.25, d.y);
+	col += vec3(0.85, 0.9, 1.0) * star * (0.5 + 0.5 * sin(TIME * (1.0 + s * 3.0) + s * 40.0));
+	vec3 md = normalize(vec3(-0.24, 0.35, -0.9));
+	col += vec3(0.5, 0.55, 0.7) * pow(max(dot(d, md), 0.0), 60.0) * 0.6;
+	COLOR = col;
+}"""
+	ssm.shader = sh
+	sky.sky_material = ssm
+	_menu_env.background_mode = Environment.BG_SKY
+	_menu_env.sky = sky
 	_menu_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_menu_env.ambient_light_color = Color("3a4c78")
 	_menu_env.ambient_light_energy = 0.45
@@ -416,8 +437,9 @@ func _build_ui() -> void:
 	var shade := TextureRect.new()
 	var gt := GradientTexture2D.new()
 	var gr := Gradient.new()
-	gr.set_color(0, Color(0, 0, 0, 0.0)); gr.set_color(1, Color(0, 0.02, 0, 0.7))
-	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1)
+	gr.offsets = PackedFloat32Array([0.0, 0.42, 0.75])
+	gr.colors = PackedColorArray([Color(0, 0.01, 0, 0.86), Color(0, 0.01, 0, 0.55), Color(0, 0, 0, 0.0)])
+	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(1, 0)
 	shade.texture = gt
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -426,26 +448,43 @@ func _build_ui() -> void:
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_warn.add_child(cc)
-	_menu = _vbox(cc)
+	# the menu lives down the left side, the crew at the fire fills the right
+	var left := MarginContainer.new()
+	left.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	left.offset_right = 620
+	for side in ["left", "top", "bottom"]:
+		left.add_theme_constant_override("margin_" + side, 70 if side == "left" else 40)
+	_warn.add_child(left)
+	_menu = VBoxContainer.new()
+	_menu.alignment = BoxContainer.ALIGNMENT_CENTER
+	_menu.add_theme_constant_override("separation", 6)
+	left.add_child(_menu)
 	var title := TextureRect.new()
 	title.texture = load("res://assets/ui/logo.png")
 	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	title.custom_minimum_size = Vector2(640, 330)
+	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	title.custom_minimum_size = Vector2(470, 240)
 	_menu.add_child(title)
 	_logo_t = 0.0
 	_logo = title
 	var tag := Label.new()
-	tag.text = "Hollowbrook High lets out early."
-	tag.add_theme_font_size_override("font_size", 22)
+	tag.text = "HOLLOWBROOK HIGH LETS OUT EARLY."
+	tag.add_theme_font_size_override("font_size", 20)
+	tag.add_theme_color_override("font_color", Color("c84a3a"))
 	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	tag.add_theme_constant_override("outline_size", 6)
-	tag.modulate = Color(1, 1, 1, 0.85)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu.add_child(tag)
-	var b_new := _button(_menu, "NEW GAME", func(): _skip_story = false; _show_diff())
-	_button(_menu, "NEW GAME - skip the story", func(): _skip_story = true; _show_diff())
-	_button(_menu, "SETTINGS", func(): _settings.open())
+	var gap := Control.new(); gap.custom_minimum_size.y = 30
+	_menu.add_child(gap)
+	var b_new := _menu_button("NEW GAME", "The whole story, from the last day of school", func(): _skip_story = false; _show_diff())
+	_menu_button("SKIP TO TOWN", "Straight to Main Street - no intro", func(): _skip_story = true; _show_diff())
+	_menu_button("SETTINGS", "Controls, sound, FPS limit, accessibility", func(): _settings.open())
+	var gap2 := Control.new(); gap2.custom_minimum_size.y = 26
+	_menu.add_child(gap2)
+	_menu_hint = Label.new()
+	_menu_hint.add_theme_font_size_override("font_size", 18)
+	_menu_hint.add_theme_color_override("font_color", Color("a8b898"))
+	_menu.add_child(_menu_hint)
 	_settings = load("res://scripts/PauseMenu.gd").new()
 	_settings.in_game = false
 	_settings.visibility_changed.connect(func(): if not _settings.visible and _menu.visible: b_new.grab_focus())
@@ -470,6 +509,43 @@ func _build_ui() -> void:
 		if i == Game.difficulty:
 			_diff_first = bt
 	_button(_diffbox, "Back", func(): _diffbox.visible = false; _menu.visible = true; (_warn as ColorRect).color = Color(0, 0, 0, 0); b_new.grab_focus())
+
+
+var _menu_hint: Label
+
+
+## Big left-aligned title-screen choice: a green bar and a nudge right when it's picked.
+func _menu_button(text: String, hint: String, cb: Callable) -> Button:
+	var bt := Button.new()
+	bt.text = text
+	bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	bt.add_theme_font_size_override("font_size", 46)
+	bt.custom_minimum_size = Vector2(440, 66)
+	bt.add_theme_color_override("font_color", Color("e8e4d0"))
+	bt.add_theme_color_override("font_focus_color", Color("9ee860"))
+	bt.add_theme_color_override("font_hover_color", Color("9ee860"))
+	bt.add_theme_color_override("font_pressed_color", Color("ffffff"))
+	bt.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	bt.add_theme_constant_override("outline_size", 8)
+	var plain := StyleBoxFlat.new()
+	plain.bg_color = Color(0, 0, 0, 0)
+	plain.content_margin_left = 18
+	var on := StyleBoxFlat.new()
+	on.bg_color = Color(0.36, 0.62, 0.2, 0.16)
+	on.border_color = Color("9ee860")
+	on.border_width_left = 8
+	on.content_margin_left = 34
+	for st in ["normal", "disabled"]:
+		bt.add_theme_stylebox_override(st, plain)
+	for st in ["hover", "focus", "pressed", "hover_pressed"]:
+		bt.add_theme_stylebox_override(st, on)
+	bt.pressed.connect(func():
+		Sfx.ui("blip", -6.0)
+		cb.call())
+	bt.focus_entered.connect(func(): if _menu_hint: _menu_hint.text = hint)
+	bt.mouse_entered.connect(func(): bt.grab_focus())
+	_menu.add_child(bt)
+	return bt
 
 
 func _vbox(parent: Control) -> VBoxContainer:
@@ -550,7 +626,7 @@ func _process(delta: float) -> void:
 			we.environment = _menu_env
 			_moonlight.visible = true
 		cam.position = cam_menu_pos + Vector3(sin(_menu_t * 0.12) * 1.2, sin(_menu_t * 0.3) * 0.08, 0)
-		cam.look_at(MENU_AT + Vector3(0, 0.9, -1.0))
+		cam.look_at(MENU_AT + Vector3(-2.3, 1.0, -1.0))   # the fire sits right of centre; the menu has the left
 		_fire_light.light_energy = 2.4 + sin(_menu_t * 11.0) * 0.25 + sin(_menu_t * 23.0) * 0.15
 		return
 	_t += delta

@@ -36,3 +36,29 @@ static func _smoked(n: Node3D, a: Vector3, b: Vector3) -> bool:
 		if (a + ab * t).distance_to(p) < r:
 			return true
 	return false
+
+
+## Where can something be dropped near `origin` heading for `want` without ending up inside a wall?
+## Walks the line at knee height and stops short of the first solid thing.
+static func safe_spot(n: Node3D, origin: Vector3, want: Vector3) -> Vector3:
+	var space := n.get_world_3d().direct_space_state
+	var a := origin + Vector3(0, 0.6, 0)
+	var b := Vector3(want.x, origin.y + 0.6, want.z)
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	q.collide_with_areas = false
+	var h := space.intersect_ray(q)
+	if h.is_empty():
+		return Vector3(want.x, origin.y + 0.3, want.z)
+	var back: Vector3 = h.position - (b - a).normalized() * 0.55
+	if back.distance_to(a) < 0.5:
+		back = a
+	return Vector3(back.x, origin.y + 0.3, back.z)
+
+
+## Is there a wall right in front of `at` going in `dir`? (for things that walk without physics)
+static func blocked(n: Node3D, at: Vector3, dir: Vector3, reach := 0.6) -> bool:
+	var space := n.get_world_3d().direct_space_state
+	var a := at + Vector3(0, 0.7, 0)
+	var q := PhysicsRayQueryParameters3D.create(a, a + dir.normalized() * reach, 1)
+	q.collide_with_areas = false
+	return not space.intersect_ray(q).is_empty()

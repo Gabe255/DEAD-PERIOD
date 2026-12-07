@@ -208,7 +208,7 @@ func _physics_process(delta: float) -> void:
 		var dist := Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
 		speed = clampf(dist * 2.2, 0.0, 9.5) if dist > 0.6 else 0.0
 		if dist > 30.0:
-			global_position = player.global_position + Vector3(0, 1, 0)
+			global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 1.5)
 			velocity = Vector3.ZERO
 	var dir := goal - global_position; dir.y = 0
 	if dir.length() > 0.05:
@@ -229,10 +229,10 @@ func _physics_process(delta: float) -> void:
 		target = null
 		_sic_t = 0.0
 		if player.global_position.distance_to(global_position) > 3.0:
-			global_position = player.global_position - player.facing_vec() * 1.5 + Vector3(0, 0.5, 0)
+			global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 1.5)
 			velocity = Vector3.ZERO
 	if global_position.y < -30.0:
-		global_position = player.global_position + Vector3(0, 1, 0)
+		global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 1.5)
 	_vis.rotation.y = _yaw
 	var run := clampf(Vector2(velocity.x, velocity.z).length() / 8.0, 0.0, 1.0)
 	for i in _legs.size():
