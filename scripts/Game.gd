@@ -66,6 +66,11 @@ func _ready() -> void:
 	if not Input.get_connected_joypads().is_empty():
 		input_mode = "pad"
 	low_spec = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
+	if OS.has_feature("web") and not low_spec:
+		# iPads report themselves as a Mac: a "Mac" with a touchscreen is a tablet
+		low_spec = bool(JavaScriptBridge.eval("navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)", true))
+	if OS.has_feature("web"):
+		print("device: low_spec=", low_spec)
 	if low_spec:
 		input_mode = "touch"
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED   # phones: smoothing edges costs more than it shows

@@ -42,7 +42,7 @@ func _ready() -> void:
 		["place_spikes", "SPIKES", Vector2(1, 0), Vector2(-230, 335), 34.0],
 		["place_fire", "CAMP", Vector2(1, 0), Vector2(-315, 335), 34.0],
 	]
-	if OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"):
+	if Game.low_spec:   # phones and tablets (Game also spots iPads, which say they are a Mac)
 		_activate()
 
 

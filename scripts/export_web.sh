@@ -13,7 +13,7 @@ python3 scripts/inject_wasm_shim.py build/web
 python3 - <<'PY'
 p = "build/web/index.html"
 h = open(p).read()
-js = open("scripts/audio_unlock.js").read()
+js = open("scripts/audio_unlock.js").read() + "\n" + open("scripts/dpr_cap.js").read()
 h = h.replace("<head>", "<head>\n<script>\n" + js + "\n</script>", 1)
 h = h.replace("</title>", "</title>\n<link rel=\"artifact-thumbnail\" href=\"thumb.jpg\">", 1)
 open(p, "w").write(h)

@@ -11,6 +11,15 @@ static func cull(root: Node) -> int:
 		var node: Node = stack.pop_back()
 		for c in node.get_children():
 			stack.append(c)
+		if node is OmniLight3D or node is SpotLight3D:
+			# the phone renderer draws a lit object once more per light: far lights switch off
+			var lt := node as Light3D
+			if not lt.distance_fade_enabled:
+				lt.distance_fade_enabled = true
+				lt.distance_fade_begin = 22.0 if Game.low_spec else 40.0
+				lt.distance_fade_length = 6.0
+			if Game.low_spec:
+				lt.shadow_enabled = false
 		if node is Area3D and node.monitoring and not _watches(node):
 			node.monitoring = false   # found by aiming at it, not by overlap: no per-tick pair checks
 		if node is MultiMeshInstance3D and node.multimesh:
