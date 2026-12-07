@@ -54,6 +54,9 @@ const RECIPES := {
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	load_progress()
+	Input.joy_connection_changed.connect(_on_joy)
+	if not Input.get_connected_joypads().is_empty():
+		input_mode = "pad"
 	low_spec = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 	if low_spec:
 		input_mode = "touch"
@@ -61,11 +64,37 @@ func _ready() -> void:
 	load_settings()
 
 
+## Which controls you're using right now: a controller, keyboard + mouse, or the touch screen.
+## Plugging in / unplugging a controller switches on its own; so does pressing a key or touching the screen.
+var touch_device := false   # set by TouchControls on phones / tablets
+
+
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.4):
-		input_mode = "pad"
-	elif (e is InputEventKey or e is InputEventMouseButton) and input_mode != "touch":
-		input_mode = "kb"
+		_set_mode("pad")
+	elif e is InputEventKey and e.pressed:
+		_set_mode("kb")
+	elif e is InputEventMouseButton and not touch_device:
+		_set_mode("kb")
+	elif e is InputEventScreenTouch and touch_device:
+		_set_mode("touch")
+
+
+func _set_mode(m: String) -> void:
+	if input_mode != m:
+		input_mode = m
+		if m == "kb" and touch_device:
+			toast.emit("Keyboard detected - touch buttons hidden (tap the screen to bring them back)")
+
+
+func _on_joy(device: int, connected: bool) -> void:
+	if connected:
+		_set_mode("pad")
+		var nm := Input.get_joy_name(device)
+		toast.emit("Controller connected" + ((": " + nm) if nm != "" else "") + " - touch buttons hidden")
+	elif Input.get_connected_joypads().is_empty():
+		_set_mode("touch" if touch_device else "kb")
+		toast.emit("Controller disconnected")
 
 
 func _bind_inputs() -> void:

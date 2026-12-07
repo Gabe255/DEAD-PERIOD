@@ -48,7 +48,9 @@ func _activate() -> void:
 	if active:
 		return
 	active = true
-	Game.input_mode = "touch"
+	Game.touch_device = true
+	if Input.get_connected_joypads().is_empty():
+		Game.input_mode = "touch"
 	# taps must not count as mouse clicks (that would punch on every tap)
 	for action in ["attack", "block", "lock_on", "fire", "aim"]:
 		for ev in InputMap.action_get_events(action):
@@ -112,6 +114,7 @@ func _find_finger(idx: int, pos: Vector2) -> int:
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		_activate()
+		Game._set_mode("touch")   # touching the screen brings the buttons back
 	else:
 		return
 	if not Game.busy:
@@ -206,7 +209,7 @@ func _axis(neg: String, pos: String, x: float) -> void:
 
 
 func _process(_d: float) -> void:
-	_draw.visible = active and not Game.cutscene   # no buttons over cutscenes
+	_draw.visible = active and not Game.cutscene and Game.input_mode == "touch"   # no buttons over cutscenes, or with a controller / keyboard
 	if _draw.visible:
 		_draw.queue_redraw()
 
