@@ -58,6 +58,7 @@ func _process(delta: float) -> bool:
 				var g = null
 				for c in car._cabin: if is_instance_valid(c) and c.enabled: g = c
 				if g == null: g = GRAB.make(car, Vector3(-0.45, 0.63, -0.1), "water", 1); g.enabled = true
+				print("grab kind: ", g.kind, " n=", g.amt)
 				g.interact(p); step = 2; t = 0
 		2:
 			if t > 0.35:
@@ -121,6 +122,7 @@ func _process(delta: float) -> bool:
 					hs.hidden = true
 				print("hidden stash prompt before: '", hs.prompt(), "'")
 				cs.bella.global_position = house.to_global(Vector3(0.5, 0.5, 2.0))
+				cs.bella.waiting = false
 				p.global_position = house.to_global(Vector3(1.5, 0.5, 2.4))
 				look_at(p, hs.global_position)
 				house.set_meta("hs", hs)
@@ -128,7 +130,7 @@ func _process(delta: float) -> bool:
 		12:
 			if t > 2.0: shot("b4_sniff"); step = 13; t = 0
 		13:
-			if t > 3.5:
+			if t > 7.0:
 				var hs = house.get_meta("hs")
 				print("hidden stash prompt after: '", hs.prompt(), "'  sniffed=", hs.sniffed)
 				shot("b4_sniff_found")
@@ -169,7 +171,7 @@ func _process(delta: float) -> bool:
 			if t > 0.4:
 				var z = zs[0]
 				z._yaw = 0.0; z._wander = Vector3.ZERO
-				print("takedown prompt: '", z.prompt(), "'")
+				print("takedown prompt: '", z.prompt(), "' ai=", z.ai, " d=", z.global_position.distance_to(p.global_position), " dead=", z.dead, " kind=", z.kind, " inG=", z.get_tree().get_first_node_in_group("player"))
 				p.takedown(z); step = 17; t = 0
 		17:
 			if t > 0.3: shot("b4_takedown_knife"); step = 18; t = 0

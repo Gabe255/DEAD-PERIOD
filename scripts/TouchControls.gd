@@ -114,7 +114,9 @@ func _find_finger(idx: int, pos: Vector2) -> int:
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		_activate()
-		Game._set_mode("touch")   # touching the screen brings the buttons back
+		if not Input.get_connected_joypads().is_empty():
+			return   # controller in charge: taps only go to menus
+		Game._set_mode("touch")   # no controller: touching the screen brings the buttons back
 	else:
 		return
 	if not Game.busy:

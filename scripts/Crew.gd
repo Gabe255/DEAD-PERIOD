@@ -54,6 +54,8 @@ func do_task(pos: Vector3, secs: float, cb: Callable) -> void:
 	_task_cb = cb
 	_task_go = 0.0
 	target = null
+	if global_position.distance_to(pos) > 25.0:   # too far to walk in time: catch up off-screen
+		global_position = pos + Vector3(1.2, 0.3, 1.2)
 
 
 func busy_task() -> bool:

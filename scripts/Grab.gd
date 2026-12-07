@@ -9,10 +9,13 @@ const LOOK := {   # kind -> [size, color, shape]
 	"water": [Vector3(0.06, 0.24, 0.06), Color("6ab0e8"), "can"], "bandage": [Vector3(0.07, 0.07, 0.07), Color("f4f0e8"), "can"],
 	"scrap": [Vector3(0.16, 0.06, 0.12), Color("9aa0aa"), "box"], "fiber": [Vector3(0.22, 0.04, 0.16), Color("8a6ab0"), "box"],
 	"part": [Vector3(0.14, 0.1, 0.1), Color("2a8a4a"), "box"], "berries": [Vector3(0.1, 0.05, 0.1), Color("5a2a8a"), "box"],
-	"note": [Vector3(0.2, 0.01, 0.26), Color("f4f0dc"), "box"], "battery": [Vector3(0.2, 0.14, 0.14), Color("2a2a2e"), "box"],
+	"note": [Vector3(0.2, 0.01, 0.26), Color("f4f0dc"), "box"], "battery": [Vector3(0.05, 0.1, 0.05), Color("2a2a2e"), "can"],
+	"bottle": [Vector3(0.06, 0.26, 0.06), Color("3a7a4a"), "can"], "rock": [Vector3(0.11, 0.08, 0.1), Color("7a7468"), "box"],
+	"photo": [Vector3(0.18, 0.01, 0.13), Color("e8e0d0"), "box"],
 }
 const TABLE := [["ammo", 4, 9], ["ammo", 4, 9], ["shells", 2, 4], ["rifle", 6, 12], ["fruit", 1, 1], ["fruit", 1, 1],
-	["water", 1, 1], ["water", 1, 1], ["bandage", 1, 1], ["scrap", 1, 3], ["fiber", 1, 2], ["berries", 2, 4]]
+	["water", 1, 1], ["water", 1, 1], ["bandage", 1, 1], ["scrap", 1, 3], ["fiber", 1, 2], ["berries", 2, 4],
+	["bottle", 1, 1], ["bottle", 1, 1], ["battery", 2, 2]]
 
 var kind := "ammo"
 var amt := 1
@@ -82,6 +85,14 @@ func _take(p: Node) -> void:
 	Sfx.ui("pickup", -4.0)
 	if kind == "note":
 		Notes.read(note_id)
+	elif kind == "photo":
+		var who: String = get_meta("owner", "Jordan")
+		Game.photos[who] = true
+		Game.stat("photos", 1)
+		Game.toast.emit("Found %s's family photo - put it on the memory wall at camp" % who)
+		var b = get_tree().current_scene.get("banter")
+		if b:
+			b.say("Elijah", "%s's gonna want this." % who)
 	elif kind != "":
 		Game.add_item(kind, amt)
 		Game.stat("looted", 1)

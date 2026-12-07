@@ -425,9 +425,9 @@ func _paint_held() -> void:
 			var p := at + Vector2(-sz.x * 0.5, -sz.y - 4.0 * S)
 			_draw.draw_rect(Rect2(p, sz), Color(0.55, 0.78, 0.95, 0.9))
 			_draw.draw_rect(Rect2(p + Vector2(sz.x * 0.25, -4.0 * S), Vector2(sz.x * 0.5, 4.0 * S)), Color("2a5ab0"))
-		"ammo", "shells", "rifle", "scrap", "part", "battery", "fiber", "bandage", "note":
+		"ammo", "shells", "rifle", "scrap", "part", "battery", "fiber", "bandage", "note", "bottle", "rock", "photo":
 			var c: Color = {"ammo": Color("e8c060"), "shells": Color("c83a2a"), "rifle": Color("6a8a3a"), "scrap": Color("9aa0aa"),
-				"part": Color("2a8a4a"), "battery": Color("2a2a2e"), "fiber": Color("8a6ab0"), "bandage": Color("f4f0e8"), "note": Color("f4f0dc")}[_held["kind"]]
+				"part": Color("2a8a4a"), "battery": Color("2a2a2e"), "fiber": Color("8a6ab0"), "bandage": Color("f4f0e8"), "note": Color("f4f0dc"), "bottle": Color("3a7a4a"), "rock": Color("7a7468"), "photo": Color("e8e0d0")}[_held["kind"]]
 			var sz := Vector2(18, 12) * S * sc
 			_draw.draw_rect(Rect2(at + Vector2(-sz.x * 0.5, -sz.y - 4.0 * S), sz), c)
 		"cooked":

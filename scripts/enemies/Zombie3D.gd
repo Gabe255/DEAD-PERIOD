@@ -72,6 +72,7 @@ var _los_t := 0.0
 var alert := 0.0            # 0..1: how sure it is something's there. 1 = it's coming for you
 var _heard := Vector3.ZERO
 var _lost_t := 0.0
+var _corpse_t := 0.0      # > 0 while the body's fresh enough to use as a disguise
 var _mark: Label3D
 var _mark_t := 0.0
 
@@ -81,8 +82,17 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 	alert = maxf(alert - delta * 0.12, 0.0)
 	if not player_alive():
 		return
-	var p := player as Player
+	var p := _me()
+	if p and p.hidden_in:
+		return   # in a closet: nothing to see, nothing to hear
 	var crouch: bool = p != null and p.crouched
+	var disguised: bool = Game.guts > 0.0 and p != null and not p.sprinting and p.fired_t > 3.0
+	if disguised and dist > 1.0:
+		if p.noise > dist:
+			alert += delta * 0.02
+		return   # you smell like one of them: they shuffle right past
+	if p and Game.night > 0.3 and p.stealth.lights_up(global_position):
+		alert += delta * 0.5 * Game.night * keen   # your beam is in its face
 	if dist < (1.2 if crouch else 2.5):
 		_alarmed()   # bumped right into you
 		return
@@ -94,7 +104,7 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 			if Sight.sees(self, player) and (front or dist < 6.0):
 				var k := (1.25 - dist / aggro_range) * 1.4 * keen
 				k *= 0.35 if crouch else 1.0
-				k *= 1.0 - 0.45 * Game.night
+				k *= 1.0 - 0.45 * Game.night * (0.2 if p and p.stealth.light_on else 1.0)
 				k *= 1.0 - 0.3 * Game.raining
 				k *= 1.0 - 0.5 * Game.fog
 				k *= [0.7, 1.0, 1.3][Game.difficulty]
@@ -112,6 +122,17 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 func _alarmed() -> void:
 	alert = 1.0
 	set_ai("chase")
+
+
+## A bottle smashed over there: go look (never full alert on its own).
+func distract(at: Vector3) -> void:
+	if dead or not ai in ["idle", "search"]:
+		return
+	_heard = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
+	alert = clampf(maxf(alert, 0.45), 0.0, 0.85)
+	_mark_t = 1.0
+	set_ai("search")
+	_state_t = 0.0
 
 
 ## Something loud over there (a gunshot, an alarm).
@@ -147,17 +168,36 @@ func set_ai(s: String) -> void:
 
 
 # ---- silent takedowns -----------------------------------------------------------------------
+func _me() -> Player:
+	return get_tree().get_first_node_in_group("player") as Player
+
+
 func prompt() -> String:
-	if dead or kind == "tank" or not ai in ["idle", "search"] or player == null:
+	var me := _me()
+	if dead and _corpse_t > 0.0 and me and Game.guts < 30.0 and kind != "crawler":
+		return "E  Smear its guts on you (zombies ignore you)"
+	if dead or kind == "tank" or not ai in ["idle", "search"] or me == null:
 		return ""
-	var to_p := player.global_position - global_position; to_p.y = 0
+	var to_p := me.global_position - global_position; to_p.y = 0
 	var behind := facing_vec().dot(to_p.normalized()) < -0.2
-	if to_p.length() < 1.9 and (behind or ((player as Player).crouched and alert < 0.5)):
+	if to_p.length() < 1.9 and (behind or (me.crouched and alert < 0.5)):
 		return "E  Silent takedown"
 	return ""
 
 
 func interact(p: Node) -> void:
+	if dead:
+		if _corpse_t > 0.0 and p.has_method("begin_act"):
+			p.begin_act("grab", 1.1, func():
+				Game.guts = 150.0
+				Sfx.play("squelch", global_position, 0.0)
+				Game.toast.emit("Covered in guts - zombies think you're one of them. Don't run, don't shoot. Rain washes it off.")
+				Game.stat("guts", 1)
+				var b = get_tree().current_scene.get("banter")
+				if b:
+					b.say("Elijah", ["This is the worst thing I've ever done.", "Oh that SMELLS. Okay. Okay. Don't throw up.", "Smells like the school cafeteria."][randi() % 3])
+			)
+		return
 	if prompt() != "" and p.has_method("takedown"):
 		p.takedown(self)
 
@@ -237,7 +277,8 @@ func _think(delta: float) -> void:
 			_los_t -= delta
 			if _los_t <= 0.0:
 				_los_t = 0.5
-				if Sight.sees(self, player):
+				var me_p := _me()
+				if Sight.sees(self, player) and not (player == me_p and me_p.hidden_in):
 					_lost_t = 0.0
 					_heard = player.global_position
 			if not player_alive() or dist > aggro_range * 2.0:
@@ -373,8 +414,9 @@ func _die() -> void:
 			rig.pose_dead()
 	if _bar:
 		_bar.visible = false
+	_corpse_t = 1.0
 	var tw := create_tween()
-	tw.tween_interval(6.0)
+	tw.tween_interval(24.0)
 	tw.tween_property(self, "position:y", position.y - 0.6, 1.5)
 	tw.tween_callback(queue_free)
 	var w := get_tree().current_scene

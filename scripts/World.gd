@@ -473,11 +473,15 @@ func _maple_street() -> void:
 	road.material_override = rm
 	road.position = Vector3(STREET.x, y + 0.02, STREET.y)
 	add_child(road)
+	var owners: Array = CampWalls.OWNERS.duplicate()
+	owners.shuffle()
 	for hx in HOUSE_X:
 		for side in [-1, 1]:
 			var h := House.new()
 			h.world = self
 			h.home = hx == HOUSE_X[0] and side > 0
+			if not h.home and not owners.is_empty() and randf() < 0.6:
+				h.owner_name = owners.pop_back()
 			add_child(h)
 			var hz: float = STREET.y + side * 12.0
 			h.global_position = Vector3(hx + randf_range(-1.5, 1.5), height_at(hx, hz), hz)
@@ -596,6 +600,9 @@ func _camp_fence() -> void:
 func _camp() -> void:
 	var y := height_at(0, 0)
 	_rain_barrel(Vector3(5.5, 0, -3.5))
+	var walls := CampWalls.new()
+	add_child(walls)
+	walls.build(self, Vector3(-2.6, height_at(-2.6, -7.0), -7.0), Vector3(2.8, height_at(2.8, -7.0), -7.0))
 	var fire := Campfire.new()
 	add_child(fire)
 	fire.position = Vector3(0, y, 0)

@@ -19,6 +19,11 @@ var wet := 0.0            # 0..1, out in the rain
 var raining := 0.0        # 0..1, set by the weather
 var fog := 0.0            # 0..1, set by the weather
 var night := 0.0          # 0..1, set by the day/night cycle
+var guts := 0.0           # seconds of zombie-guts disguise left (rain washes it off faster)
+var flash_batt := 100.0   # flashlight battery %
+var days_best := 0        # most days survived (saved)
+var photos := {}          # family photos found on Maple Street (owner -> true)
+var photos_seen := {}     # ...and already shown to their owner at camp
 var weapon_level := 0
 var crew_hold := false
 var busy := false        # dialogue / crafting open
@@ -38,7 +43,7 @@ var _hitstop_until := 0
 
 const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "berries": "Berries", "wood": "Wood", "fiber": "Cloth",
 	"stone": "Stone", "meat": "Raw meat", "cooked": "Cooked meat", "bandage": "Bandage",
-	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Car battery"}
+	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo"}
 const WEAPONS := ["Pistol"]
 ## id -> [label, cost {item: n}, what it does]
 const RECIPES := {
@@ -81,6 +86,8 @@ func _input(e: InputEvent) -> void:
 
 
 func _set_mode(m: String) -> void:
+	if m == "touch" and not Input.get_connected_joypads().is_empty():
+		return   # a controller is plugged in: a stray tap on the screen shouldn't pop the buttons back up
 	if input_mode != m:
 		input_mode = m
 		if m == "kb" and touch_device:
@@ -94,7 +101,7 @@ func _on_joy(device: int, connected: bool) -> void:
 		toast.emit("Controller connected" + ((": " + nm) if nm != "" else "") + " - touch buttons hidden")
 	elif Input.get_connected_joypads().is_empty():
 		_set_mode("touch" if touch_device else "kb")
-		toast.emit("Controller disconnected")
+		toast.emit("Controller disconnected" + (" - touch buttons are back" if touch_device else ""))
 
 
 func _bind_inputs() -> void:
@@ -124,7 +131,9 @@ func _bind_inputs() -> void:
 		"crew": [["k", KEY_G], ["j", JOY_BUTTON_DPAD_LEFT]],
 		"crouch": [["k", KEY_X], ["k", KEY_CTRL], ["j", JOY_BUTTON_B]],
 		"place_spikes": [["k", KEY_B], ["j", JOY_BUTTON_BACK]],
-		"place_fire": [["k", KEY_H], ["j", JOY_BUTTON_TOUCHPAD]],
+		"place_fire": [["k", KEY_H]],
+		"throw": [["k", KEY_Z]],
+		"flashlight": [["k", KEY_L], ["j", JOY_BUTTON_TOUCHPAD]],
 		"pause": [["k", KEY_ESCAPE], ["k", KEY_P], ["j", JOY_BUTTON_START]],
 		# kept so menus / dialogue that listen for them still work
 		"attack": [["m", MOUSE_BUTTON_LEFT], ["a", JOY_AXIS_TRIGGER_RIGHT, 1.0]],
@@ -160,7 +169,11 @@ func new_game() -> void:
 	thirst = 100.0
 	warmth = 100.0
 	bleeding = 0.0
-	inventory = {}
+	guts = 0.0
+	flash_batt = 100.0
+	photos = {}
+	photos_seen = {}
+	inventory = {"bottle": 1}
 	weapon_level = 0
 	recruited = {}
 	saved = []
@@ -350,6 +363,10 @@ func _survival(delta: float) -> void:
 		hp = maxf(hp - 1.0 * delta, 1.0)
 		stats_changed.emit()
 		_warn("You're dehydrated - drink some water (Q)")
+	if guts > 0.0:
+		guts = maxf(guts - delta * (1.0 + 5.0 * raining), 0.0)   # the rain washes it off fast
+		if guts <= 0.0:
+			toast.emit("The zombie guts washed off - they can tell you're alive again" if raining > 0.3 else "The guts disguise wore off")
 	if bleeding > 0.0:
 		hp -= bleeding * delta
 		bleeding = maxf(bleeding - delta * 0.05, 0.0)             # slowly clots on its own... very slowly
@@ -450,6 +467,7 @@ func save_progress() -> void:
 	cf.set_value("p", "stats", stats)
 	cf.set_value("p", "unlocked", unlocked)
 	cf.set_value("p", "notes", notes_found)
+	cf.set_value("p", "days_best", days_best)
 	cf.save(PROGRESS_PATH)
 
 
@@ -459,3 +477,4 @@ func load_progress() -> void:
 		stats = cf.get_value("p", "stats", {})
 		unlocked = cf.get_value("p", "unlocked", {})
 		notes_found = cf.get_value("p", "notes", {})
+		days_best = cf.get_value("p", "days_best", 0)

@@ -71,6 +71,10 @@ var leg_hit := 0.0        # damage the current shot did to the legs (zombies dro
 var holstered := false    # gun put away: fire swings your melee weapon (or fists), and you move quieter
 var noise := 0.0          # how far away a zombie can hear you right now (m)
 var _eye_y := EYE
+var stealth: Stealth
+var hidden_in: Node3D = null   # a closet you're hiding in
+var _spike_hold := -1.0         # controller: tap Create = spikes, hold = campfire
+var fired_t := 0.0              # seconds since the last gunshot (the guts disguise doesn't survive that)
 var speed01 := 0.0                   # 0..1 how fast we move (viewmodel bob)
 
 var _cd := 0.0
@@ -152,6 +156,8 @@ func _ready() -> void:
 	head.add_child(cam)
 	cam.current = true
 	spawn_point = global_position
+	stealth = load("res://scripts/Stealth.gd").new()
+	add_child(stealth)
 
 
 func facing_vec() -> Vector3:
@@ -206,6 +212,10 @@ func _physics_process(delta: float) -> void:
 		var k := (0.5 if aiming else 1.0) * PAD_SENS * delta * Game.setting("sens", 1.0)
 		yaw -= pad.x * absf(pad.x) * k * 1.3
 		pitch = clampf(pitch - pad.y * absf(pad.y) * k * Game.inv_y(), -1.45, 1.45)
+	fired_t += delta
+	if hidden_in:
+		_hidden_tick(delta)
+		return
 	_aim_assist(delta)
 	_find_focus()
 	_tick_orders(delta)
@@ -263,11 +273,9 @@ func _physics_process(delta: float) -> void:
 		_step_t += delta * flat
 		if _step_t > 2.4:
 			_step_t = 0.0
-			var surf := "step_grass"
 			var fc := get_last_slide_collision()
-			if fc and fc.get_collider() is StaticBody3D and (fc.get_collider() as Node).get_parent() is House:
-				surf = "step_wood"
-			Sfx.ui(surf, -14.0 if flat < 6.0 else -10.0)
+			var surf := stealth.surface(fc.get_collider() as Node if fc else null)
+			Sfx.ui(surf, (-20.0 if crouched else -14.0) if flat < 6.0 else -10.0)
 	# guns
 	if Game.setting("toggle_aim", 0.0) > 0.5:
 		if free and Input.is_action_just_pressed("aim"):
@@ -313,8 +321,11 @@ func _physics_process(delta: float) -> void:
 					_start_reload()
 				else:
 					Game.toast.emit("Out of ammo - punch (V) or run!")
-		if Input.is_action_just_pressed("reload") and not holstered:
-			_start_reload()
+		if Input.is_action_just_pressed("reload"):
+			if holstered:
+				stealth.throw()   # gun's away: R1 throws a bottle / rock
+			else:
+				_start_reload()
 		if Input.is_action_just_pressed("swap"):
 			swap_next()
 		if Input.is_action_just_pressed("melee") and _melee_cd <= 0.0:
@@ -328,9 +339,20 @@ func _physics_process(delta: float) -> void:
 		elif Input.is_action_just_pressed("crew") and not Game.recruited.is_empty():
 			_order_t = 0.0
 		elif Input.is_action_just_pressed("place_spikes"):
-			_place("spikes")
+			if Game.input_mode == "pad":
+				_spike_hold = 0.0
+			else:
+				_place("spikes")
 		elif Input.is_action_just_pressed("place_fire"):
 			_place("campfire")
+	if _spike_hold >= 0.0:
+		_spike_hold += delta
+		if _spike_hold > 0.55:
+			_spike_hold = -1.0
+			_place("campfire")
+		elif not Input.is_action_pressed("place_spikes"):
+			_spike_hold = -1.0
+			_place("spikes")
 	# camera: look + recoil + shake + aim zoom
 	_recoil = move_toward(_recoil, 0.0, delta * 0.35)
 	_shake = maxf(_shake - delta * 1.6, 0.0)
@@ -344,6 +366,7 @@ func _physics_process(delta: float) -> void:
 func _fire() -> void:
 	var g: Dictionary = GUNS[gun]
 	mag[gun] -= 1
+	fired_t = 0.0
 	_cd = g["rate"]
 	var kills := 0
 	var any_head := false
@@ -621,6 +644,8 @@ func _shove() -> void:
 func take_hit(damage: float, knock: Vector3, _from: Node = null, _unblockable := false) -> void:
 	if state == S.DEAD or _invuln > 0.0 or Game.busy:
 		return   # nobody gets hit mid-conversation
+	if hidden_in:
+		leave_hiding()   # it found you and dragged you out
 	Game.damage(damage * Game.dmg_taken_mult())
 	Game.wound(damage * Game.dmg_taken_mult())
 	_invuln = 0.45
@@ -953,3 +978,58 @@ func takedown(z: Node3D) -> void:
 	z.set_ai("grabbed")
 	velocity = Vector3.ZERO
 	shake(0.15)
+
+
+# ---- hiding in closets -----------------------------------------------------------------------
+func hide_in(spot: Node3D) -> void:
+	hidden_in = spot
+	collision_layer = 0
+	$Hurtbox.collision_layer = 0
+	velocity = Vector3.ZERO
+	global_position = spot.global_position - Vector3(0, 0.0, 0)
+	yaw = spot.global_rotation.y
+	pitch = -0.05
+	crouched = false
+	head.position.y = EYE - 0.1
+	Sfx.play("creak", global_position, -6.0)
+	noise = 0.0
+	if stealth.light_on:
+		stealth.toggle_light()
+	for z in get_tree().get_nodes_in_group("enemies"):
+		if z.get("ai") == "chase" and z.global_position.distance_to(global_position) < 5.0 and Sight.sees(z, self):
+			return   # it watched you climb in: no fooling it
+	for z in get_tree().get_nodes_in_group("enemies"):
+		if z.get("ai") == "chase":
+			z.set("_lost_t", 3.5)   # out of sight: it gives up soon
+	Game.stat("hid", 1)
+
+
+func leave_hiding() -> void:
+	if hidden_in == null:
+		return
+	var spot := hidden_in
+	hidden_in = null
+	collision_layer = 2
+	$Hurtbox.collision_layer = 8
+	global_position = spot.global_position + spot.global_basis.z * -0.9 + Vector3(0, 0.1, 0)
+	Sfx.play("creak", global_position, -6.0)
+
+
+func _hidden_tick(delta: float) -> void:
+	noise = 0.0
+	sprinting = false
+	aiming = false
+	speed01 = 0.0
+	var pad := Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
+	if pad.length() > 0.12:
+		var k := PAD_SENS * delta * Game.setting("sens", 1.0)
+		yaw -= pad.x * absf(pad.x) * k
+		pitch = clampf(pitch - pad.y * absf(pad.y) * k * Game.inv_y(), -0.5, 0.4)
+	var base: float = hidden_in.global_rotation.y
+	yaw = base + clampf(wrapf(yaw - base, -PI, PI), -0.6, 0.6)   # peek through the slats
+	pitch = clampf(pitch, -0.5, 0.4)
+	focus = hidden_in
+	if not Game.busy and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("jump")):
+		leave_hiding()
+	rotation.y = yaw
+	head.rotation = Vector3(pitch, 0, 0)
