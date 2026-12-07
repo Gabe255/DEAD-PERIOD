@@ -53,10 +53,18 @@ func _label(text: String) -> void:
 	lbl.pixel_size = 0.01
 	lbl.position.y = 1.15
 	add_child(lbl)
-	var glow := OmniLight3D.new()
-	glow.light_color = Color("ffd890"); glow.light_energy = 0.8; glow.omni_range = 2.5
-	glow.position.y = 0.8
-	add_child(glow)
+	# glowing ring on the ground (no real light: adding / removing lights stalls phones)
+	var ring := MeshInstance3D.new()
+	var t := TorusMesh.new(); t.inner_radius = 0.45; t.outer_radius = 0.6; t.rings = 24; t.ring_segments = 4
+	ring.mesh = t
+	ring.scale.y = 0.15
+	ring.position.y = 0.06
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.85, 0.5, 0.7)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = m
+	add_child(ring)
 
 
 func _box(size: Vector3, pos: Vector3, c: Color) -> void:

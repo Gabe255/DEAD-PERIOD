@@ -49,7 +49,7 @@ func _ready() -> void:
 	_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_combo.pivot_offset = Vector2(220, 30)
 	_items = _label(18, Color("d8ccff"))
-	_items.position = Vector2(28, 74)
+	_items.position = Vector2(28, 92)
 	_hint = _label(15, Color(0.85, 0.8, 1.0, 0.75))
 	_hint.anchor_top = 1.0; _hint.anchor_bottom = 1.0
 	_hint.offset_left = 24.0; _hint.offset_top = -60.0; _hint.offset_bottom = -12.0
@@ -164,10 +164,39 @@ func _process(delta: float) -> void:
 	_bars.queue_redraw()
 
 
+func _icon_heart(c: Vector2) -> void:
+	var col := Color("ff4d6d")
+	_bars.draw_circle(c + Vector2(-4, -2), 5.5, Color(0, 0, 0, 0.7))
+	_bars.draw_circle(c + Vector2(4, -2), 5.5, Color(0, 0, 0, 0.7))
+	_bars.draw_colored_polygon(PackedVector2Array([c + Vector2(-10, 0), c + Vector2(10, 0), c + Vector2(0, 11)]), Color(0, 0, 0, 0.7))
+	_bars.draw_circle(c + Vector2(-4, -2), 4.5, col)
+	_bars.draw_circle(c + Vector2(4, -2), 4.5, col)
+	_bars.draw_colored_polygon(PackedVector2Array([c + Vector2(-8.5, -0.5), c + Vector2(8.5, -0.5), c + Vector2(0, 9)]), col)
+
+
+func _icon_bolt(c: Vector2) -> void:
+	var pts := PackedVector2Array([c + Vector2(2, -9), c + Vector2(-6, 1), c + Vector2(-1, 1), c + Vector2(-3, 9), c + Vector2(6, -2), c + Vector2(1, -2)])
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	_bars.draw_colored_polygon(pts, Color("5ef2ff"))
+	_bars.draw_polyline(outline, Color(0, 0, 0, 0.7), 1.5)
+
+
+func _icon_can(c: Vector2) -> void:
+	_bars.draw_rect(Rect2(c.x - 7, c.y - 8, 14, 16), Color(0, 0, 0, 0.7))
+	_bars.draw_rect(Rect2(c.x - 6, c.y - 7, 12, 14), Color("c0c4c8"))
+	_bars.draw_rect(Rect2(c.x - 6, c.y - 3, 12, 7), Color("e0a040"))
+	_bars.draw_rect(Rect2(c.x - 6, c.y - 7, 12, 2), Color("8a8e94"))
+
+
 func _draw_hud() -> void:
-	var x := 28.0
+	var x := 58.0
 	var y := 28.0
-	var w := 320.0
+	var w := 300.0
+	# icons: heart = health, lightning = stamina (running), can = hunger
+	_icon_heart(Vector2(36, y + 9))
+	_icon_bolt(Vector2(36, y + 33))
+	_icon_can(Vector2(36, y + 51))
 	_bars.draw_rect(Rect2(x - 3, y - 3, w + 6, 24), Color(0.05, 0.0, 0.1, 0.8))
 	var hpw := w * Game.hp / Game.max_hp
 	var rally := player.rally if player else 0.0
@@ -175,11 +204,11 @@ func _draw_hud() -> void:
 	_bars.draw_rect(Rect2(x, y, rw, 18), Color("ff9f1c"))
 	_bars.draw_rect(Rect2(x, y, hpw, 18), Color("ff4d6d"))
 	_bars.draw_rect(Rect2(x, y, hpw, 5), Color(1, 1, 1, 0.18))
-	_bars.draw_rect(Rect2(x - 3, y + 26, w * 0.75 + 6, 12), Color(0.05, 0.0, 0.1, 0.8))
-	_bars.draw_rect(Rect2(x, y + 29, w * 0.75 * Game.stamina / Game.max_stamina, 6), Color("5ef2ff"))
-	_bars.draw_rect(Rect2(x - 3, y + 40, w * 0.5 + 6, 10), Color(0.05, 0.0, 0.1, 0.8))
+	_bars.draw_rect(Rect2(x - 3, y + 26, w * 0.75 + 6, 14), Color(0.05, 0.0, 0.1, 0.8))
+	_bars.draw_rect(Rect2(x, y + 29, w * 0.75 * Game.stamina / Game.max_stamina, 8), Color("5ef2ff"))
+	_bars.draw_rect(Rect2(x - 3, y + 44, w * 0.5 + 6, 14), Color(0.05, 0.0, 0.1, 0.8))
 	var hc := Color("e0a040") if Game.hunger > 25.0 else Color("ff5a3c").lerp(Color("e0a040"), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))
-	_bars.draw_rect(Rect2(x, y + 42, w * 0.5 * Game.hunger / 100.0, 5), hc)
+	_bars.draw_rect(Rect2(x, y + 47, w * 0.5 * Game.hunger / 100.0, 8), hc)
 	# lock-on reticle
 	if player and player.lock_target and is_instance_valid(player.lock_target):
 		var cam := _bars.get_viewport().get_camera_3d()

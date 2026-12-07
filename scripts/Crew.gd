@@ -37,6 +37,9 @@ var _hurtbox: Area3D
 var _tag: Label3D
 
 
+var _stuck_t := 0.0
+
+
 func _ready() -> void:
 	info = PEOPLE[id]
 	add_to_group("crew")
@@ -197,7 +200,14 @@ func _physics_process(delta: float) -> void:
 				velocity = Vector3.ZERO
 	velocity.x = move_toward(velocity.x, want.x * speed, 30.0 * delta)
 	velocity.z = move_toward(velocity.z, want.z * speed, 30.0 * delta)
-	if is_on_wall() and is_on_floor() and speed > 2.0:
+	# only hop when actually stuck on something for a moment (slopes and bumping into you don't count)
+	var moving := Vector2(velocity.x, velocity.z).length()
+	if is_on_wall() and is_on_floor() and speed > 2.0 and moving < 0.8:
+		_stuck_t += delta
+	else:
+		_stuck_t = 0.0
+	if _stuck_t > 0.4:
+		_stuck_t = 0.0
 		velocity.y = 6.5
 	move_and_slide()
 	if global_position.y < -30.0:

@@ -4,6 +4,18 @@ extends CanvasLayer
 
 var player: Node
 var gun_rect: TextureRect
+var lh_rect: TextureRect      # Elijah's left hand: grips, drops to grab a mag, pumps, shoves
+var _tex := {}
+var _pump := 0.0
+var _last_gun := ""
+## Pixel layout on a 320 x 220 virtual screen. base: where the gun layer's top-left goes.
+## tip: muzzle inside the gun image. grip: where the left hand holds on. k: extra scale.
+const LAYOUT := {
+	"pistol": {"base": Vector2(85, 93), "tip": Vector2(60, 26), "grip": Vector2(52, 80), "mag": Vector2(60, 96), "k": 1.25, "behind": true},
+	"shotgun": {"base": Vector2(112, 102), "tip": Vector2(53, 40), "grip": Vector2(97, 69), "mag": Vector2(140, 92), "k": 1.0, "behind": false},
+	"ar": {"base": Vector2(112, 102), "tip": Vector2(53, 40), "grip": Vector2(94, 68), "mag": Vector2(118, 98), "k": 1.0, "behind": false},
+}
+const LH_CENTER := Vector2(46, 16)   # the hand inside the left-hand images
 var _draw: Control
 var _ammo: Label
 var _obj: Label
@@ -20,18 +32,16 @@ var _base_size := Vector2.ZERO
 var _shove := 0.0
 var _hint: Label
 var _sprint := 0.0
+var _muzzle := Vector2.ZERO
 
 
 func _ready() -> void:
 	layer = 5
 	add_to_group("vm")
-	gun_rect = TextureRect.new()
-	gun_rect.texture = load("res://assets/sprites/fps_pistol.png")
-	gun_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	gun_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	gun_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	gun_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(gun_rect)
+	for k in ["pistol", "shotgun", "ar", "lhand_grip", "lhand_mag", "lhand_palm"]:
+		_tex[k] = load("res://assets/sprites/vm_%s.png" % k)
+	lh_rect = _layer()
+	gun_rect = _layer()
 	_draw = Control.new()
 	_draw.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -42,7 +52,7 @@ func _ready() -> void:
 	_ammo.offset_left = -330; _ammo.offset_right = -36; _ammo.offset_top = -132; _ammo.offset_bottom = -84
 	_ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_obj = _label(19, Color("ffe6a8"))
-	_obj.position = Vector2(28, 104)
+	_obj.position = Vector2(28, 122)
 	_hs = _label(22, Color("ffd166"))
 	_hs.anchor_left = 0.5; _hs.anchor_right = 0.5; _hs.anchor_top = 0.5; _hs.anchor_bottom = 0.5
 	_hs.offset_left = -120; _hs.offset_right = 120; _hs.offset_top = 34; _hs.offset_bottom = 64
@@ -51,6 +61,16 @@ func _ready() -> void:
 	_hint.anchor_left = 0.5; _hint.anchor_right = 0.5; _hint.anchor_top = 0.5; _hint.anchor_bottom = 0.5
 	_hint.offset_left = -220; _hint.offset_right = 220; _hint.offset_top = 70; _hint.offset_bottom = 104
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _layer() -> TextureRect:
+	var r := TextureRect.new()
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(r)
+	return r
 
 
 func _label(sz: int, c: Color) -> Label:
@@ -73,8 +93,10 @@ func on_shove() -> void:
 	_shove = 1.0
 
 
-func _on_fired(_g: String) -> void:
+func _on_fired(g: String) -> void:
 	_kick = 1.0
+	if g == "shotgun":
+		_pump = 1.0
 	_flash = 0.06
 
 
@@ -102,36 +124,77 @@ func _process(delta: float) -> void:
 	_hs.visible = _hs_t > 0.0
 	_aim = lerpf(_aim, 1.0 if player.aiming else 0.0, 1.0 - exp(-14.0 * delta))
 	var vs := get_viewport().get_visible_rect().size
-	var h := vs.y * 0.62
-	var sz := Vector2(h, h)
+	var S := vs.y / 220.0                                   # one virtual pixel on screen
+	var origin := Vector2(vs.x * 0.5 - 160.0 * S, 0.0)
+	var L: Dictionary = LAYOUT[player.gun]
+	var k: float = L["k"]
+	if player.gun != _last_gun:
+		_last_gun = player.gun
+		gun_rect.texture = _tex[player.gun]
+		move_child(lh_rect, gun_rect.get_index() if L["behind"] else gun_rect.get_index() + 1)
 	var bob: float = player.speed01
 	_sprint = lerpf(_sprint, 1.0 if player.sprinting else 0.0, 1.0 - exp(-8.0 * delta))
 	var rate := 9.0 + 3.0 * _sprint
 	# figure-eight bob: side to side once per two steps, up and down every step
-	var bx := sin(_t * rate * 0.5) * (16.0 + 22.0 * _sprint) * bob
-	var by := absf(sin(_t * rate * 0.5)) * (10.0 + 18.0 * _sprint) * bob
-	var idle_sway := Vector2(sin(_t * 1.3) * 3.0, sin(_t * 2.1) * 2.5) * (1.0 - bob)
-	# reload: lower and tilt, slap the mag in, bring it back up
-	var reload := 0.0
-	var slap := 0.0
+	var off := Vector2(sin(_t * rate * 0.5) * (5.0 + 7.0 * _sprint), absf(sin(_t * rate * 0.5)) * (3.5 + 6.0 * _sprint)) * bob
+	off += Vector2(sin(_t * 1.3), sin(_t * 2.1) * 0.8) * (1.0 - bob)          # breathing sway
+	off += Vector2(2.0, 10.0) * _kick + Vector2(0, 14.0) * _sprint - Vector2(4.0, 6.0) * _aim
+	var rot := -_kick * 0.06 + _sprint * 0.35
+	# reload: tilt the gun, left hand drops away, comes back with a mag, slaps it in, back to the grip
+	var lh_tex := "lhand_grip"
+	var lh_off := Vector2.ZERO
+	var lh_scale := 1.0
 	if player.reload_t > 0.0:
 		var g: Dictionary = player.GUNS[player.gun]
 		var p: float = 1.0 - player.reload_t / float(g["reload"])
-		reload = clampf(p / 0.25, 0.0, 1.0) * clampf((1.0 - p) / 0.2, 0.0, 1.0)
-		reload = reload * reload * (3.0 - 2.0 * reload)
-		slap = maxf(0.0, 1.0 - absf(p - 0.55) / 0.08)
-	# shove: gun swings left and thrusts forward, then settles
-	_shove = move_toward(_shove, 0.0, delta * 3.2)
+		var env := clampf(p / 0.18, 0.0, 1.0) * clampf((1.0 - p) / 0.18, 0.0, 1.0)
+		env = env * env * (3.0 - 2.0 * env)
+		rot += 0.32 * env
+		off += Vector2(-6.0, 10.0) * env
+		var magp: Vector2 = (L["mag"] - L["grip"]) * k
+		if p < 0.25:
+			lh_off = Vector2(-10, 100) * (p / 0.25)
+		elif p < 0.5:
+			lh_tex = "lhand_mag"
+			lh_off = magp + Vector2(-10, 100).lerp(Vector2.ZERO, (p - 0.25) / 0.25)
+		elif p < 0.62:
+			lh_tex = "lhand_mag"
+			lh_off = magp + Vector2(0, -6.0 * sin((p - 0.5) / 0.12 * PI))   # slap
+		else:
+			lh_off = magp.lerp(Vector2.ZERO, clampf((p - 0.62) / 0.2, 0.0, 1.0))
+	# shotgun pump after each shot
+	_pump = move_toward(_pump, 0.0, delta * 2.6)
+	if _pump > 0.0:
+		lh_off += Vector2(12.0, 7.5) * sin((1.0 - _pump) * PI) * (1.0 if _pump < 0.85 else 0.0)
+	# shove: gun swings out of the way, open left hand pushes into the middle
+	_shove = move_toward(_shove, 0.0, delta * 2.2)
 	var sp := sin(_shove * PI)
-	# held in the middle of the screen, slightly low; aiming raises it to the crosshair
-	var home := Vector2(vs.x * 0.5 - sz.x * 0.5 + vs.x * 0.02 * (1.0 - _aim), vs.y - sz.y * 0.9)
-	home.y += _aim * sz.y * 0.04
-	gun_rect.size = sz
-	gun_rect.pivot_offset = Vector2(sz.x * 0.5, sz.y * 0.8)
-	gun_rect.position = home + idle_sway + Vector2(bx - sp * sz.x * 0.22, by + _kick * 34.0 + reload * sz.y * 0.32 + slap * 26.0 - sp * sz.y * 0.12 + _sprint * 40.0)
-	gun_rect.rotation = -_kick * 0.06 + 0.55 * reload - sp * 0.7 + _sprint * 0.35 + bx * 0.002
-	gun_rect.scale = Vector2.ONE * (1.0 + sp * 0.18)
-	gun_rect.modulate = Color(0.85, 0.85, 0.95) if player.gun == "shotgun" else Color.WHITE
+	if _shove > 0.0:
+		lh_tex = "lhand_palm"
+		off += Vector2(40.0, 30.0) * sp
+		rot += 0.3 * sp
+		var to_mid: Vector2 = Vector2(148, 128) - (L["base"] + L["grip"] * k)
+		lh_off = to_mid * sp + Vector2(0, 30.0) * (1.0 - sp)
+		lh_scale = 1.0 + 0.5 * sp
+	lh_off += Vector2(-4, 22) * _sprint
+	# place the layers
+	var gtex: Texture2D = gun_rect.texture
+	gun_rect.size = gtex.get_size() * S * k
+	var gpos: Vector2 = origin + (L["base"] + off) * S
+	gun_rect.position = gpos
+	gun_rect.pivot_offset = L["grip"] * S * k
+	gun_rect.rotation = rot
+	var ltex: Texture2D = _tex[lh_tex]
+	lh_rect.texture = ltex
+	lh_rect.size = ltex.get_size() * S * lh_scale
+	lh_rect.pivot_offset = LH_CENTER * S * lh_scale
+	# the left hand follows the gun's grip point when the gun tilts
+	var grip_screen := gpos + gun_rect.pivot_offset
+	var lh_target := grip_screen + lh_off * S
+	lh_rect.position = lh_target - LH_CENTER * S * lh_scale
+	lh_rect.rotation = rot * 0.5
+	lh_rect.visible = player.state == 0
+	_muzzle = gpos + gun_rect.pivot_offset + ((L["tip"] - L["grip"]) * k * S).rotated(rot)
 	gun_rect.visible = player.state == 0
 	var g2: Dictionary = player.GUNS[player.gun]
 	_ammo.text = "%s   %d / %d" % [g2["name"], player.mag[player.gun], Game.count(g2["ammo"])]
@@ -166,7 +229,7 @@ func _paint() -> void:
 		_draw.draw_rect(Rect2(0, 0, 26, vs.y), Color(0.7, 0, 0, a))
 		_draw.draw_rect(Rect2(vs.x - 26, 0, 26, vs.y), Color(0.7, 0, 0, a))
 	if _flash > 0.0 and gun_rect.visible and Game.setting("flash", 1.0) > 0.05:
-		var muzzle := gun_rect.position + Vector2(gun_rect.size.x * 0.5, gun_rect.size.y * 0.06)
+		var muzzle := _muzzle
 		var fa := Game.setting("flash", 1.0)
 		_draw.draw_circle(muzzle, 46.0, Color(1.0, 0.85, 0.4, 0.55 * fa))
 		_draw.draw_circle(muzzle, 22.0, Color(1.0, 1.0, 0.85, 0.9 * fa))

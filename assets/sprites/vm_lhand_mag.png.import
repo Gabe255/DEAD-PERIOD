@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8aoej05chkf6"
-path="res://.godot/imported/fps_pistol.png-ec7bf383761c68c7a3933865fbaf1ecc.ctex"
+uid="uid://bjymg7ngieuaa"
+path="res://.godot/imported/vm_lhand_mag.png-d3b2fb2ebf801ca7bce83abc3a2d7751.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/fps_pistol.png"
-dest_files=["res://.godot/imported/fps_pistol.png-ec7bf383761c68c7a3933865fbaf1ecc.ctex"]
+source_file="res://assets/sprites/vm_lhand_mag.png"
+dest_files=["res://.godot/imported/vm_lhand_mag.png-d3b2fb2ebf801ca7bce83abc3a2d7751.ctex"]
 
 [params]
 

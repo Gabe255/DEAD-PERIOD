@@ -12,6 +12,9 @@ var _warn: Control
 var _t := -1.0          # -1 while the heads-up screen is up
 var _beat := 0
 var _skip_hold := 0.0
+var _holding := {}     # what is being held down to skip: touches, mouse, keys, pad buttons
+var _skip_bar: ColorRect
+var _skip_lbl: Label
 var _look := Vector2.ZERO
 var _music: AudioStreamPlayer
 var _show_snd: AudioStreamPlayer
@@ -162,12 +165,19 @@ func _build_ui() -> void:
 	_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_sub.add_theme_constant_override("outline_size", 8)
 	_ui.add_child(_sub)
-	var skip := Label.new()
-	skip.text = "hold Esc / Start / two fingers to skip"
-	skip.add_theme_font_size_override("font_size", 14)
-	skip.modulate = Color(1, 1, 1, 0.45)
-	skip.position = Vector2(16, 12)
-	_ui.add_child(skip)
+	_skip_lbl = Label.new()
+	_skip_lbl.text = "HOLD ANYWHERE (or any button) TO SKIP"
+	_skip_lbl.add_theme_font_size_override("font_size", 18)
+	_skip_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_skip_lbl.add_theme_constant_override("outline_size", 6)
+	_skip_lbl.modulate = Color(1, 1, 1, 0.75)
+	_skip_lbl.position = Vector2(20, 14)
+	_ui.add_child(_skip_lbl)
+	_skip_bar = ColorRect.new()
+	_skip_bar.color = Color("ffb860")
+	_skip_bar.position = Vector2(20, 42)
+	_skip_bar.size = Vector2(0, 6)
+	_ui.add_child(_skip_bar)
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -240,13 +250,14 @@ func _process(delta: float) -> void:
 	var m := Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
 	_look = _look.lerp(m * Vector2(0.5, 0.25), 1.0 - exp(-4.0 * delta))
 	cam.rotation = Vector3(-_look.y - 0.06, -_look.x, 0)
-	if Input.is_action_pressed("pause") or Input.get_mouse_button_mask() == MOUSE_BUTTON_MASK_RIGHT:
+	if not _holding.is_empty():
 		_skip_hold += delta
-		if _skip_hold > 0.8:
+		if _skip_hold > 0.9:
 			_end()
 			return
 	else:
-		_skip_hold = 0.0
+		_skip_hold = maxf(_skip_hold - delta * 2.0, 0.0)
+	_skip_bar.size.x = 300.0 * _skip_hold / 0.9
 	while _beat < BEATS.size() and _t >= BEATS[_beat][0]:
 		var b: Array = BEATS[_beat]
 		_beat += 1
@@ -278,8 +289,24 @@ func _process(delta: float) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch and e.index >= 1 and e.pressed and _t >= 0.0:
-		_end()
+	if _t < 0.0:
+		return   # the heads-up screen uses taps and buttons normally
+	var key := ""
+	var down := false
+	if e is InputEventScreenTouch:
+		key = "t%d" % e.index; down = e.pressed
+	elif e is InputEventMouseButton:
+		key = "m%d" % e.button_index; down = e.pressed
+	elif e is InputEventKey and not e.echo:
+		key = "k%d" % e.physical_keycode; down = e.pressed
+	elif e is InputEventJoypadButton:
+		key = "j%d" % e.button_index; down = e.pressed
+	if key == "":
+		return
+	if down:
+		_holding[key] = true
+	else:
+		_holding.erase(key)
 
 
 func _end() -> void:
