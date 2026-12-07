@@ -7,9 +7,9 @@ extends CharacterBody3D
 const PEOPLE := {
 	"ray": {"name": "Ray", "role": "camp", "dmg": 0.0, "cd": 9.0, "hp": 130.0, "lines": []},
 	"mina": {"name": "Mina", "role": "zapper", "dmg": 16.0, "cd": 0.8, "hp": 90.0,
-		"lines": ["Mina: Whoa whoa - don't shoot! I'm not one of them!",
-			"Mina: Elijah? From Ms. Carter's class? Man, of all people.",
-			"Mina: I've been holed up in this gas station two days. My uncle's hunting rifle and a lot of patience.",
+		"lines": ["Mina: Whoa whoa - don't shoot! It's me!",
+			"Mina: Elijah! You made it out. And you brought Bella!",
+			"Mina: Station's picked clean, but I found my uncle's old hunting rifle. No sign of Jordan or Anna yet.",
 			"Mina: Ray needs radio parts? I know exactly what to pull. Let's go - I've got your back."]},
 }
 const SLOTS := [Vector2(-1.7, 2.0), Vector2(1.7, 2.2), Vector2(-2.6, 3.8), Vector2(2.6, 3.9)]

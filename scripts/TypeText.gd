@@ -4,7 +4,7 @@ extends Node
 ## Each speaker gets their own blip pitch, so you can "hear" who's talking without voice acting.
 
 const CPS := 38.0      # letters per second
-const PITCH := {"Elijah": 1.0, "Mina": 1.35, "Ray": 0.72, "Bella": 1.8, "TV": 0.9, "Mom": 1.15}
+const PITCH := {"Elijah": 1.0, "Jordan": 0.88, "Mina": 1.35, "Anna": 1.2, "Ray": 0.72, "Bella": 1.8, "TV": 0.9, "Mom": 1.15, "PA": 0.8}
 var label: Label
 var _t := 0.0
 var _n := 0

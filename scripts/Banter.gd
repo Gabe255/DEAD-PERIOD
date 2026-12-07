@@ -5,7 +5,7 @@ extends Node
 
 const IDLE_SOLO := [
 	["Elijah", "Stay close, Bella. Good girl."],
-	["Elijah", "Ray's camp, Ray's camp... Mom said follow the highway."],
+	["Elijah", "Ray's camp, Ray's camp... Jordan said past the highway."],
 	["Elijah", "Bro, I was literally on episode six. Six!"],
 	["Bella", "*sniffs a tree very seriously*"],
 	["Elijah", "If I see one more zombie in a bathrobe I'm gonna lose it."],
@@ -13,7 +13,7 @@ const IDLE_SOLO := [
 ]
 const IDLE_DUO := [
 	["Mina", "So... you come here often? To the apocalypse?"],
-	["Elijah", "My mom's gonna kill me. I left the TV on."],
+	["Elijah", "Ms. Carter is SO gonna mark us all absent."],
 	["Mina", "Bella's honestly the best shot out of all three of us."],
 	["Mina", "I used to fix cars here. Now I fix... this. Zombies. With bullets."],
 	["Elijah", "You think the evac convoy has snacks?"],
@@ -51,30 +51,21 @@ var _seen_tanks := {}
 var _was_low := false
 var _had_mina := false
 var _guns := 1
-var _sub: Label
+var _sub: SubtitleBox
 var _sub_t := 0.0
 var _queue: Array = []
 var _call_cd := 0.0
 var _seen_runners := {}
 var _was_reloading := false
-var _type: TypeText
 
 
 func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 6
 	add_child(layer)
-	_sub = Label.new()
-	_sub.anchor_left = 0.0; _sub.anchor_right = 1.0; _sub.anchor_top = 1.0; _sub.anchor_bottom = 1.0
-	_sub.offset_top = -170; _sub.offset_bottom = -110
-	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	_sub.add_theme_constant_override("outline_size", 8)
-	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sub = SubtitleBox.new(760.0, 21)
+	_sub.offset_top = -250; _sub.offset_bottom = -150
 	layer.add_child(_sub)
-	_type = TypeText.new(_sub)
-	add_child(_type)
 
 
 func say(who: String, text: String) -> void:
@@ -119,15 +110,12 @@ func _process(delta: float) -> void:
 	_call_cd -= delta
 	_sub_t -= delta
 
-	_sub.add_theme_font_size_override("font_size", int(24 * Game.setting("sub_size", 1.0)))
 	if _sub_t <= 0.0:
 		if _queue.is_empty():
-			_sub.text = ""
+			_sub.say("", "")
 		else:
 			var l: Array = _queue.pop_front()
-			var col: String = {"Elijah": "c8a8ff", "Mina": "8ac8ff", "Bella": "ffd890", "Ray": "ffb070"}.get(l[0], "ffffff")
-			_type.show("%s: %s" % [l[0], l[1]] if l[0] != "Bella" else "Bella %s" % l[1], l[0])
-			_sub.add_theme_color_override("font_color", Color(col))
+			_sub.say(l[0], l[1])
 			_sub_t = 2.2 + l[1].length() * 0.045
 
 	if Game.busy:

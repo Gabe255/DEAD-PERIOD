@@ -5,7 +5,7 @@ extends CanvasLayer
 var player: Player
 const HINT_KB := "WASD move · Mouse aim · LMB shoot · RMB aim down sights · R reload · Tab swap gun · Shift sprint · Space jump\nV punch / chop trees & junk · E talk / craft at fire · Q eat · F bandage · G Mina hold/follow · C Bella sic 'em · B spikes · H campfire"
 const HINT_PAD := "L-stick move · R-stick aim · R2 shoot · L2 aim · Square reload · Triangle swap · L3 sprint · Cross jump · R3 punch\nCircle talk / craft · D-pad: up eat, down bandage, left Mina hold/follow, right spikes · R1 Bella · Share campfire"
-const HINT_TOUCH := "Left thumb: move · drag right side to aim (works while holding FIRE) · PUNCH knocks zombies back and chops trees"
+const HINT_TOUCH := "Left thumb: move (push all the way to run) · drag right side to aim, even while holding FIRE · PUNCH knocks zombies back"
 var _bars: Control
 var _toast: Label
 var _toast_t := 0.0

@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 	var off := Vector2(sin(_t * rate * 0.5) * (5.0 + 4.0 * _sprint), absf(sin(_t * rate * 0.5)) * (3.5 + 3.5 * _sprint)) * bob
 	off += Vector2(sin(_t * 1.3), sin(_t * 2.1) * 0.8) * (1.0 - bob)          # breathing sway
 	off += Vector2(2.0, 10.0) * _kick + Vector2(0, 14.0) * _sprint - Vector2(4.0, 6.0) * _aim
-	var rot := -_kick * 0.06 + _sprint * 0.35
+	var rot := -_kick * 0.06 + _sprint * 0.22
 	# reload: tilt the gun, left hand drops away, comes back with a mag, slaps it in, back to the grip
 	var lh_tex: String = L["lh"]
 	var lh_off := Vector2.ZERO
@@ -200,7 +200,6 @@ func _process(delta: float) -> void:
 		rot += 0.25 * sp
 		fist_jab = jab
 		lh_scale = 1.55 - 0.35 * jab
-	lh_off += Vector2(-4, 22) * _sprint
 	# place the layers
 	var gtex: Texture2D = gun_rect.texture
 	gun_rect.size = gtex.get_size() * S * k
@@ -214,18 +213,23 @@ func _process(delta: float) -> void:
 	lh_rect.pivot_offset = LH_CENTER * S * lh_scale
 	# the left hand follows the gun's grip point when the gun tilts
 	var grip_screen := gpos + gun_rect.pivot_offset
-	var lh_target := grip_screen + lh_off * S
+	var lh_target := grip_screen + (lh_off * S).rotated(rot)   # stays glued to the gun as it tilts
 	if fist_jab >= 0.0:   # left hook: the fist swings in from the left side, across to the crosshair
 		var a: float = fist_jab
 		var hook: Vector2 = Vector2(30, 150).lerp(Vector2(158, 108), a) + Vector2(0, -26.0 * sin(a * PI * 0.5))
 		lh_target = origin + hook * S
 	lh_rect.position = lh_target - LH_CENTER * S * lh_scale
-	lh_rect.rotation = rot * 0.5 if fist_jab < 0.0 else lerpf(0.35, 1.05, fist_jab)
+	lh_rect.rotation = rot if fist_jab < 0.0 else lerpf(0.35, 1.05, fist_jab)
 	lh_rect.visible = player.state == 0
 	_muzzle = gpos + gun_rect.pivot_offset + ((L["tip"] - L["grip"]) * k * S).rotated(rot)
 	gun_rect.visible = player.state == 0
 	var g2: Dictionary = player.GUNS[player.gun]
 	_ammo.text = "%s   %d / %d" % [g2["name"], player.mag[player.gun], Game.count(g2["ammo"])]
+	# phones: the FIRE button lives bottom-right, so the ammo count moves up above the button cluster
+	var touch := Game.input_mode == "touch"
+	_ammo.offset_top = -470.0 if touch else -132.0
+	_ammo.offset_bottom = _ammo.offset_top + 48.0
+	_ammo.offset_right = -36.0
 	if player.reload_t > 0.0:
 		_ammo.text = "%s   reloading..." % g2["name"]
 	var key := {"kb": "R", "pad": "Square", "touch": "RELOAD"}.get(Game.input_mode, "R") as String

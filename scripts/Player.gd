@@ -17,11 +17,11 @@ const EYE := 1.62
 
 ## dmg per pellet, seconds between shots, mag size, reload time, spread (rad), pellets, view kick
 const GUNS := {
-	"pistol": {"name": "Pistol", "dmg": 26.0, "rate": 0.2, "mag": 12, "reload": 1.1, "spread": 0.01,
+	"pistol": {"name": "Pistol", "dmg": 30.0, "head": 2.5, "rate": 0.2, "mag": 12, "reload": 1.1, "spread": 0.01,
 		"pellets": 1, "kick": 0.03, "sfx": "gunshot", "ammo": "ammo"},
-	"shotgun": {"name": "Shotgun", "dmg": 15.0, "rate": 0.75, "mag": 6, "reload": 2.2, "spread": 0.065,
+	"shotgun": {"name": "Shotgun", "dmg": 16.0, "head": 1.6, "falloff": true, "rate": 0.75, "mag": 6, "reload": 2.2, "spread": 0.065,
 		"pellets": 8, "kick": 0.085, "sfx": "shotgun", "ammo": "shells"},
-	"ar": {"name": "AR", "dmg": 17.0, "rate": 0.095, "mag": 30, "reload": 1.8, "spread": 0.018,
+	"ar": {"name": "AR", "dmg": 18.0, "head": 2.0, "rate": 0.095, "mag": 30, "reload": 1.8, "spread": 0.018,
 		"pellets": 1, "kick": 0.016, "sfx": "rifle_shot", "ammo": "rifle"},
 }
 const ORDER := ["pistol", "shotgun", "ar"]
@@ -91,6 +91,22 @@ func _aim_assist(delta: float) -> void:
 	var want_yaw := atan2(-tp.x, -tp.z)
 	var k := (3.0 if aiming else 1.2) * delta
 	yaw = lerp_angle(yaw, want_yaw, k)
+
+
+## Walk up curbs, porch steps and the van floor without jumping (anything under ~45 cm).
+func _step_up(flat_vel: Vector3) -> void:
+	if not is_on_floor() or not is_on_wall() or flat_vel.length() < 0.5:
+		return
+	var dir := flat_vel.normalized()
+	if dir.dot(get_wall_normal()) > -0.3:
+		return   # not walking into it
+	var up := Vector3(0, 0.45, 0)
+	if test_move(global_transform, up):
+		return   # something above us
+	if test_move(global_transform.translated(up), dir * 0.25):
+		return   # too tall - it's a wall, not a step
+	global_position += up + dir * 0.12
+	velocity.y = 0.0
 
 
 func _ready() -> void:
@@ -192,7 +208,9 @@ func _physics_process(delta: float) -> void:
 		_jump_buf = 0.0
 		_coyote = 0.0
 	velocity.y = maxf(velocity.y, -40.0)
+	var pre_vel := velocity
 	move_and_slide()
+	_step_up(Vector3(pre_vel.x, 0, pre_vel.z))
 	if global_position.y < -30.0:
 		global_position = spawn_point + Vector3(0, 2, 0)
 		velocity = Vector3.ZERO
@@ -286,19 +304,28 @@ func _fire() -> void:
 		if t and t.has_method("take_hit") and t.get("dead") != true:
 			var top: float = (t as Node3D).global_position.y + float(t.get("height") if t.get("height") != null else 1.8)
 			var is_head: bool = h.position.y > top - 0.42 and t.get("small") != true
-			crit_hit = is_head
-			var dmg: float = g["dmg"] * (2.5 if is_head else 1.0)
+			var dmg: float = g["dmg"] * (float(g.get("head", 2.0)) if is_head else 1.0)
+			if g.get("falloff", false):   # shotgun: brutal up close, weak far away
+				var dist: float = from.distance_to(h.position)
+				dmg *= clampf(1.0 - (dist - 5.0) / 13.0 * 0.65, 0.35, 1.0)
 			var push := d * (3.0 if gun == "pistol" else 1.6)
 			push.y = 0.6
-			t.take_hit(dmg, push, self)
-			crit_hit = false
+			# add pellets up per zombie, so one blast = one hit with one big number
+			if not hit_targets.has(t):
+				hit_targets[t] = [0.0, false, Vector3.ZERO]
+			hit_targets[t][0] += dmg
+			hit_targets[t][1] = hit_targets[t][1] or is_head
+			hit_targets[t][2] += push
 			any_hit = true
 			any_head = any_head or is_head
-			hit_targets[t] = true
 			Fx.burst(get_parent(), h.position, Color("7a1a14"), 6 if not is_head else 12, 3.0)
 		else:
 			Fx.burst(get_parent(), h.position, Color("c8c0a8"), 4, 2.0)
 	for t in hit_targets:
+		if is_instance_valid(t) and t.get("dead") != true:
+			crit_hit = hit_targets[t][1]
+			t.take_hit(hit_targets[t][0], hit_targets[t][2], self)
+			crit_hit = false
 		if not is_instance_valid(t) or t.get("dead") == true:
 			kills += 1
 	if any_hit:

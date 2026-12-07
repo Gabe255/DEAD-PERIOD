@@ -14,15 +14,16 @@ const CHARS := {
 		"idle": 8, "guard_idle": 8, "walk": 10, "run": 14, "guard_run": 13, "jump": 12,
 		"hurt": 16, "death": 12, "jab": 0, "cross": 0, "hook": 0, "uppercut": 0, "low_kick": 0,
 		"air_kick": 0, "dash": 18, "block": 0, "pockets_out": 8}},
-	"jordan": {"strip": "jordan2", "fw": 38, "h": 1.85, "anims": {"idle": 6, "talk": 8}},
-	"mina": {"strip": "mina2", "fw": 29, "h": 1.62, "anims": {"idle": 6, "walk": 9}},
-	"anna": {"strip": "anna2", "fw": 40, "h": 1.68, "anims": {"idle": 6, "talk": 8}},
-	"ray": {"files": "npcs/ray_%s_%d.png", "n": 4, "h": 1.82, "anims": {"idle": 5, "talk": 7, "wave": 7}},
+	"jordan": {"strip": "people/jordan", "fw": 100, "h": 1.85, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
+	"mina": {"strip": "people/mina", "fw": 100, "h": 1.62, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
+	"anna": {"strip": "people/anna", "fw": 100, "h": 1.68, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
+	"ray": {"strip": "people/ray", "fw": 100, "h": 1.82, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
+	"student": {"strip": "people/student", "fw": 100, "h": 1.75, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
 	"husk": {"single": "enemies/husk.png", "h": 2.05},
 	"brute": {"single": "enemies/brute.png", "h": 2.3},
 	"mite": {"single": "enemies/skitter_mite.png", "h": 0.62},
 	"spitter": {"single": "enemies/spitter.png", "h": 1.7},
-	"bella": {"tres": "bella/bella_frames.tres", "h": 0.78},
+	"bella": {"strip": "people/bella", "fw": 64, "h": 0.78, "anims": {"idle": 4, "walk": 10, "run": 14, "bark": 8, "bite": 12, "hurt": 8, "lie": 2, "sit": 2, "sleep": 1, "sniff": 6}},
 	"z_walker": {"strip": "zombies/walker", "fw": 100, "h": 1.85, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
 	"z_runner": {"strip": "zombies/runner", "fw": 100, "h": 1.8, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
 	"z_tank": {"strip": "zombies/tank", "fw": 100, "h": 2.4, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
@@ -98,7 +99,7 @@ static func _load(cid: String) -> Array:
 				sf.add_animation(a)
 				var fps: float = c["anims"][a]
 				sf.set_animation_speed(a, fps if fps > 0.0 else 12.0)
-				sf.set_animation_loop(a, a in ["idle", "guard_idle", "walk", "run", "guard_run", "talk", "wave"])
+				sf.set_animation_loop(a, a in ["idle", "guard_idle", "walk", "run", "guard_run", "talk", "wave", "lie", "sit", "sleep", "sniff"])
 				if c.has("files"):
 					for i in int(c["n"]):
 						var path: String = DIR + (c["files"] % [a, i])
@@ -250,8 +251,8 @@ func _process(delta: float) -> void:
 		elif d < -0.15:
 			_right = false
 		spr.flip_h = not _right
-		if id.begins_with("z_"):
-			spr.flip_h = false    # zombies are drawn facing you
+		if id.begins_with("z_") or cfg.get("front", false):
+			spr.flip_h = false    # zombies and the survivors are drawn facing you
 		elif single and id in ["husk", "brute", "mite", "spitter"]:
 			spr.flip_h = _right   # enemy art is drawn facing left
 	# lying down (crew knocked out)

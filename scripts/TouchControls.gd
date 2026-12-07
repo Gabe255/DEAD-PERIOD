@@ -21,22 +21,23 @@ func _ready() -> void:
 	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_draw.draw.connect(_paint)
 	add_child(_draw)
+	# right thumb: FIRE in the corner, everything you need in a fight in an arc around it
 	_buttons = [
-		["fire", "FIRE", Vector2(1, 1), Vector2(-120, -140), 64.0],
-		["aim", "AIM", Vector2(1, 1), Vector2(-250, -230), 42.0],
-		["jump", "JUMP", Vector2(1, 1), Vector2(-250, -80), 42.0],
-		["reload", "RELOAD", Vector2(1, 1), Vector2(-80, -280), 38.0],
-		["melee", "PUNCH", Vector2(1, 1), Vector2(-370, -150), 38.0],
-		["interact", "USE", Vector2(1, 1), Vector2(-370, -270), 40.0],
-		["swap", "SWAP", Vector2(1, 0), Vector2(-60, 250), 32.0],
+		["fire", "FIRE", Vector2(1, 1), Vector2(-130, -150), 72.0],
+		["aim", "AIM", Vector2(1, 1), Vector2(-135, -315), 46.0],
+		["reload", "RELOAD", Vector2(1, 1), Vector2(-265, -265), 42.0],
+		["melee", "PUNCH", Vector2(1, 1), Vector2(-300, -130), 44.0],
+		["jump", "JUMP", Vector2(1, 1), Vector2(-260, -30), 36.0],
+		["interact", "USE", Vector2(1, 1), Vector2(-430, -230), 50.0],
+		["sprint", "RUN", Vector2(0, 1), Vector2(150, -300), 32.0],
 		["pause", "II", Vector2(0.5, 0), Vector2(0, 46), 28.0],
-		["sprint", "RUN", Vector2(0, 1), Vector2(150, -290), 34.0],
-		["bella", "BELLA", Vector2(1, 0), Vector2(-140, 250), 32.0],
-		["crew", "CREW", Vector2(1, 0), Vector2(-220, 250), 32.0],
-		["heal", "EAT", Vector2(1, 0), Vector2(-60, 330), 32.0],
-		["bandage", "BANDG", Vector2(1, 0), Vector2(-140, 330), 32.0],
-		["place_spikes", "SPIKE", Vector2(1, 0), Vector2(-220, 330), 32.0],
-		["place_fire", "FIRE", Vector2(1, 0), Vector2(-300, 330), 32.0],
+		["swap", "SWAP", Vector2(1, 0), Vector2(-60, 250), 34.0],
+		["bella", "BELLA", Vector2(1, 0), Vector2(-145, 250), 34.0],
+		["crew", "CREW", Vector2(1, 0), Vector2(-230, 250), 34.0],
+		["heal", "EAT", Vector2(1, 0), Vector2(-60, 335), 34.0],
+		["bandage", "HEAL", Vector2(1, 0), Vector2(-145, 335), 34.0],
+		["place_spikes", "SPIKES", Vector2(1, 0), Vector2(-230, 335), 34.0],
+		["place_fire", "CAMP", Vector2(1, 0), Vector2(-315, 335), 34.0],
 	]
 	if OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"):
 		_activate()
@@ -174,6 +175,16 @@ func _has_role(r: String) -> bool:
 func _set_move(v: Vector2) -> void:
 	_axis("move_left", "move_right", v.x)
 	_axis("move_forward", "move_back", v.y)
+	# stick pushed all the way forward = run (no third thumb needed for RUN)
+	var run := v.y < -0.85 and v.length() > 0.95
+	if run and not _auto_run:
+		Input.action_press("sprint")
+	elif not run and _auto_run and not _has_role("sprint"):
+		Input.action_release("sprint")
+	_auto_run = run
+
+
+var _auto_run := false
 
 
 func _axis(neg: String, pos: String, x: float) -> void:
@@ -207,13 +218,18 @@ func _paint() -> void:
 			continue
 		var p := _btn_pos(b)
 		var r: float = b[4]
-		var held: bool = _has_role(b[0])
-		var col := Color(0.55, 0.3, 0.9, 0.55 if held else 0.3)
+		var held: bool = _has_role(b[0]) or (b[0] == "sprint" and _auto_run)
+		if held:
+			r *= 0.92
+		var col := Color(0.06, 0.06, 0.09, 0.5 if held else 0.32)
+		var ring := Color(1, 1, 1, 0.75 if held else 0.45)
 		if b[0] == "fire":
-			col = Color(1.0, 0.45, 0.35, 0.6 if held else 0.38)
+			col = Color(0.85, 0.25, 0.2, 0.62 if held else 0.42)
+		elif b[0] == "interact":
+			col = Color(0.95, 0.75, 0.2, 0.55); ring = Color(1, 0.9, 0.5, 0.95)
 		_draw.draw_circle(p, r, col)
-		_draw.draw_arc(p, r, 0, TAU, 32, Color(1, 1, 1, 0.5), 2.0)
-		var fs := 20 if r > 40.0 else 15
+		_draw.draw_arc(p, r, 0, TAU, 40, ring, 3.0)
+		var fs := 22 if r > 60.0 else (18 if r > 40.0 else 15)
 		var w := font.get_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		_draw.draw_string(font, p + Vector2(-w * 0.5, fs * 0.35), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.9))
 

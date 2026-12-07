@@ -123,7 +123,7 @@ func _physics_process(delta: float) -> void:
 			_bite_cd = 0.75
 			_bite_t = 0.35
 			target.take_hit(5.0 if not target.small else 8.0, d.normalized() * 2.5 + Vector3(0, 1, 0), self)
-			Sfx.play("bark", global_position, -10.0)
+			Sfx.play("bark", global_position, -2.0)
 		if player.global_position.distance_to(global_position) > 18.0 and _sic_t <= 0.0:
 			target = null
 	else:
@@ -179,7 +179,7 @@ func _pick_target() -> void:
 			return
 		if d < 10.0 and _bark_cd <= 0.0:
 			_bark_cd = 4.0
-			Sfx.play("bark", global_position, -6.0)
+			Sfx.play("bark", global_position, 2.0)
 
 
 func _sic() -> void:
@@ -194,7 +194,7 @@ func _sic() -> void:
 	if t:
 		target = t
 		_sic_t = 6.0
-		Sfx.play("bark", global_position)
+		Sfx.play("bark", global_position, 4.0)
 		Game.toast.emit("Bella - get 'em!")
 	else:
-		Sfx.play("bark", global_position, -4.0)
+		Sfx.play("bark", global_position, 2.0)

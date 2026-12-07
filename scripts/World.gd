@@ -1,5 +1,5 @@
 extends Node3D
-## LAST LIGHT: the woods outside Hollowbrook a few days into the outbreak.
+## DEAD PERIOD: the woods outside Hollowbrook a few days into the outbreak.
 ## Ray's camp (safe, fenced), the highway, two places to search for radio parts, and zombies wandering in.
 
 const SIZE := 260.0
@@ -484,9 +484,32 @@ func _part_spot(a: Dictionary) -> void:
 		cs.shape = sh; cs.position = pos
 		body.add_child(cs)
 	if a["title"] == "NEWS VAN":
-		piece.call(Vector3(2.2, 2.2, 5.0), Vector3(-2.5, 1.2, 0), Color("e8e4dc"))      # van body, door side open
-		piece.call(Vector3(2.25, 0.5, 1.4), Vector3(-2.5, 2.5, 0.6), Color("3a6aa8"))   # roof dish base
-		piece.call(Vector3(2.26, 0.4, 5.02), Vector3(-2.5, 0.8, 0), Color("3a6aa8"))    # blue stripe
+		# hollow van you can climb into: sliding side door open on the +x side
+		var vw := Color("e8e4dc")
+		piece.call(Vector3(2.2, 0.2, 5.0), Vector3(-2.5, 0.1, 0), Color("4a4a50"))       # floor (low step)
+		piece.call(Vector3(2.2, 0.15, 5.0), Vector3(-2.5, 2.35, 0), vw)                  # roof
+		piece.call(Vector3(0.12, 2.3, 5.0), Vector3(-3.54, 1.2, 0), vw)                  # far side
+		piece.call(Vector3(2.2, 2.3, 0.12), Vector3(-2.5, 1.2, -2.44), vw)               # cab wall
+		piece.call(Vector3(2.2, 2.3, 0.12), Vector3(-2.5, 1.2, 2.44), vw)                # back doors
+		piece.call(Vector3(0.12, 2.3, 1.3), Vector3(-1.46, 1.2, -1.85), vw)              # door side, front part
+		piece.call(Vector3(0.12, 2.3, 1.3), Vector3(-1.46, 1.2, 1.85), vw)               # door side, back part
+		piece.call(Vector3(0.12, 0.35, 2.4), Vector3(-1.46, 2.12, 0), vw)                # over the door
+		piece.call(Vector3(0.14, 0.4, 5.02), Vector3(-3.56, 0.9, 0), Color("3a6aa8"))   # blue stripe
+		piece.call(Vector3(2.25, 0.5, 1.4), Vector3(-2.5, 2.65, 0.6), Color("3a6aa8"))   # roof dish base
+		piece.call(Vector3(0.6, 0.8, 3.0), Vector3(-3.15, 0.6, -0.3), Color("2a2a30"))   # equipment desk
+		for k in 3:   # glowing monitors (unlit, no lights - cheap on phones)
+			var mon := MeshInstance3D.new()
+			var mb := BoxMesh.new(); mb.size = Vector3(0.05, 0.38, 0.55)
+			mon.mesh = mb
+			var mm := StandardMaterial3D.new()
+			mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mm.albedo_color = [Color("6ab0ff"), Color("9aff9a"), Color("ff6a5a")][k]
+			mon.material_override = mm
+			mon.position = Vector3(-3.4, 1.35, -1.3 + k * 0.7)
+			body.add_child(mon)
+		var desk_top := body.to_global(Vector3(-3.0, 1.02, 0.4))
+		Loot.place(self, desk_top, "part")
+		Loot.place(self, body.to_global(Vector3(-2.3, 0.22, 1.6)), "box")
 	else:
 		piece.call(Vector3(4.0, 0.2, 4.0), Vector3(-3.0, 2.9, 0), Color("5a3a26"))      # shack roof
 		piece.call(Vector3(0.2, 2.8, 4.0), Vector3(-4.9, 1.4, 0), Color("7a5a3a"))      # back wall
@@ -500,7 +523,8 @@ func _part_spot(a: Dictionary) -> void:
 	sign.pixel_size = 0.014
 	sign.position = Vector3(p.x, y + 4.4, p.y)
 	add_child(sign)
-	Loot.place(self, Vector3(p.x - 0.5, y + 0.05, p.y + 0.4), "part")
+	if a["title"] != "NEWS VAN":
+		Loot.place(self, Vector3(p.x - 0.5, y + 0.05, p.y + 0.4), "part")
 	Loot.place(self, Vector3(p.x + 2.5, y, p.y - 2.0), "box")
 	for c in a["crowd"]:
 		for i in int(c[1]):
@@ -820,9 +844,34 @@ func _finish() -> void:
 
 func objective() -> String:
 	match quest:
-		0: return "Talk to Ray"
-		1: return "Find Mina at the gas station (north-west)"
-		2: return "Radio parts: %d / 2  (news van N, ranger shack NE)" % mini(Game.count("part"), 2)
-		3: return "Bring the parts to Ray"
+		0: return "Talk to Ray  -  " + _point_to(Vector3(CREW_SPOTS["ray"].x, 0, CREW_SPOTS["ray"].y))
+		1: return "Find Mina at the gas station  -  " + _point_to(Vector3(CREW_SPOTS["mina"].x, 0, CREW_SPOTS["mina"].y))
+		2:
+			var best: Node3D = null
+			for n in get_tree().get_nodes_in_group("interact"):
+				if n is Loot and n.kind == "part" and (best == null or n.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position)):
+					best = n
+			var where := ("  -  nearest part " + _point_to(best.global_position)) if best else ""
+			return "Radio parts: %d / 2%s" % [mini(Game.count("part"), 2), where]
+		3: return "Bring the parts to Ray  -  " + _point_to(Vector3(CREW_SPOTS["ray"].x, 0, CREW_SPOTS["ray"].y))
 	return "Hold the camp until rescue"
+
+
+## "42 m ahead-left": which way to go from where you're looking, no map needed.
+func _point_to(p: Vector3) -> String:
+	if player == null:
+		return ""
+	var d := p - player.global_position
+	d.y = 0
+	var dist := d.length()
+	if dist < 4.0:
+		return "right here"
+	var a := wrapf(atan2(-d.x, -d.z) - player.yaw, -PI, PI)   # 0 = straight ahead, + = to the left
+	var dir := "ahead"
+	if absf(a) > 2.6: dir = "behind you"
+	elif a > 1.2: dir = "to your left"
+	elif a < -1.2: dir = "to your right"
+	elif a > 0.35: dir = "ahead-left"
+	elif a < -0.35: dir = "ahead-right"
+	return "%d m %s" % [int(dist), dir]
 

@@ -4,7 +4,6 @@ extends Node3D
 ## Mom sends Elijah and Bella to Ray's camp. Any time: hold Esc / Start / tap-and-hold to skip.
 
 var cam: Camera3D
-var tv: Control
 var _ui: CanvasLayer
 var _sub: Label
 var _fade: ColorRect
@@ -14,60 +13,70 @@ var _beat := 0
 var _skip_hold := 0.0
 var _holding := {}     # what is being held down to skip: touches, mouse, keys, pad buttons
 var _skip_bar: ColorRect
-var _type: TypeText
+var _box_sub: SubtitleBox
 var _skip_lbl: Label
 var _look := Vector2.ZERO
 var _music: AudioStreamPlayer
-var _show_snd: AudioStreamPlayer
-var _bella: Node3D
 var _menu: VBoxContainer
 var _diffbox: VBoxContainer
 var _diff_first: Button
 var _settings: Node
 var _skip_story := false
 
+## [time, kind, who, line / value]. "look" turns Elijah's head (yaw in radians, + = left).
 const BEATS := [
-	[0.5, "sub", "Elijah", "Finally. Episode six. Nobody talk to me."],
-	[4.0, "sub", "Mom (kitchen)", "Elijah, you better have done that homework!"],
-	[6.8, "sub", "Elijah", "...Define 'done'."],
-	[9.5, "alert", "", ""],
-	[10.0, "news", "", "VIOLENT ATTACKS REPORTED ACROSS HOLLOWBROOK"],
-	[10.5, "sub", "TV", "We interrupt this program for an emergency broadcast."],
-	[13.5, "sub", "Elijah", "Nah. NAH. Not during the fight scene."],
-	[15.8, "remote", "", ""],
-	[16.0, "sub", "Elijah", "*click* ...*click click* It won't change!"],
-	[18.6, "sub", "Mom", "Don't touch it. Turn it up. Elijah - turn it UP."],
-	[21.5, "sub", "TV", "...the infected are not responding to police... do NOT approach them..."],
-	[25.0, "sub", "TV", "...officials urge all residents to stay ind-"],
-	[27.0, "static", "", ""],
-	[28.2, "nosignal", "", ""],
-	[28.6, "sub", "Elijah", "...Mom?"],
-	[30.5, "bark", "", ""],
-	[30.6, "sub", "Bella", "*growls at the front door*"],
-	[32.0, "knock", "", ""],
-	[32.2, "sub", "Mom", "Elijah. Listen to me. Your dad's old pistol - closet, top shelf. Get it."],
-	[36.0, "sub", "Mom", "Take Bella. Follow the highway to Ray's camp. Ray has a radio."],
-	[40.0, "knock", "", ""],
-	[40.2, "sub", "Elijah", "What about you?!"],
-	[42.4, "sub", "Mom", "I'm going out the back to get Mrs. Davis. I'll meet you there. I love you. GO."],
-	[47.0, "fade", "", ""],
-	[49.0, "title", "", ""],
-	[54.0, "end", "", ""],
+	[0.3, "look", "", "-0.55"],
+	[0.6, "sub", "Jordan", "Yo, Elijah. Wake up. It's dead period, not nap period."],
+	[4.2, "sub", "Elijah", "Same thing if you do it right."],
+	[6.8, "sub", "Jordan", "Bro been tired since we was three. I would know. I was there."],
+	[10.4, "sub", "Elijah", "And you been annoying since we was three."],
+	[13.2, "look", "", "0.3"],
+	[13.4, "sub", "Mina", "Can you two be quiet? I almost got this thing picking up radio."],
+	[16.8, "sub", "Jordan", "Mina, that's a calculator."],
+	[18.8, "sub", "Mina", "It WAS a calculator."],
+	[21.6, "look", "", "0.95"],
+	[22.0, "sub", "Anna", "...Guys. Look outside."],
+	[24.6, "outside", "", ""],
+	[25.0, "look", "", "1.25"],
+	[25.4, "sub", "Jordan", "What, somebody fighting? ...Yo. Yo, why is that dude BITING him?"],
+	[29.5, "pa", "", ""],
+	[30.0, "look", "", "0.0"],
+	[30.2, "sub", "PA", "Attention students and staff. This is Principal Hayes. We are going into lockdown. This is not a drill."],
+	[36.0, "sub", "PA", "Lock your doors. Stay away from the windows. Do NOT open the door for anyo-"],
+	[40.0, "scream", "", ""],
+	[40.3, "clear", "", ""],
+	[42.0, "look", "", "-0.42"],
+	[42.2, "bang", "", ""],
+	[42.6, "sub", "Jordan", "Nah. Nah nah nah nah."],
+	[44.6, "bang", "", ""],
+	[45.6, "crack", "", ""],
+	[46.0, "sub", "Mina", "We're on the first floor - the WINDOW! Go!"],
+	[49.0, "look", "", "1.0"],
+	[49.2, "sub", "Elijah", "Anna, come on! Grab my hand!"],
+	[52.0, "sub", "Anna", "...I'm right behind you."],
+	[54.2, "bang", "", ""],
+	[54.6, "fade", "", ""],
+	[56.6, "caption", "", "Behind the school, everybody stopped running at once."],
+	[60.0, "sub", "Jordan", "Ray's camp. The old ranger out past the highway. He's got a radio. We meet there."],
+	[65.0, "sub", "Mina", "My uncle's gas station is on the way. I'll grab supplies and catch up."],
+	[69.4, "sub", "Jordan", "I gotta get my little sister from the middle school. Anna's coming with me."],
+	[74.0, "sub", "Anna", "...Be careful, Elijah."],
+	[76.8, "sub", "Elijah", "I gotta get Bella first. My mom's not picking up."],
+	[80.6, "caption", "", "Elijah ran home. Bella was waiting at the door.\nHis dad's old pistol was still in the closet."],
+	[86.0, "title", "", ""],
+	[91.0, "end", "", ""],
 ]
 
 
 func _ready() -> void:
-	_room()
+	_classroom()
+	_menu_set()
 	_build_ui()
 	_music = AudioStreamPlayer.new()
 	_music.stream = load("res://assets/music/title_theme.wav")
 	_music.bus = "Music"
 	add_child(_music)
 	_music.play()
-	_show_snd = AudioStreamPlayer.new()
-	_show_snd.stream = load("res://assets/sfx/tv_show.wav")
-	_show_snd.volume_db = -16.0
-	add_child(_show_snd)
 	if Engine.has_meta("autoplay"):
 		_start(1)
 
@@ -85,94 +94,186 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, glow := 0.0) ->
 	return mi
 
 
-func _room() -> void:
+const CLASS_EYE := Vector3(0, 1.15, 1.2)
+const MENU_AT := Vector3(200, 0, 0)     # the campfire set for the main menu, away from the classroom
+var _door: Node3D
+var _door_glass: MeshInstance3D
+var _door_z: Node3D
+var _outside_z: Array = []
+var _yaw_goal := 0.0
+var _yaw := 0.0
+var _fire_light: OmniLight3D
+var _menu_t := 0.0
+
+
+func _rig(parent: Node3D, sprite: String, pos: Vector3, anim := "idle") -> SpriteRig:
+	var r := SpriteRig.new()
+	parent.add_child(r)
+	r.build({"sprite": sprite})
+	r.position = pos
+	r._play(anim)
+	return r
+
+
+## Ms. Carter's room, free period. Elijah sits in the middle row; windows on the left, door front-right.
+func _classroom() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("101014")
+	env.background_color = Color("9cc4e8")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("8a7a6a")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color("c8c0b0")
+	env.ambient_light_energy = 0.7
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = env
+	we.name = "ClassEnv"
 	add_child(we)
 	var room := Node3D.new()
 	add_child(room)
-	_box(room, Vector3(8, 0.1, 7), Vector3(0, -0.05, 0), Color("6a4a32"))            # wood floor
-	_box(room, Vector3(3.6, 0.02, 2.4), Vector3(0, 0.01, -1.2), Color("8a3a32"))      # rug
-	_box(room, Vector3(8, 3, 0.1), Vector3(0, 1.5, -3.5), Color("c8b898"))           # walls
-	_box(room, Vector3(0.1, 3, 7), Vector3(-4, 1.5, 0), Color("bfae90"))
-	_box(room, Vector3(0.1, 3, 7), Vector3(4, 1.5, 0), Color("bfae90"))
-	_box(room, Vector3(8, 3, 0.1), Vector3(0, 1.5, 3.5), Color("c8b898"))
-	_box(room, Vector3(8, 0.1, 7), Vector3(0, 3.0, 0), Color("e8e0d0"))              # ceiling
-	_box(room, Vector3(1.6, 1.2, 0.05), Vector3(-2.4, 1.6, -3.44), Color("a8d0f0"), 0.8)   # window
-	_box(room, Vector3(1.1, 2.2, 0.06), Vector3(3.95, 1.1, -1.5), Color("5a3a22")).rotation.y = PI / 2   # front door
-	# TV on a stand
-	_box(room, Vector3(2.0, 0.5, 0.5), Vector3(0, 0.25, -3.1), Color("2a2420"))
-	_box(room, Vector3(1.9, 1.1, 0.08), Vector3(0, 1.1, -3.15), Color("0a0a0c"))
-	var vp := SubViewport.new()
-	vp.size = Vector2i(320, 180)
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(vp)
-	tv = load("res://scripts/TVScreen.gd").new()
-	tv.size = Vector2(320, 180)
-	vp.add_child(tv)
-	var screen := MeshInstance3D.new()
-	var q := QuadMesh.new(); q.size = Vector2(1.76, 0.99)
-	screen.mesh = q
-	var sm := StandardMaterial3D.new()
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.albedo_texture = vp.get_texture()
-	screen.material_override = sm
-	screen.position = Vector3(0, 1.1, -3.1)
-	room.add_child(screen)
-	var tvlight := OmniLight3D.new()
-	tvlight.light_color = Color("a8c8ff"); tvlight.light_energy = 1.4; tvlight.omni_range = 5.0
-	tvlight.position = Vector3(0, 1.1, -2.4)
-	tvlight.name = "TVLight"
-	room.add_child(tvlight)
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color("ffc88a"); lamp.light_energy = 1.2; lamp.omni_range = 6.0
-	lamp.position = Vector3(2.8, 1.6, 1.5)
-	room.add_child(lamp)
-	_box(room, Vector3(0.3, 1.4, 0.3), Vector3(2.8, 0.7, 1.5), Color("3a3028"))
-	_box(room, Vector3(0.5, 0.35, 0.5), Vector3(2.8, 1.55, 1.5), Color("ffe0b0"), 1.0)
-	# couch we're sitting on, coffee table, a cereal bowl
-	_box(room, Vector3(2.8, 0.45, 1.0), Vector3(0, 0.25, 1.6), Color("4a5a7a"))
-	_box(room, Vector3(2.8, 0.8, 0.25), Vector3(0, 0.75, 2.1), Color("44526e"))
-	_box(room, Vector3(1.4, 0.4, 0.7), Vector3(0, 0.2, 0.2), Color("5a3a26"))
-	_box(room, Vector3(0.22, 0.08, 0.22), Vector3(0.3, 0.45, 0.2), Color("e8e8f0"))
-	_box(room, Vector3(0.18, 0.05, 0.08), Vector3(-0.3, 0.43, 0.25), Color("1a1a1e"))      # remote
-	# Bella on the rug
-	_bella = Node3D.new()
-	room.add_child(_bella)
-	_bella.position = Vector3(-1.2, 0.0, -0.6)
-	var b := SpriteRig.new()
-	_bella.add_child(b)
-	b.build({"sprite": "bella"})
-	b.rotation.y = -PI / 2
-	b._play("lie")
-	_bella.set_meta("rig", b)
+	var wall := Color("d8d0b8")
+	_box(room, Vector3(10, 0.1, 9), Vector3(0, -0.05, 0), Color("a89a80"))          # tile floor
+	_box(room, Vector3(10, 0.1, 9), Vector3(0, 3.2, 0), Color("ecebe4"))            # ceiling
+	_box(room, Vector3(10, 3.2, 0.1), Vector3(0, 1.6, -4.5), wall)                   # front wall
+	_box(room, Vector3(10, 3.2, 0.1), Vector3(0, 1.6, 4.5), wall)                    # back wall
+	_box(room, Vector3(0.1, 3.2, 9), Vector3(5, 1.6, 0), wall)                       # right wall
+	# left wall: windows with the schoolyard outside
+	_box(room, Vector3(0.1, 0.9, 9), Vector3(-5, 0.45, 0), wall)
+	_box(room, Vector3(0.1, 0.8, 9), Vector3(-5, 2.8, 0), wall)
+	for wz in [-3.0, 0.0, 3.0]:
+		_box(room, Vector3(0.12, 1.5, 0.25), Vector3(-5, 1.65, wz + 1.5), wall)        # window frames
+	_box(room, Vector3(0.14, 0.08, 9), Vector3(-5, 1.65, 0), Color("8a8a8a"))
+	# whiteboard + writing
+	_box(room, Vector3(4.4, 1.4, 0.06), Vector3(-0.6, 1.7, -4.44), Color("f4f4f0"))
+	_box(room, Vector3(4.6, 0.08, 0.14), Vector3(-0.6, 0.98, -4.4), Color("8a8a8a"))
+	var wb := Label3D.new()
+	wb.text = "Ms. Carter - 3rd period\nFREE PERIOD!! read quietly\nback in 20 min"
+	wb.font_size = 36; wb.pixel_size = 0.005
+	wb.modulate = Color("2a4ab0"); wb.outline_size = 0
+	wb.position = Vector3(-0.6, 1.75, -4.4)
+	room.add_child(wb)
+	# clock + PA speaker
+	_box(room, Vector3(0.5, 0.5, 0.05), Vector3(2.6, 2.6, -4.44), Color("f0f0f0"))
+	_box(room, Vector3(0.6, 0.35, 0.12), Vector3(1.4, 2.85, -4.4), Color("6a6a6a"))
+	# teacher's desk
+	_box(room, Vector3(1.8, 0.8, 0.8), Vector3(-2.6, 0.4, -3.4), Color("6a5038"))
+	# door (right wall, near the front) with a little window - something's coming
+	_door = Node3D.new()
+	_door.position = Vector3(4.94, 1.1, -2.4)
+	room.add_child(_door)
+	_box(_door, Vector3(0.08, 2.2, 1.1), Vector3.ZERO, Color("7a5a3a"))
+	_door_glass = _box(_door, Vector3(0.1, 0.5, 0.3), Vector3(0, 0.45, 0.2), Color("a8c0d0"), 0.2)
+	_door_z = _rig(room, "z_walker", Vector3(5.7, 0.35, -2.2))
+	_door_z.visible = false
+	# rows of desks
+	for row in 4:
+		for col in 4:
+			var dx := -3.3 + col * 2.2
+			var dz := -2.0 + row * 1.6
+			_box(room, Vector3(1.0, 0.08, 0.65), Vector3(dx, 0.75, dz), Color("c8a878"))
+			_box(room, Vector3(0.9, 0.7, 0.05), Vector3(dx, 0.37, dz + 0.3), Color("5a5a62"))
+			_box(room, Vector3(0.5, 0.45, 0.5), Vector3(dx, 0.22, dz + 0.65), Color("3a4a6a"))
+	# the crew
+	_rig(room, "jordan", Vector3(1.4, -0.35, -0.4))               # front-right, turned around in his seat
+	_rig(room, "mina", Vector3(-1.0, -0.4, -1.0))                  # front-left, taking a calculator apart
+	_rig(room, "anna", Vector3(-2.2, -0.4, -0.6))                  # by the window, drawing
+	_box(room, Vector3(0.25, 0.04, 0.15), Vector3(-1.0, 0.8, -1.25), Color("2a2a2a"))   # Mina's calculator
+	# outside the windows: schoolyard, trees, people running, the first zombies
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.8, -0.6, 0)
+	sun.light_energy = 0.9
+	add_child(sun)
+	_box(room, Vector3(30, 0.1, 40), Vector3(-20, -0.1, 0), Color("6a9a4a"))
+	_box(room, Vector3(0.2, 1.2, 40), Vector3(-14, 0.6, 0), Color("8a8a8a"))            # fence
+	for i in 8:
+		var tz := -16.0 + i * 4.5
+		_box(room, Vector3(0.4, 2.0, 0.4), Vector3(-20.0 - (i % 2) * 3.0, 1.0, tz), Color("6a4a30"))
+		var crown := _box(room, Vector3(2.4, 2.4, 2.4), Vector3(-20.0 - (i % 2) * 3.0, 2.8, tz), Color("4a7a3a"))
+		crown.rotation.y = i
+	var victim := _rig(room, "student", Vector3(-10.5, 0, -5.5), "walk")
+	victim.set_meta("runs", true)
+	victim.visible = false
+	_outside_z.append(victim)
+	for zp in [Vector3(-11.0, 0, -4.4), Vector3(-15.5, 0, 2.0), Vector3(-17.0, 0, -6.0)]:
+		var z := _rig(room, "z_walker", zp, "walk")
+		z.visible = false
+		_outside_z.append(z)
 	cam = Camera3D.new()
 	cam.fov = 70.0
-	cam.position = Vector3(0, 1.15, 1.75)
+	cam.position = CLASS_EYE
 	add_child(cam)
 	cam.current = true
+
+
+## Main menu backdrop: night in the woods, the crew around a campfire, zombies at the tree line.
+func _menu_set() -> void:
+	var set := Node3D.new()
+	set.position = MENU_AT
+	add_child(set)
+	_box(set, Vector3(60, 0.1, 60), Vector3(0, -0.05, 0), Color("1e2a1c"))
+	# moon
+	var moon := _box(set, Vector3(2.2, 2.2, 0.1), Vector3(-9, 13, -34), Color("e8e4d0"), 2.0)
+	moon.rotation.z = 0.785
+	# pines in a ring, darker further out
+	for i in 34:
+		var a := i * 0.53 + (i % 3) * 0.2
+		var r := 9.0 + (i % 4) * 3.5
+		var p := Vector3(cos(a) * r, 0, sin(a) * r)
+		if p.z > 3.0 and absf(p.x) < 6.0:
+			continue   # keep the view open toward the camera
+		var h := 3.5 + (i % 5) * 0.7
+		_box(set, Vector3(0.35, h * 0.4, 0.35), p + Vector3(0, h * 0.2, 0), Color("2a1e16"))
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 0.0; cm.bottom_radius = 1.3 + (i % 3) * 0.3; cm.height = h; cm.radial_segments = 7
+		cone.mesh = cm
+		var mat := StandardMaterial3D.new(); mat.albedo_color = Color("16281a").lerp(Color("0c160e"), (r - 9.0) / 11.0)
+		cone.material_override = mat
+		cone.position = p + Vector3(0, h * 0.4 + h * 0.5, 0)
+		set.add_child(cone)
+	# campfire: logs, flames, embers, warm light
+	for k in 3:
+		var lg := _box(set, Vector3(1.1, 0.18, 0.18), Vector3(0, 0.12, 0), Color("4a3020"))
+		lg.rotation.y = k * 1.05
+	for k in 4:
+		var fl := _box(set, Vector3(0.28, 0.5 + k * 0.12, 0.28), Vector3(cos(k * 1.6) * 0.12, 0.35 + k * 0.05, sin(k * 1.6) * 0.12), [Color("ff8a2a"), Color("ffc04a"), Color("ff5a1a"), Color("ffe08a")][k], 3.0)
+		fl.rotation.y = k * 0.7
+		fl.name = "Flame%d" % k
+	_fire_light = OmniLight3D.new()
+	_fire_light.light_color = Color("ff9a4a"); _fire_light.light_energy = 2.6; _fire_light.omni_range = 9.0
+	_fire_light.shadow_enabled = true
+	_fire_light.position = Vector3(0, 0.9, 0)
+	set.add_child(_fire_light)
+	# log benches + the crew
+	_box(set, Vector3(1.8, 0.35, 0.4), Vector3(-1.9, 0.18, 0.4), Color("3a2818")).rotation.y = 1.2
+	_box(set, Vector3(1.8, 0.35, 0.4), Vector3(1.9, 0.18, 0.2), Color("3a2818")).rotation.y = -1.2
+	_rig(set, "jordan", Vector3(-1.9, 0, 0.6))
+	_rig(set, "mina", Vector3(1.8, 0, 0.5))
+	_rig(set, "anna", Vector3(1.1, 0, -1.6))
+	var bella := _rig(set, "bella", Vector3(-0.6, 0, 1.4), "lie")
+	bella.rotation.y = -PI / 2
+	# zombies shuffling at the edge of the light
+	for zp in [Vector3(-7.5, 0, -6.5), Vector3(6.5, 0, -8.0), Vector3(-1.5, 0, -11.0)]:
+		var z := _rig(set, "z_walker", zp, "walk")
+		z.spr.modulate = Color(0.55, 0.55, 0.6)
+	cam_menu_pos = MENU_AT + Vector3(0, 1.6, 6.2)
+
+
+var cam_menu_pos := Vector3.ZERO
 
 
 func _build_ui() -> void:
 	_ui = CanvasLayer.new()
 	add_child(_ui)
+	_box_sub = SubtitleBox.new(900.0, int(24 * Game.setting("sub_size", 1.0)))
+	_ui.add_child(_box_sub)
+	# big centered text for captions and the title card
 	_sub = Label.new()
-	_sub.anchor_left = 0.0; _sub.anchor_right = 1.0; _sub.anchor_top = 1.0; _sub.anchor_bottom = 1.0
-	_sub.offset_top = -150; _sub.offset_bottom = -80
+	_sub.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sub.add_theme_font_size_override("font_size", int(26 * Game.setting("sub_size", 1.0)))
+	_sub.add_theme_font_size_override("font_size", 30)
 	_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_sub.add_theme_constant_override("outline_size", 8)
-	_ui.add_child(_sub)
-	_type = TypeText.new(_sub)
-	add_child(_type)
+	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_skip_lbl = Label.new()
 	_skip_lbl.text = "HOLD ANYWHERE (or any button) TO SKIP"
 	_skip_lbl.add_theme_font_size_override("font_size", 18)
@@ -191,9 +292,10 @@ func _build_ui() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_fade)
+	_ui.add_child(_sub)   # captions sit on top of the black
 	# title screen over the living room, then heads-up + difficulty
 	_warn = ColorRect.new()
-	(_warn as ColorRect).color = Color(0.03, 0.03, 0.05, 0.72)
+	(_warn as ColorRect).color = Color(0.02, 0.02, 0.04, 0.3)
 	_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui.add_child(_warn)
 	var cc := CenterContainer.new()
@@ -201,15 +303,15 @@ func _build_ui() -> void:
 	_warn.add_child(cc)
 	_menu = _vbox(cc)
 	var title := Label.new()
-	title.text = "LAST LIGHT"
+	title.text = "DEAD PERIOD"
 	title.add_theme_font_size_override("font_size", 84)
-	title.add_theme_color_override("font_color", Color("ffb860"))
-	title.add_theme_color_override("font_outline_color", Color("1a0e04"))
+	title.add_theme_color_override("font_color", Color("e84a3a"))
+	title.add_theme_color_override("font_outline_color", Color("140404"))
 	title.add_theme_constant_override("outline_size", 14)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu.add_child(title)
 	var tag := Label.new()
-	tag.text = "a zombie survival story"
+	tag.text = "Hollowbrook High lets out early."
 	tag.add_theme_font_size_override("font_size", 20)
 	tag.modulate = Color(1, 1, 1, 0.7)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -280,25 +382,33 @@ func _start(diff: int) -> void:
 	_warn.visible = false
 	_t = 0.0
 	_music.stop()
-	_show_snd.play()
-	_show_snd.finished.connect(func(): if tv.mode == "show": _show_snd.play())
+	cam.position = CLASS_EYE
+	cam.rotation = Vector3.ZERO
 
 
 func _say(who: String, text: String) -> void:
-	_type.show("%s: %s" % [who, text] if who != "Bella" else "Bella %s" % text, who.get_slice(" ", 0))
-	var c: Color = {"Elijah": Color("c8a8ff"), "Bella": Color("ffd890"), "TV": Color("e8e8e8")}.get(who, Color("ffb8a0"))
-	_sub.add_theme_color_override("font_color", c)
+	_box_sub.say(who, text)
 
 
 func _process(delta: float) -> void:
 	_skip_lbl.visible = _t >= 0.0
 	if _t < 0.0:
+		# main menu: slow drift around the campfire, flickering firelight
+		_menu_t += delta
+		cam.position = cam_menu_pos + Vector3(sin(_menu_t * 0.12) * 1.2, sin(_menu_t * 0.3) * 0.08, 0)
+		cam.look_at(MENU_AT + Vector3(0, 0.9, -1.0))
+		_fire_light.light_energy = 2.4 + sin(_menu_t * 11.0) * 0.25 + sin(_menu_t * 23.0) * 0.15
 		return
 	_t += delta
-	# a little look-around while sitting
+	# Elijah turns to whoever's talking; you can look around a little too
 	var m := Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
 	_look = _look.lerp(m * Vector2(0.5, 0.25), 1.0 - exp(-4.0 * delta))
-	cam.rotation = Vector3(-_look.y - 0.06, -_look.x, 0)
+	_yaw = lerp_angle(_yaw, _yaw_goal, 1.0 - exp(-3.0 * delta))
+	cam.rotation = Vector3(-_look.y - 0.06, _yaw - _look.x, 0)
+	for z in _outside_z:
+		if z.visible:
+			var dir := Vector3(0, 0, 1) if z.has_meta("runs") else Vector3(0.05, 0, 0.6)   # along the fence, not at the building
+			z.position += dir * delta * (2.6 if z.has_meta("runs") else 0.7)
 	if not _holding.is_empty():
 		_skip_hold += delta
 		if _skip_hold > 0.9:
@@ -311,30 +421,43 @@ func _process(delta: float) -> void:
 		var b: Array = BEATS[_beat]
 		_beat += 1
 		match b[1]:
-			"sub": _say(b[2], b[3])
-			"alert":
-				_show_snd.stop()
-				tv.mode = "static"
-				Sfx.play("alert", cam.global_position, -6.0)
-			"news":
-				tv.mode = "news"; tv.headline = b[3]
-			"remote": Sfx.play("remote", cam.global_position, 0.0)
-			"static": tv.mode = "static"; _say("", ""); _sub.text = ""
-			"nosignal": tv.mode = "nosignal"
-			"bark":
-				Sfx.play("bark", cam.global_position, -2.0)
-				_bella.get_meta("rig")._play("bark")
-			"knock":
-				Sfx.play("knock", cam.global_position + Vector3(3, 0, -1), 2.0)
-				cam.rotation.y -= 0.2
+			"sub":
+				_sub.text = ""
+				_say(b[2], b[3])
+			"look": _yaw_goal = float(b[3])
+			"outside":
+				for z in _outside_z:
+					z.visible = true
+			"pa": Sfx.ui("alert", -6.0)
+			"scream":
+				Sfx.ui("snarl", 0.0)
+				Sfx.ui("hurt", -4.0)
+			"clear": _say("", "")
+			"bang":
+				Sfx.play("door_kick", _door.global_position, 4.0)
+				_door_z.visible = true
+				var tw := _door.create_tween()
+				tw.tween_property(_door, "rotation:y", 0.06, 0.05)
+				tw.tween_property(_door, "rotation:y", 0.0, 0.15)
+			"crack":
+				Sfx.ui("break_crystal", -2.0)
+				(_door_glass.material_override as StandardMaterial3D).albedo_color = Color("5a3a3a")
 			"fade":
+				_say("", "")
 				var tw := create_tween()
 				tw.tween_property(_fade, "color:a", 1.0, 1.5)
+			"caption":
+				_say("", "")
+				_sub.text = b[3]
+				_sub.add_theme_color_override("font_color", Color("e8e0d0"))
+				var tw := _sub.create_tween()
+				_sub.modulate.a = 0.0
+				tw.tween_property(_sub, "modulate:a", 1.0, 0.8)
 			"title":
-				_sub.text = "LAST LIGHT\n\nHollowbrook  -  Day 1"
-				_sub.visible_characters = -1
-				_sub.add_theme_color_override("font_color", Color("ffb860"))
-				_sub.offset_top = -420
+				_say("", "")
+				_sub.text = "DEAD PERIOD\n\nHollowbrook  -  Day 1"
+				_sub.add_theme_font_size_override("font_size", 56)
+				_sub.add_theme_color_override("font_color", Color("e84a3a"))
 			"end": _end()
 
 

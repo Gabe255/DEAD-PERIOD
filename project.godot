@@ -1,11 +1,11 @@
 ; Engine configuration file.
-; Last Light — prototype (Godot 4.3)
+; Dead Period — prototype (Godot 4.3)
 
 config_version=5
 
 [application]
 
-config/name="Last Light"
+config/name="Dead Period"
 config/description="First-person zombie survival shooter."
 run/main_scene="res://scenes/Intro.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
