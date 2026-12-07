@@ -13,6 +13,7 @@ var hunger := 100.0
 var weapon_level := 0
 var crew_hold := false
 var busy := false        # dialogue / crafting open
+var jog := false         # phones: stick pushed all the way = jog
 var input_mode := "kb"    # kb / pad / touch: which hints and prompts to show
 var low_spec := false     # phones: lighter graphics
 var recruited := {}

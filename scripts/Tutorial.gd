@@ -37,7 +37,7 @@ const STEPS := [
 		{"kb": "Press V to punch / swing", "pad": "Press R3 (click the right stick) to punch", "touch": "Tap PUNCH"}],
 	["Ray: And when there's too many - run. Running uses the blue bar.",
 		{"kb": "Hold SHIFT while moving forward to sprint", "pad": "Click L3 (left stick) while moving to sprint",
-			"touch": "Push the stick ALL the way forward to run (or hold RUN)"}],
+			"touch": "Push the stick ALL the way forward to jog - tap RUN to sprint"}],
 	["Ray: Green crates have supplies. There's one by the fire - open it.",
 		{"kb": "Walk up to it and press E", "pad": "Walk up to it and press CIRCLE", "touch": "Walk up to it and tap USE"}],
 	["Ray: Last thing. The orange bar is hunger - eat before it runs out. Canned food heals you, too.",

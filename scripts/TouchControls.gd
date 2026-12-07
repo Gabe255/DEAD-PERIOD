@@ -29,7 +29,7 @@ func _ready() -> void:
 		["melee", "PUNCH", Vector2(1, 1), Vector2(-300, -130), 44.0],
 		["jump", "JUMP", Vector2(1, 1), Vector2(-260, -30), 36.0],
 		["interact", "USE", Vector2(1, 1), Vector2(-430, -230), 50.0],
-		["sprint", "RUN", Vector2(0, 1), Vector2(150, -300), 32.0],
+		["sprint", "RUN", Vector2(0, 1), Vector2(320, -95), 40.0],
 		["pause", "II", Vector2(0.5, 0), Vector2(0, 46), 28.0],
 		["swap", "SWAP", Vector2(1, 0), Vector2(-60, 250), 34.0],
 		["bella", "BELLA", Vector2(1, 0), Vector2(-145, 250), 34.0],
@@ -129,6 +129,12 @@ func _input(e: InputEvent) -> void:
 				_stick_pos = e.position
 			else:
 				role = "look"
+		elif role == "sprint":
+			_run_on = not _run_on
+			if _run_on:
+				Input.action_press("sprint")
+			else:
+				Input.action_release("sprint")
 		else:
 			Input.action_press(role)
 		_fingers[_next_slot] = {"idx": e.index, "pos": e.position, "role": role}
@@ -175,16 +181,16 @@ func _has_role(r: String) -> bool:
 func _set_move(v: Vector2) -> void:
 	_axis("move_left", "move_right", v.x)
 	_axis("move_forward", "move_back", v.y)
-	# stick pushed all the way forward = run (no third thumb needed for RUN)
-	var run := v.y < -0.85 and v.length() > 0.95
-	if run and not _auto_run:
-		Input.action_press("sprint")
-	elif not run and _auto_run and not _has_role("sprint"):
+	# stick pushed all the way forward = jog; RUN (a toggle) = full sprint
+	Game.jog = v.y < -0.85 and v.length() > 0.95
+	_auto_run = Game.jog
+	if v.length() < 0.2 and _run_on:   # let go of the stick: stop sprinting
+		_run_on = false
 		Input.action_release("sprint")
-	_auto_run = run
 
 
 var _auto_run := false
+var _run_on := false
 
 
 func _axis(neg: String, pos: String, x: float) -> void:
@@ -218,7 +224,7 @@ func _paint() -> void:
 			continue
 		var p := _btn_pos(b)
 		var r: float = b[4]
-		var held: bool = _has_role(b[0]) or (b[0] == "sprint" and _auto_run)
+		var held: bool = _has_role(b[0]) or (b[0] == "sprint" and _run_on)
 		if held:
 			r *= 0.92
 		var col := Color(0.06, 0.06, 0.09, 0.5 if held else 0.32)

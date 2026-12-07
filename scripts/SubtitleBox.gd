@@ -15,6 +15,7 @@ var _text: Label
 var _type: TypeText
 var _style: StyleBoxFlat
 var _tag_style: StyleBoxFlat
+var _hint: Label
 
 
 func _init(width := 900.0, font := 24) -> void:
@@ -60,6 +61,14 @@ func _init(width := 900.0, font := 24) -> void:
 	_name_tag.position = Vector2(16, -16)
 	_name_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_name_tag)   # plain Control parent: the tag floats over the box's top edge
+	_hint = Label.new()   # "[E]" / "[tap TALK]" in the bottom-right corner while talking
+	_hint.add_theme_font_size_override("font_size", int(font * 0.7))
+	_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	_hint.anchor_left = 1.0; _hint.anchor_right = 1.0; _hint.anchor_top = 1.0; _hint.anchor_bottom = 1.0
+	_hint.offset_left = -170; _hint.offset_right = -14; _hint.offset_top = -30; _hint.offset_bottom = -6
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hint)
 	visible = false
 
 
@@ -78,6 +87,8 @@ func say(who: String, text: String) -> void:
 	_tag_style.bg_color = c
 	_name_tag.visible = who != ""
 	_name.text = who.to_upper()
+	# each character's lines are tinted their own color (narration stays plain)
+	_text.add_theme_color_override("font_color", Color("f4f0ff") if who == "" else c.lerp(Color.WHITE, 0.45))
 	_type.show(text, who.get_slice(" ", 0))
 
 
@@ -88,6 +99,10 @@ func say_line(line: String) -> void:
 		say(line.substr(0, i), line.substr(i + 2))
 	else:
 		say("", line)
+
+
+func set_hint(h: String) -> void:
+	_hint.text = h
 
 
 func set_text_tail(extra: String) -> void:

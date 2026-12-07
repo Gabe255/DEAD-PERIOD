@@ -15,6 +15,8 @@ p = "build/web/index.html"
 h = open(p).read()
 js = open("scripts/audio_unlock.js").read()
 h = h.replace("<head>", "<head>\n<script>\n" + js + "\n</script>", 1)
+h = h.replace("</title>", "</title>\n<link rel=\"artifact-thumbnail\" href=\"thumb.jpg\">", 1)
 open(p, "w").write(h)
 PY
+cp web/thumb.jpg build/web/thumb.jpg
 echo "Web build ready in build/web"

@@ -52,6 +52,9 @@ func _build() -> void:
 	_groan_t = randf_range(1.0, 6.0)
 
 
+var _los_t := 0.0
+
+
 func _think(delta: float) -> void:
 	_animate()
 	var dist := flat_dist()
@@ -71,7 +74,13 @@ func _think(delta: float) -> void:
 			if _wander != Vector3.ZERO:
 				_yaw = lerp_angle(_yaw, atan2(-_wander.x, -_wander.z), delta * 3.0)
 			if dist < aggro_range and player_alive():
-				set_ai("chase")
+				_los_t -= delta
+				if dist < 2.5:
+					set_ai("chase")   # bumped right into you
+				elif _los_t <= 0.0:
+					_los_t = 0.3
+					if Sight.sees(self, player):
+						set_ai("chase")
 		"chase":
 			face_player(delta, 6.0)
 			var me := Vector2(global_position.x, global_position.z)

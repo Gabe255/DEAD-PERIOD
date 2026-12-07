@@ -5,7 +5,7 @@ extends CanvasLayer
 var player: Player
 const HINT_KB := "WASD move · Mouse aim · LMB shoot · RMB aim down sights · R reload · Tab swap gun · Shift sprint · Space jump\nV punch / chop trees & junk · E talk / craft at fire · Q eat · F bandage · G Mina hold/follow · C Bella sic 'em · B spikes · H campfire"
 const HINT_PAD := "L-stick move · R-stick aim · R2 shoot · L2 aim · Square reload · Triangle swap · L3 sprint · Cross jump · R3 punch\nCircle talk / craft · D-pad: up eat, down bandage, left Mina hold/follow, right spikes · R1 Bella · Share campfire"
-const HINT_TOUCH := "Left thumb: move (push all the way to run) · drag right side to aim, even while holding FIRE · PUNCH knocks zombies back"
+const HINT_TOUCH := "Left thumb: move (all the way = jog, RUN = sprint) · drag right side to aim, even while holding FIRE · PUNCH knocks zombies back"
 var _bars: Control
 var _toast: Label
 var _toast_t := 0.0
@@ -16,12 +16,10 @@ var _overlay: Control
 var _combo_scale := 1.0
 var _last_streak := 0
 var _prompt: Label
-var _dlg: PanelContainer
-var _dlg_text: Label
+var _dlg: SubtitleBox
 var _lines: Array = []
 var _dlg_done: Callable
 var _dlg_t := 0.0
-var _dlg_type: TypeText
 var _craft: PanelContainer
 var _craft_list: VBoxContainer
 var _craft_t := 0.0
@@ -237,37 +235,28 @@ func _panel_style() -> StyleBoxFlat:
 
 
 func _build_dialogue() -> void:
-	_dlg = PanelContainer.new()
-	_dlg.add_theme_stylebox_override("panel", _panel_style())
-	_dlg.anchor_left = 0.5; _dlg.anchor_right = 0.5; _dlg.anchor_top = 1.0; _dlg.anchor_bottom = 1.0
-	_dlg.offset_left = -430.0; _dlg.offset_right = 430.0; _dlg.offset_top = -240.0; _dlg.offset_bottom = -110.0
-	_dlg.custom_minimum_size = Vector2(860, 110)
+	_dlg = SubtitleBox.new(860, 22)
+	_dlg.offset_top = -250; _dlg.offset_bottom = -100
 	add_child(_dlg)
-	_dlg_text = _label(22, Color("f4e8ff"), _dlg)
-	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dlg_text.custom_minimum_size = Vector2(820, 70)
-	_dlg.visible = false
-	_dlg_type = TypeText.new(_dlg_text)
-	add_child(_dlg_type)
 
 
 func dialogue(lines: Array, done: Callable) -> void:
 	_lines = lines.duplicate()
 	_dlg_done = done
 	Game.busy = true
-	_dlg.visible = true
 	_dlg_t = 0.0
-	_dlg_type.show(_lines.pop_front() + _cont())
+	_dlg.set_hint(_cont())
+	_dlg.say_line(_lines.pop_front())
 
 
 func _cont() -> String:
-	return {"kb": "\n[E]", "pad": "\n[Y]", "touch": "\n[tap TALK]"}[Game.input_mode]
+	return {"kb": "[E]  next", "pad": "[Y]  next", "touch": "tap USE"}[Game.input_mode]
 
 
 func _next_line() -> void:
 	_dlg_t = 0.0
-	if _dlg_type.typing():
-		_dlg_type.finish()   # first press shows the whole line, next press moves on
+	if _dlg.typing():
+		_dlg.finish()   # first press shows the whole line, next press moves on
 		return
 	if _lines.is_empty():
 		_dlg.visible = false
@@ -275,7 +264,7 @@ func _next_line() -> void:
 		if _dlg_done.is_valid():
 			_dlg_done.call()
 		return
-	_dlg_type.show(_lines.pop_front() + _cont())
+	_dlg.say_line(_lines.pop_front())
 
 
 # ---- crafting -------------------------------------------------------------------------------

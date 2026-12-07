@@ -96,6 +96,9 @@ func _sph(p: Node3D, r: float, pos: Vector3, c: Color) -> MeshInstance3D:
 	return mi
 
 
+var _stuck_t := 0.0
+
+
 func _physics_process(delta: float) -> void:
 	_t += delta
 	_bite_cd -= delta
@@ -143,7 +146,18 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, want.z, 40.0 * delta)
 	if is_on_wall() and is_on_floor() and speed > 2.0:
 		velocity.y = 6.0   # hop over roots and rocks
+	var before := global_position
 	move_and_slide()
+	# stuck on a wall (like inside a house, going straight at a zombie)? give up and come back
+	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length() / maxf(delta, 0.001)
+	_stuck_t = _stuck_t + delta if speed > 2.0 and moved < 0.6 else 0.0
+	if _stuck_t > 1.5:
+		_stuck_t = 0.0
+		target = null
+		_sic_t = 0.0
+		if player.global_position.distance_to(global_position) > 3.0:
+			global_position = player.global_position - player.facing_vec() * 1.5 + Vector3(0, 0.5, 0)
+			velocity = Vector3.ZERO
 	if global_position.y < -30.0:
 		global_position = player.global_position + Vector3(0, 1, 0)
 	_vis.rotation.y = _yaw
@@ -174,6 +188,8 @@ func _pick_target() -> void:
 		if e.dead:
 			continue
 		var d: float = e.global_position.distance_to(player.global_position)
+		if d < 10.0 and not Sight.sees(self, e):
+			continue   # she only goes after what she can see (or smell, right up close)
 		if d < 7.0 and e.small:
 			target = e
 			return
@@ -188,7 +204,7 @@ func _sic() -> void:
 		var best := 15.0
 		for e in get_tree().get_nodes_in_group("enemies"):
 			var d: float = e.global_position.distance_to(player.global_position)
-			if not e.dead and d < best:
+			if not e.dead and d < best and Sight.sees(self, e):
 				best = d
 				t = e
 	if t:

@@ -26,7 +26,7 @@ var _skip_story := false
 ## [time, kind, who, line / value]. "look" turns Elijah's head (yaw in radians, + = left).
 const BEATS := [
 	[0.3, "look", "", "-0.55"],
-	[0.6, "sub", "Jordan", "Yo, Elijah. Wake up. It's dead period, not nap period."],
+	[0.6, "sub", "Jordan", "Yo, Elijah. Wake up. It's third period, not nap period."],
 	[4.2, "sub", "Elijah", "Same thing if you do it right."],
 	[6.8, "sub", "Jordan", "Bro been tired since we was three. I would know. I was there."],
 	[10.4, "sub", "Elijah", "And you been annoying since we was three."],

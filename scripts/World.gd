@@ -838,8 +838,25 @@ func _check_parts() -> void:
 func _finish() -> void:
 	Game.inventory["part"] = Game.count("part") - 2
 	quest = 4
-	Game.toast.emit("The radio crackles: \"...evac convoy, Route 9, three days...\"   TO BE CONTINUED")
+	Game.toast.emit("The radio crackles: \"...Route 9 is overrun... convoy can't reach you yet... stay put, we'll call...\"")
 	Sfx.play("clear", player.global_position)
+	var b = banter
+	if b:
+		b.say("Ray", "Guess we're not going anywhere. Let's make this place a home.")
+		b.say("Elijah", "Then we build. Walls, beds, food - the works.")
+
+
+var rescue_day := -1
+
+
+## Dawn on the third day after the radio call: the convoy rolls into camp.
+func _rescue_check(day: int) -> void:
+	if quest != 4 or day < rescue_day:
+		return
+	quest = 5
+	var ending: Node = load("res://scripts/Ending.gd").new()
+	ending.world = self
+	add_child(ending)
 
 
 func objective() -> String:
@@ -854,7 +871,9 @@ func objective() -> String:
 			var where := ("  -  nearest part " + _point_to(best.global_position)) if best else ""
 			return "Radio parts: %d / 2%s" % [mini(Game.count("part"), 2), where]
 		3: return "Bring the parts to Ray  -  " + _point_to(Vector3(CREW_SPOTS["ray"].x, 0, CREW_SPOTS["ray"].y))
-	return "Hold the camp until rescue"
+	if quest == 4:
+		return "Build up the camp and survive - the convoy will call"
+	return "Rescued"
 
 
 ## "42 m ahead-left": which way to go from where you're looking, no map needed.

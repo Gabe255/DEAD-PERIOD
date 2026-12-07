@@ -242,7 +242,7 @@ func _face(d: Vector3, delta: float) -> void:
 
 func _choose_target() -> void:
 	if target and is_instance_valid(target) and not target.dead \
-			and target.global_position.distance_to(player.global_position) < 16.0:
+			and target.global_position.distance_to(player.global_position) < 16.0 and Sight.sees(self, target):
 		return
 	target = null
 	var range_from := hold_pos if Game.crew_hold else player.global_position
@@ -256,8 +256,8 @@ func _choose_target() -> void:
 		if e.dead:
 			continue
 		var d: float = e.global_position.distance_to(range_from)
-		if d > reach:
-			continue
+		if d > reach or not Sight.sees(self, e):
+			continue   # can't shoot what she can't see
 		var score := d + (5.0 if taken.has(e) else 0.0)
 		if score < best:
 			best = score

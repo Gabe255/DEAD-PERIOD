@@ -7,6 +7,7 @@ enum S { NORMAL, DEAD }
 
 const WALK := 5.0
 const SPRINT := 8.0
+const JOG := 6.4      # phones: stick all the way forward (no stamina)
 const ACCEL := 45.0
 const AIR_ACCEL := 10.0
 const JUMP_V := 7.2
@@ -195,7 +196,8 @@ func _physics_process(delta: float) -> void:
 	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if free else Vector2.ZERO
 	var dir := Vector3(v.x, 0, v.y).rotated(Vector3.UP, yaw)
 	sprinting = free and Input.is_action_pressed("sprint") and v.y < -0.3 and not aiming and reload_t <= 0.0
-	var spd := (SPRINT if sprinting else WALK) * (0.55 if aiming else 1.0)
+	var jogging: bool = free and Game.jog and not sprinting and not aiming and v.y < -0.3
+	var spd := (SPRINT if sprinting else (JOG if jogging else WALK)) * (0.55 if aiming else 1.0)
 	var acc := ACCEL if is_on_floor() else AIR_ACCEL
 	velocity.x = move_toward(velocity.x, dir.x * spd, acc * delta)
 	velocity.z = move_toward(velocity.z, dir.z * spd, acc * delta)
@@ -338,6 +340,11 @@ func _fire() -> void:
 	shake(0.18 if gun == "pistol" else 0.38)
 	Sfx.ui(g["sfx"], 0.0)
 	fired.emit(gun)
+	# gunshots are loud: zombies nearby come looking even if they can't see you
+	var loud: float = 26.0 if gun != "shotgun" else 34.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.get("ai") == "idle" and e.global_position.distance_to(global_position) < loud:
+			e.set_ai("chase")
 	if mag[gun] == 0 and Game.count(g["ammo"]) > 0:
 		_start_reload()
 
