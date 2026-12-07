@@ -246,8 +246,13 @@ func _physics_process(delta: float) -> void:
 			if dp.length() > 40.0 and not Game.crew_hold:
 				global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 2.0)
 				velocity = Vector3.ZERO
+	# you crouch, they crouch: everyone sneaks together (unless they're already fighting)
+	var sneak: bool = recruited and not down and player.get("crouched") and target == null
+	if sneak:
+		speed = minf(speed, 2.8)
 	velocity.x = move_toward(velocity.x, want.x * speed, 30.0 * delta)
 	velocity.z = move_toward(velocity.z, want.z * speed, 30.0 * delta)
+	rig.scale.y = move_toward(rig.scale.y, 0.74 if sneak else 1.0, delta * 3.0)
 	# only hop when actually stuck on something for a moment (slopes and bumping into you don't count)
 	var moving := Vector2(velocity.x, velocity.z).length()
 	if is_on_wall() and is_on_floor() and speed > 2.0 and moving < 0.8:
@@ -283,7 +288,8 @@ func _physics_process(delta: float) -> void:
 				rig._play("aim")                              # in range: rifle up, waiting for the next shot
 			else:
 				rig.pose_locomotion(_t, clampf(flat / 6.5, 0.0, 1.0), target != null, false)
-			_idle_bits(delta, flat)
+			if not sneak:
+				_idle_bits(delta, flat)
 	rig.rotation.y = _yaw
 	rig.apply(delta, 18.0)
 	rig.flash(Color(1, 0.3, 0.3), _hurt * 2.0)

@@ -32,9 +32,9 @@ func _ready() -> void:
 		["interact", "USE", Vector2(1, 1), Vector2(-430, -230), 50.0],
 		["sprint", "RUN", Vector2(1, 1), Vector2(-52, -265), 38.0],      # right thumb, with everything else
 		["crouch", "CROUCH", Vector2(1, 1), Vector2(-415, -85), 40.0],
-		["pause", "II", Vector2(0.5, 0), Vector2(0, 46), 28.0],
-		["bag", "BAG", Vector2(0.5, 0), Vector2(-74, 46), 28.0],
-		["flashlight", "LIGHT", Vector2(0.5, 0), Vector2(74, 46), 28.0],   # small, up top, only when it's dark
+		["pause", "II", Vector2(0.5, 0), Vector2(0, 104), 28.0],
+		["bag", "BAG", Vector2(0.5, 0), Vector2(-74, 104), 28.0],
+		["flashlight", "LIGHT", Vector2(0.5, 0), Vector2(74, 104), 28.0],   # small, up top, only when it's dark
 		["swap", "SWAP", Vector2(1, 0), Vector2(-60, 250), 34.0],
 		["bella", "BELLA", Vector2(1, 0), Vector2(-145, 250), 34.0],
 		["crew", "CREW", Vector2(1, 0), Vector2(-230, 250), 34.0],

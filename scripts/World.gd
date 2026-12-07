@@ -1252,7 +1252,9 @@ func objective() -> String:
 
 
 ## "42 m ahead-left": which way to go from where you're looking, no map needed.
+var goal_pos := Vector3.INF   # where the current goal is (the HUD compass marks it)
 func _point_to(p: Vector3) -> String:
+	goal_pos = p
 	if player == null:
 		return ""
 	var d := p - player.global_position

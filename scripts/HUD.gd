@@ -238,6 +238,7 @@ func _draw_hud() -> void:
 			_bars.draw_circle(Vector2(bx + i * 9.0, y + 4 + dy), 3.5, Color(0.85, 0.05, 0.08, 1.0 - dy / 20.0))
 		_bars.draw_string(ThemeDB.fallback_font, Vector2(bx + 30, y + 16), "BLEEDING", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.25, 0.25, 0.6 + 0.4 * pulse))
 	_noise_meter()
+	_compass()
 	# lock-on reticle
 	if player and player.lock_target and is_instance_valid(player.lock_target):
 		var cam := _bars.get_viewport().get_camera_3d()
@@ -255,6 +256,56 @@ func _draw_hud() -> void:
 
 ## Stealth readout around the crosshair: sound bars under it (how far you can be heard),
 ## and an eye over it that fills as the most suspicious zombie nearby gets closer to spotting you.
+## Compass strip across the top: N / E / S / W, your goal (green), camp (orange), and anything chasing you (red).
+func _compass() -> void:
+	if player == null or Game.calm or Game.cutscene:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var cx := vs.x * 0.5
+	var w := minf(520.0, vs.x * 0.42)
+	var y := 10.0
+	var span := deg_to_rad(100.0)   # how much of the world the strip shows
+	var f := ThemeDB.fallback_font
+	_bars.draw_rect(Rect2(cx - w * 0.5, y, w, 26), Color(0.02, 0.04, 0.02, 0.55))
+	var to_x := func(ang: float) -> float:
+		var a := wrapf(ang - player.yaw, -PI, PI)
+		return cx - a / span * w
+	var names := ["N", "NW", "W", "SW", "S", "SE", "E", "NE"]
+	for i in 24:
+		var ang := i * TAU / 24.0
+		var x: float = to_x.call(ang)
+		if absf(x - cx) > w * 0.5 - 4:
+			continue
+		var fade := 1.0 - absf(x - cx) / (w * 0.5)
+		if i % 3 == 0:
+			var nm: String = names[i / 3]
+			var big := nm.length() == 1
+			_bars.draw_string(f, Vector2(x - (6 if big else 9), y + 19), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17 if big else 13,
+				Color(0.93, 0.9, 0.8, fade) if nm != "N" else Color(1, 0.4, 0.3, fade))
+		else:
+			_bars.draw_line(Vector2(x, y + 18), Vector2(x, y + 24), Color(0.8, 0.8, 0.75, fade * 0.6), 1.0)
+	var p := player.global_position
+	var mark := func(at: Vector3, col: Color, label: String, size: float) -> void:
+		var d := at - p
+		if Vector2(d.x, d.z).length() < 3.0:
+			return
+		var x: float = to_x.call(atan2(-d.x, -d.z))
+		x = clampf(x, cx - w * 0.5 + 6, cx + w * 0.5 - 6)   # off the strip: pinned to the edge
+		_bars.draw_colored_polygon(PackedVector2Array([Vector2(x, y + 26 + size), Vector2(x - size, y + 26), Vector2(x + size, y + 26)]), col)
+		if label != "":
+			_bars.draw_string(f, Vector2(x - 20, y + 44 + size), label, HORIZONTAL_ALIGNMENT_CENTER, 40, 12, col)
+	var w3 := get_tree().current_scene
+	var gp = w3.get("goal_pos") if w3 else null
+	if gp != null and gp != Vector3.INF:
+		mark.call(gp, Color("9ee860"), "%dm" % int(Vector2(gp.x - p.x, gp.z - p.z).length()), 7.0)
+	if Vector2(p.x, p.z).length() > 25.0:
+		mark.call(Vector3.ZERO, Color("ffa040"), "CAMP", 5.0)
+	for z in get_tree().get_nodes_in_group("enemies"):
+		if z.get("ai") == "chase" and z.global_position.distance_to(p) < 25.0:
+			mark.call(z.global_position, Color(1, 0.25, 0.2, 0.9), "", 4.0)
+	_bars.draw_line(Vector2(cx, y - 2), Vector2(cx, y + 6), Color(1, 1, 1, 0.9), 2.0)
+
+
 func _noise_meter() -> void:
 	if player == null or Game.calm or Game.cutscene:
 		return
