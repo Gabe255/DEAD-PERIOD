@@ -463,7 +463,11 @@ func _start(diff: int) -> void:
 func _begin_class() -> void:
 	_warn.visible = false
 	_t = 0.0
-	_music.stop()
+	var st: AudioStreamOggVorbis = load("res://assets/music/prologue_uneasy.ogg")
+	st.loop = true
+	_music.stream = st
+	_music.volume_db = -12.0
+	_music.play()
 	cam.position = CLASS_EYE
 	cam.rotation = Vector3.ZERO
 

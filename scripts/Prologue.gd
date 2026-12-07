@@ -37,6 +37,7 @@ var _ambulance: Node3D
 var _collapse_kid: Node3D
 var _teacher: Node3D
 var _tv_said := false
+var _music: AudioStreamPlayer
 var _chat_t := 6.0
 var _chat_i := 0
 const HALL_CHAT := [
@@ -90,6 +91,10 @@ func _ready() -> void:
 	hud.player = player
 	add_child(hud)
 	_build_ui()
+	_music = AudioStreamPlayer.new()
+	_music.bus = "Music"
+	add_child(_music)
+	_play_music("prologue_morning", -9.0)
 	_go_home()
 	if Engine.has_meta("dbg_auto"):
 		_auto_tour()
@@ -529,6 +534,20 @@ func _hall() -> void:
 	_caf_door.enabled = false
 
 
+## Background music: crossfades from whatever is playing into the named loop.
+func _play_music(n: String, vol: float) -> void:
+	var st: AudioStreamOggVorbis = load("res://assets/music/%s.ogg" % n)
+	st.loop = true
+	if _music.playing:
+		var tw := create_tween()
+		tw.tween_property(_music, "volume_db", -40.0, 1.5)
+		await tw.finished
+	_music.stream = st
+	_music.volume_db = -40.0
+	_music.play()
+	create_tween().tween_property(_music, "volume_db", vol, 2.0)
+
+
 ## A printed poster (assets/posters/<n>.png) flat on a wall; rot = which way it faces.
 func _poster(parent: Node3D, n: String, pos: Vector3, sz: Vector2, rot: float) -> void:
 	var q := MeshInstance3D.new()
@@ -808,6 +827,7 @@ func _process(delta: float) -> void:
 				tw.tween_property(_collapse_kid, "rotation:x", 1.5, 0.8)
 				tw.parallel().tween_property(_collapse_kid, "position:y", 0.12, 0.8)
 				Sfx.ui("hurt", -8.0)
+				_play_music("prologue_uneasy", -6.0)
 			"teacher": _teacher.visible = true
 			"bell": Sfx.ui("alert", -4.0)
 			"fade":

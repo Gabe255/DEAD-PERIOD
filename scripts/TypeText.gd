@@ -25,9 +25,9 @@ func _ready() -> void:
 	var rs := AudioStreamRandomizer.new()
 	for i in 12:
 		rs.add_stream(i, load("res://assets/sfx/babble%d.wav" % i))
-	rs.random_pitch = 1.06
+	rs.random_pitch = 1.04
 	_blip.stream = rs
-	_blip.volume_db = -7.0
+	_blip.volume_db = -13.0
 	add_child(_blip)
 
 
@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 		_n = n
 		label.visible_characters = n
 		var ch := label.text.substr(clampi(n - 1, 0, label.text.length() - 1), 1)
-		if n % 3 == 0 and ch.is_valid_identifier() and not _dog and not _blip.playing:
+		if n % 4 == 0 and ch.is_valid_identifier() and not _dog and not _blip.playing:
 			_blip.pitch_scale = _pitch
 			_blip.play()
 		if not typing():
