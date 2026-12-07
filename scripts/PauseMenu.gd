@@ -142,3 +142,12 @@ func close() -> void:
 	get_tree().paused = false
 	if Game.input_mode == "kb" and in_game:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Switching to another app or tab (say, to type a message) pauses the game,
+## so nothing attacks you and the phone isn't running both at full speed.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT \
+			or what == NOTIFICATION_APPLICATION_PAUSED:
+		if in_game and not visible and is_inside_tree():
+			open()

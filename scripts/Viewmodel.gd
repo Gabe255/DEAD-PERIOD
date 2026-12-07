@@ -40,7 +40,7 @@ var _muzzle := Vector2.ZERO
 func _ready() -> void:
 	layer = 5
 	add_to_group("vm")
-	for k in ["pistol", "shotgun", "ar", "lhand_grip", "lhand_pump", "lhand_mag", "lhand_palm", "bat", "machete", "crowbar"]:
+	for k in ["pistol", "shotgun", "ar", "lhand_grip", "lhand_pump", "lhand_mag", "lhand_palm", "lhand_fist", "bat", "machete", "crowbar"]:
 		_tex[k] = load("res://assets/sprites/vm_%s.png" % k)
 	lh_rect = _layer()
 	gun_rect = _layer()
@@ -92,7 +92,7 @@ func hurt_flash() -> void:
 	_hurt = 1.0
 
 
-## V / R3 / SHOVE: Elijah jabs the gun forward and to the side.
+## V / R3 / PUNCH: Elijah throws a left jab (or swings his melee weapon).
 func on_shove(id := "") -> void:
 	_shove = 1.0
 	_melee_id = id
@@ -173,9 +173,10 @@ func _process(delta: float) -> void:
 	if _pump > 0.0:
 		lh_off += Vector2(12.0, 7.5) * sin((1.0 - _pump) * PI) * (1.0 if _pump < 0.85 else 0.0)
 	# shove: gun swings out of the way, open left hand pushes into the middle
-	_shove = move_toward(_shove, 0.0, delta * 2.2)
+	_shove = move_toward(_shove, 0.0, delta * (2.2 if _melee_id != "" else 3.2))
 	var sp := sin(_shove * PI)
 	melee_rect.visible = _shove > 0.0 and _melee_id != "" and player.state == 0
+	var fist_jab := -1.0
 	if melee_rect.visible:
 		# gun drops away, the weapon swings from upper right across to the lower left
 		off += Vector2(30.0, 70.0) * sp
@@ -192,12 +193,13 @@ func _process(delta: float) -> void:
 		melee_rect.rotation = lerpf(0.5, -1.5, arc)
 		lh_off = Vector2(-10, 90) * sp
 	elif _shove > 0.0:
-		lh_tex = "lhand_palm"
-		off += Vector2(40.0, 30.0) * sp
-		rot += 0.3 * sp
-		var to_mid: Vector2 = Vector2(148, 128) - (L["base"] + L["grip"] * k)
-		lh_off = to_mid * sp + Vector2(0, 30.0) * (1.0 - sp)
-		lh_scale = 1.0 + 0.5 * sp
+		# punch: gun dips out of the way, the left fist snaps out to the middle and back
+		lh_tex = "lhand_fist"
+		var jab: float = sin(clampf((1.0 - _shove) / 0.55, 0.0, 1.0) * PI)   # fast out, quick back
+		off += Vector2(36.0, 34.0) * sp
+		rot += 0.25 * sp
+		fist_jab = jab
+		lh_scale = 1.55 - 0.35 * jab
 	lh_off += Vector2(-4, 22) * _sprint
 	# place the layers
 	var gtex: Texture2D = gun_rect.texture
@@ -213,6 +215,8 @@ func _process(delta: float) -> void:
 	# the left hand follows the gun's grip point when the gun tilts
 	var grip_screen := gpos + gun_rect.pivot_offset
 	var lh_target := grip_screen + lh_off * S
+	if fist_jab >= 0.0:   # the fist comes up from below and snaps out to the crosshair
+		lh_target = (origin + Vector2(150, 175) * S).lerp(origin + Vector2(152, 104) * S, fist_jab)
 	lh_rect.position = lh_target - LH_CENTER * S * lh_scale
 	lh_rect.rotation = rot * 0.5
 	lh_rect.visible = player.state == 0

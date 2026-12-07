@@ -201,7 +201,7 @@ func _build_ui() -> void:
 	_warn.add_child(cc)
 	_menu = _vbox(cc)
 	var title := Label.new()
-	title.text = "LOST SIGNAL"
+	title.text = "LAST LIGHT"
 	title.add_theme_font_size_override("font_size", 84)
 	title.add_theme_color_override("font_color", Color("ffb860"))
 	title.add_theme_color_override("font_outline_color", Color("1a0e04"))
@@ -331,7 +331,7 @@ func _process(delta: float) -> void:
 				var tw := create_tween()
 				tw.tween_property(_fade, "color:a", 1.0, 1.5)
 			"title":
-				_sub.text = "LOST SIGNAL\n\nHollowbrook  -  Day 1"
+				_sub.text = "LAST LIGHT\n\nHollowbrook  -  Day 1"
 				_sub.visible_characters = -1
 				_sub.add_theme_color_override("font_color", Color("ffb860"))
 				_sub.offset_top = -420

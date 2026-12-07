@@ -9,7 +9,7 @@ const IDLE_SOLO := [
 	["Elijah", "Bro, I was literally on episode six. Six!"],
 	["Bella", "*sniffs a tree very seriously*"],
 	["Elijah", "If I see one more zombie in a bathrobe I'm gonna lose it."],
-	["Elijah", "Note to self: zombies do NOT like the shove."],
+	["Elijah", "Note to self: zombies do NOT like getting punched."],
 ]
 const IDLE_DUO := [
 	["Mina", "So... you come here often? To the apocalypse?"],
@@ -29,7 +29,7 @@ const REACT := {
 	"tank": [["Mina", "Uh. That one's BIG. Back up and shoot!"], ["Elijah", "Nope. Nope nope nope. Okay - shooting."],
 		["Mina", "Big guy! When he winds up red - MOVE!"]],
 	"low_hp": [["Mina", "You're hurt! Eat something or bandage up!"], ["Elijah", "I need a minute... (Q eat, F bandage)"]],
-	"no_ammo": [["Elijah", "I'm dry! Shove 'em and find ammo!"], ["Mina", "Check the green boxes for ammo!"]],
+	"no_ammo": [["Elijah", "I'm dry! Punch 'em and find ammo!"], ["Mina", "Check the green boxes for ammo!"]],
 	"mina_join": [["Mina", "Alright, Elijah. Lead the way. I've got your back."]],
 	"gun": [["Elijah", "Ohhh, this changes things."], ["Mina", "Now THAT'S a gun."]],
 	"house": [["Elijah", "Sorry, whoever lives here. Emergency."], ["Elijah", "Knock knock. ...Yeah, nobody's home."],

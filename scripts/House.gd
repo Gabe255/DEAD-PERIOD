@@ -4,18 +4,22 @@ extends Node3D
 ## Kicking is loud - zombies nearby come to check it out. Sometimes one is already inside.
 
 const SIDING := [Color("8aa0ae"), Color("b8ac90"), Color("8a9a7c"), Color("b4b0a8"), Color("a88a7c")]
-const W := 8.0     # width (x)
-const D := 7.0     # depth (z), front door faces +z
+var W := 8.0     # width (x)
+var D := 7.0     # depth (z), front door faces +z
 const WALL_H := 3.0
 var world: Node
 var door: StaticBody3D
 var broken := false
+var store := false      # the gas station shop: flat roof, shelves, more supplies, no zombie inside
+var door_hp := 60.0     # guns can blow the door open: one shotgun blast, a few pistol shots
 var _wall_mat: StandardMaterial3D
 
 
 func _ready() -> void:
+	if store:
+		W = 7.0; D = 5.0
 	_wall_mat = StandardMaterial3D.new()
-	_wall_mat.albedo_color = SIDING[randi() % SIDING.size()]
+	_wall_mat.albedo_color = Color("a8a49a") if store else SIDING[randi() % SIDING.size()]
 	_wall_mat.roughness = 0.95
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
@@ -32,13 +36,38 @@ func _ready() -> void:
 	_piece(body, Vector3(dw, WALL_H - 2.2, t), Vector3(0, 2.2 + (WALL_H - 2.2) * 0.5, hz), _wall_mat.albedo_color, "siding")
 	_piece(body, Vector3(2.4, 0.2, 1.6), Vector3(0, 0.1, hz + 0.9), Color("9a9a96"))               # porch step
 	# windows (some boarded up)
-	for wx in [-2.6, 2.6]:
+	for wx in ([-2.2] if store else [-2.6, 2.6]):
 		_piece(null, Vector3(1.3, 1.0, 0.06), Vector3(wx, 1.6, hz + 0.11), Color("3a4a62"))
 		if randf() < 0.5:
 			_piece(null, Vector3(1.5, 0.16, 0.08), Vector3(wx, 1.6, hz + 0.15), Color("7a5a3a"))
 	_piece(null, Vector3(0.06, 1.0, 1.3), Vector3(-hx - 0.11, 1.6, 0), Color("3a4a62"))
 	_piece(null, Vector3(0.06, 1.0, 1.3), Vector3(hx + 0.11, 1.6, 0), Color("3a4a62"))
-	# gable roof
+	if store:
+		_piece(null, Vector3(W + 0.6, 0.35, D + 0.6), Vector3(0, WALL_H + 0.17, 0), Color("6a6660"))   # flat roof
+		_piece(null, Vector3(W, 0.5, 0.1), Vector3(0, WALL_H - 0.35, hz + 0.12), Color("c03028"))    # red band
+		var sg := Label3D.new()
+		sg.text = "MART"
+		sg.font_size = 48; sg.outline_size = 8; sg.pixel_size = 0.006
+		sg.modulate = Color("ffe8c0"); sg.outline_modulate = Color("401008")
+		sg.position = Vector3(0, WALL_H - 0.35, hz + 0.2)
+		add_child(sg)
+		_piece(body, Vector3(W, 0.12, D), Vector3(0, WALL_H, 0), Color("d8d0c0"))    # ceiling
+	else:
+		_gable_roof()
+		_piece(body, Vector3(W, 0.12, D), Vector3(0, WALL_H, 0), Color("d8d0c0"))    # ceiling
+	_make_door(dw, hz)
+	if store:
+		# shelves + counter
+		for sx in [-2.0, 0.4]:
+			_piece(body, Vector3(0.6, 1.5, 2.6), Vector3(sx, 0.75, -0.6), Color("8a8a90"))
+		_piece(body, Vector3(1.8, 1.0, 0.7), Vector3(2.4, 0.5, 1.2), Color("6a5a4a"))
+	else:
+		_piece(body, Vector3(2.2, 0.8, 0.9), Vector3(-2.4, 0.45, -2.6), Color("6a4a6a"))   # couch
+		_piece(body, Vector3(1.2, 0.8, 0.7), Vector3(2.6, 0.45, -2.8), Color("7a5a3a"))    # dresser
+		_piece(body, Vector3(1.4, 0.75, 0.9), Vector3(1.0, 0.4, 0.2), Color("8a6a46"))     # table
+
+
+func _gable_roof() -> void:
 	var roof := MeshInstance3D.new()
 	var pr := PrismMesh.new(); pr.size = Vector3(W + 1.0, 2.0, D + 1.0)
 	roof.mesh = pr
@@ -47,9 +76,12 @@ func _ready() -> void:
 	roof.material_override = rm
 	roof.position.y = WALL_H + 1.0
 	add_child(roof)
-	_piece(body, Vector3(W, 0.12, D), Vector3(0, WALL_H, 0), Color("d8d0c0"))    # ceiling
-	# the front door: a solid slab until you kick it in
+
+
+func _make_door(dw: float, hz: float) -> void:
+	# the front door: a solid slab until you kick it in (or shoot it open)
 	door = StaticBody3D.new()
+	door.set_meta("house", self)
 	door.collision_layer = 1
 	door.position = Vector3(0, 1.1, hz)
 	add_child(door)
@@ -61,33 +93,47 @@ func _ready() -> void:
 	dn.set("house", self)
 	dn.position = Vector3(0, 0.0, hz + 0.9)
 	add_child(dn)
-	# inside: furniture and loot
-	_piece(body, Vector3(2.2, 0.8, 0.9), Vector3(-2.4, 0.45, -2.6), Color("6a4a6a"))   # couch
-	_piece(body, Vector3(1.2, 0.8, 0.7), Vector3(2.6, 0.45, -2.8), Color("7a5a3a"))    # dresser
-	_piece(body, Vector3(1.4, 0.75, 0.9), Vector3(1.0, 0.4, 0.2), Color("8a6a46"))     # table
 
 
 func stock() -> void:
 	# called after the house is placed in the world
 	var spots := [Vector3(-2.4, 0.2, -1.6), Vector3(2.6, 0.2, -1.8), Vector3(-2.6, 0.2, 1.8), Vector3(1.0, 0.2, 1.4)]
+	if store:
+		spots = [Vector3(-2.9, 0.2, 1.4), Vector3(-0.8, 0.2, -1.6), Vector3(1.6, 0.2, -1.6), Vector3(2.6, 0.2, -1.2)]
 	spots.shuffle()
 	var n := 1 + randi() % 2 + (1 if randf() < 0.35 * Game.loot_mult() else 0)
+	if store:
+		n = 3
 	for i in n:
 		Loot.place(get_parent(), to_global(spots[i]), "box")
 	if randf() < 0.45:
 		var m: String = ["bat", "bat", "crowbar", "machete"][randi() % 4]
 		Loot.place(get_parent(), to_global(spots[n % spots.size()]), "melee:" + m)
-	if randf() < [0.2, 0.35, 0.55][Game.difficulty]:
+	if not store and randf() < [0.2, 0.35, 0.55][Game.difficulty]:
 		var z = Zombie3D.new().setup("walker")
 		get_parent().add_child(z)
 		z.global_position = to_global(Vector3(0, 0.5, -1.0))
 
 
-func kick_in(by: Node) -> void:
+## A bullet hit the door. Enough damage and it bursts open.
+func shoot_door(dmg: float, by: Node) -> void:
+	if broken:
+		return
+	door_hp -= dmg
+	Fx.burst(get_parent(), door.global_position + Vector3(randf_range(-0.4, 0.4), randf_range(-0.6, 0.6), 0).rotated(Vector3.UP, global_rotation.y), Color("7a5a3a"), 5, 3.0)
+	if door_hp <= 0.0:
+		kick_in(by, true)
+	else:
+		Sfx.play("creak", door.global_position, -4.0)
+
+
+func kick_in(by: Node, shot := false) -> void:
 	if broken:
 		return
 	broken = true
 	Sfx.play("door_kick", door.global_position, 2.0)
+	if shot:
+		Fx.burst(get_parent(), door.global_position, Color("5a3a20"), 22, 6.0)
 	Fx.burst(get_parent(), door.global_position, Color("7a5a3a"), 16, 4.0)
 	door.collision_layer = 0
 	var tw := door.create_tween()

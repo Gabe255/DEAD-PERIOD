@@ -16,6 +16,8 @@ var _shake := 0.0
 var _area: Area3D
 
 const REGROW := 150.0
+var berries := 0          # berry bushes: pick them by hand (E) without wrecking the bush
+var berry_meshes: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -29,6 +31,29 @@ func _ready() -> void:
 	_area.add_child(cs)
 	add_child(_area)
 	set_process(false)
+	if item == "fruit":
+		berries = 3
+		add_to_group("interact")
+
+
+func prompt() -> String:
+	return "E  Pick berries" if berries > 0 and not down else ""
+
+
+func interact(_p: Node) -> void:
+	if berries <= 0:
+		return
+	var n := berries
+	berries = 0
+	Game.add_item("berries", n)
+	Sfx.ui("pickup", -2.0)
+	for b in berry_meshes:
+		b.visible = false
+	get_tree().create_timer(REGROW).timeout.connect(func():
+		berries = 3
+		if not down:
+			for b in berry_meshes:
+				b.visible = true)
 
 
 func take_hit(_damage: float, _knock: Vector3, from: Node = null) -> void:
@@ -76,8 +101,9 @@ func _break() -> void:
 		"bush":
 			for i in 2:
 				Pickup3D.drop(get_parent(), at, "fiber")
-			if item == "fruit":
-				Pickup3D.drop(get_parent(), at, "fruit")
+			if berries > 0:
+				Game.add_item("berries", berries)
+				berries = 0
 	Fx.burst(get_parent(), at, Color("c8a8ff"), 14, 4.0)
 	_hide(true)
 	get_tree().create_timer(REGROW).timeout.connect(_try_regrow)
@@ -103,6 +129,8 @@ func _try_regrow() -> void:
 	if blocker:
 		blocker.disabled = false
 	_hide(false)
+	if item == "fruit":
+		berries = 3
 
 
 func _fall_effect() -> void:

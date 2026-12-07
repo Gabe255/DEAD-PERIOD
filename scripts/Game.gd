@@ -23,7 +23,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 signal crafted(id: String)
 var _hitstop_until := 0
 
-const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "wood": "Wood", "fiber": "Cloth",
+const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "berries": "Berries", "wood": "Wood", "fiber": "Cloth",
 	"stone": "Stone", "meat": "Raw meat", "cooked": "Cooked meat", "bandage": "Bandage",
 	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part"}
 const WEAPONS := ["Pistol"]

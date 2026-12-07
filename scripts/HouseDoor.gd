@@ -9,7 +9,7 @@ func _ready() -> void:
 
 
 func prompt() -> String:
-	return "" if house == null or house.broken else "E  Kick the door in"
+	return "" if house == null or house.broken else "E  Kick the door in (or shoot it)"
 
 
 func interact(p: Node) -> void:

@@ -26,7 +26,7 @@ func _ready() -> void:
 		["aim", "AIM", Vector2(1, 1), Vector2(-250, -230), 42.0],
 		["jump", "JUMP", Vector2(1, 1), Vector2(-250, -80), 42.0],
 		["reload", "RELOAD", Vector2(1, 1), Vector2(-80, -280), 38.0],
-		["melee", "SHOVE", Vector2(1, 1), Vector2(-370, -150), 38.0],
+		["melee", "PUNCH", Vector2(1, 1), Vector2(-370, -150), 38.0],
 		["interact", "USE", Vector2(1, 1), Vector2(-370, -270), 40.0],
 		["swap", "SWAP", Vector2(1, 0), Vector2(-60, 250), 32.0],
 		["pause", "II", Vector2(0.5, 0), Vector2(0, 46), 28.0],
@@ -68,7 +68,7 @@ func _visible_button(b: Array) -> bool:
 			var pl: Node = get_tree().get_first_node_in_group("player")
 			return pl != null and pl.get("owned") != null and pl.owned.get("shotgun", false)
 		"heal":
-			return Game.count("cooked") + Game.count("fruit") > 0
+			return Game.count("cooked") + Game.count("fruit") + Game.count("berries") > 0
 		"bandage":
 			return Game.count("bandage") > 0
 		"place_spikes":

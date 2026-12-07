@@ -1,5 +1,5 @@
 extends Node3D
-## LOST SIGNAL: the woods outside Hollowbrook a few days into the outbreak.
+## LAST LIGHT: the woods outside Hollowbrook a few days into the outbreak.
 ## Ray's camp (safe, fenced), the highway, two places to search for radio parts, and zombies wandering in.
 
 const SIZE := 260.0
@@ -323,7 +323,7 @@ func _props() -> void:
 		if Vector2(x, z).length() < 6.0 or absf(z - _road_z(x)) < 5.0:
 			continue
 		var y := height_at(x, z)
-		var fruit := randf() < 0.22
+		var fruit := randf() < 0.3
 		var bs := randf_range(0.5, 0.8)
 		bushes.append({"pos": Vector3(x, y, z), "i": bush_x.size(), "fruit": fruit})
 		bush_x.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(bs * 1.3, bs * 0.8, bs * 1.3)), Vector3(x, y + bs * 0.3, z)))
@@ -386,6 +386,7 @@ func _props() -> void:
 				berry.position = Vector3(cos(k * 2.1) * 0.45, 0.45 + k * 0.05, sin(k * 2.1) * 0.45)
 				hv.add_child(berry)
 				hv.visuals.append(berry)
+				hv.berry_meshes.append(berry)
 	# junk piles (scrap for ammo)
 	for i in 34:
 		var x := randf_range(-half, half)
@@ -598,9 +599,14 @@ func _gas_station(at: Vector2) -> void:
 	for px in [-1.6, 1.6]:
 		box.call(Vector3(0.7, 1.5, 0.5), Vector3(px, 0.75, 0), Color("c03028"))
 		box.call(Vector3(0.5, 0.35, 0.05), Vector3(px, 1.15, -0.28), Color("e8f0ff"), false, 0.6)
-	box.call(Vector3(7.0, 3.2, 5.0), Vector3(0, 1.6, 7.5), Color("8a8478"))              # shop
-	box.call(Vector3(3.0, 1.4, 0.1), Vector3(-1.5, 1.6, 4.96), Color("2a3a48"), false)  # window
-	box.call(Vector3(1.3, 2.2, 0.1), Vector3(2.2, 1.1, 4.96), Color("4a3828"), false)   # door
+	# the shop: a little mart you can kick or shoot your way into
+	var shop := House.new()
+	shop.store = true
+	shop.world = self
+	add_child(shop)
+	shop.global_position = base + Vector3(0, 0, 7.5)
+	shop.rotation.y = PI      # door faces the pumps
+	shop.stock()
 	var sign := Label3D.new()
 	sign.text = "GAS"
 	sign.font_size = 96; sign.outline_size = 16

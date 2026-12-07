@@ -3,9 +3,9 @@ extends CanvasLayer
 ## lock-on reticle, controls, and the click-to-play mouse capture.
 
 var player: Player
-const HINT_KB := "WASD move · Mouse aim · LMB shoot · RMB aim down sights · R reload · Tab swap gun · Shift sprint · Space jump\nV shove / chop trees & junk · E talk / craft at fire · Q eat · F bandage · G Mina hold/follow · C Bella sic 'em · B spikes · H campfire"
-const HINT_PAD := "L-stick move · R-stick aim · R2 shoot · L2 aim · Square reload · Triangle swap · L3 sprint · Cross jump · R3 shove\nCircle talk / craft · D-pad: up eat, down bandage, left Mina hold/follow, right spikes · R1 Bella · Share campfire"
-const HINT_TOUCH := "Left thumb: move · drag right side to aim (works while holding FIRE) · SHOVE chops trees and pushes zombies back"
+const HINT_KB := "WASD move · Mouse aim · LMB shoot · RMB aim down sights · R reload · Tab swap gun · Shift sprint · Space jump\nV punch / chop trees & junk · E talk / craft at fire · Q eat · F bandage · G Mina hold/follow · C Bella sic 'em · B spikes · H campfire"
+const HINT_PAD := "L-stick move · R-stick aim · R2 shoot · L2 aim · Square reload · Triangle swap · L3 sprint · Cross jump · R3 punch\nCircle talk / craft · D-pad: up eat, down bandage, left Mina hold/follow, right spikes · R1 Bella · Share campfire"
+const HINT_TOUCH := "Left thumb: move · drag right side to aim (works while holding FIRE) · PUNCH knocks zombies back and chops trees"
 var _bars: Control
 var _toast: Label
 var _toast_t := 0.0
@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 		_combo_scale = lerpf(_combo_scale, 1.0, 1.0 - exp(-12.0 * delta))
 		_combo.scale = Vector2.ONE * _combo_scale
 	var parts := []
-	for id in ["wood", "stone", "fiber", "scrap", "shells", "rifle", "meat", "cooked", "fruit", "bandage", "part"]:
+	for id in ["wood", "stone", "fiber", "scrap", "shells", "rifle", "meat", "cooked", "berries", "fruit", "bandage", "part"]:
 		if Game.count(id) > 0:
 			parts.append("%s %d" % [Game.ITEM_NAMES[id], Game.count(id)])
 	_items.text = Game.WEAPONS[Game.weapon_level] + ("    " + "  ·  ".join(parts) if parts.size() > 0 else "")

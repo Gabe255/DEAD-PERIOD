@@ -22,7 +22,7 @@ const GUNS := {
 	"shotgun": {"name": "Shotgun", "dmg": 15.0, "rate": 0.75, "mag": 6, "reload": 2.2, "spread": 0.065,
 		"pellets": 8, "kick": 0.085, "sfx": "shotgun", "ammo": "shells"},
 	"ar": {"name": "AR", "dmg": 17.0, "rate": 0.095, "mag": 30, "reload": 1.8, "spread": 0.018,
-		"pellets": 1, "kick": 0.016, "sfx": "gunshot", "ammo": "rifle"},
+		"pellets": 1, "kick": 0.016, "sfx": "rifle_shot", "ammo": "rifle"},
 }
 const ORDER := ["pistol", "shotgun", "ar"]
 ## Melee weapons you find in houses. Without one, V is a shove.
@@ -67,18 +67,18 @@ var _step_t := 0.0
 var _aim_toggled := false
 
 
-## Controller / touch aim assist: the aim drags gently over a zombie's body when it's near the crosshair.
+## Controller / touch aim assist: a gentle sideways nudge toward a zombie near the crosshair.
+## It never pulls the aim up or down, so you can go for the head (or the legs) yourself.
 func _aim_assist(delta: float) -> void:
 	if Game.setting("aim_assist", 1.0) < 0.5 or Game.input_mode == "kb":
 		return
 	var best: Node3D = null
-	var best_a := 0.09
+	var best_a := 0.08
 	var fwd := forward()
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.dead:
 			continue
-		var p: Vector3 = e.global_position + Vector3(0, e.height * 0.7, 0)
-		var d := p - cam.global_position
+		var d: Vector3 = e.global_position + Vector3(0, e.height * 0.85, 0) - cam.global_position
 		if d.length() > 35.0:
 			continue
 		var a := fwd.angle_to(d.normalized())
@@ -87,12 +87,10 @@ func _aim_assist(delta: float) -> void:
 			best = e
 	if best == null:
 		return
-	var tp: Vector3 = best.global_position + Vector3(0, best.height * 0.7, 0) - cam.global_position
+	var tp: Vector3 = best.global_position - cam.global_position
 	var want_yaw := atan2(-tp.x, -tp.z)
-	var want_pitch := atan2(tp.y, Vector2(tp.x, tp.z).length())
-	var k := (5.0 if aiming else 2.2) * delta
+	var k := (3.0 if aiming else 1.2) * delta
 	yaw = lerp_angle(yaw, want_yaw, k)
-	pitch = lerpf(pitch, want_pitch, k)
 
 
 func _ready() -> void:
@@ -202,9 +200,13 @@ func _physics_process(delta: float) -> void:
 	speed01 = clampf(flat / SPRINT, 0.0, 1.0) if is_on_floor() else 0.0
 	if is_on_floor() and flat > 1.0:
 		_step_t += delta * flat
-		if _step_t > 2.6:
+		if _step_t > 2.4:
 			_step_t = 0.0
-			Sfx.play("land", global_position, -22.0)
+			var surf := "step_grass"
+			var fc := get_last_slide_collision()
+			if fc and fc.get_collider() is StaticBody3D and (fc.get_collider() as Node).get_parent() is House:
+				surf = "step_wood"
+			Sfx.ui(surf, -14.0 if flat < 6.0 else -10.0)
 	# guns
 	if Game.setting("toggle_aim", 0.0) > 0.5:
 		if free and Input.is_action_just_pressed("aim"):
@@ -226,7 +228,7 @@ func _physics_process(delta: float) -> void:
 				if Game.count(g["ammo"]) > 0:
 					_start_reload()
 				else:
-					Game.toast.emit("Out of ammo - shove (V) or run!")
+					Game.toast.emit("Out of ammo - punch (V) or run!")
 		if Input.is_action_just_pressed("reload"):
 			_start_reload()
 		if Input.is_action_just_pressed("swap"):
@@ -275,6 +277,9 @@ func _fire() -> void:
 		if h.is_empty():
 			continue
 		var col: Object = h.collider
+		if col is StaticBody3D and (col as Node).has_meta("house"):
+			(col as Node).get_meta("house").shoot_door(g["dmg"], self)
+			continue
 		var t: Node = col.get_parent() if col is Area3D else null
 		if t is Harvest:
 			t = null   # bullets don't chop trees - shove (V) does
@@ -304,7 +309,7 @@ func _fire() -> void:
 	_recoil += g["kick"] * (0.5 if aiming else 1.0)
 	yaw += randf_range(-0.006, 0.006)
 	shake(0.18 if gun == "pistol" else 0.38)
-	Sfx.play(g["sfx"], global_position, -2.0)
+	Sfx.ui(g["sfx"], 0.0)
 	fired.emit(gun)
 	if mag[gun] == 0 and Game.count(g["ammo"]) > 0:
 		_start_reload()
@@ -354,7 +359,7 @@ func swap_next() -> void:
 
 func give_melee(id: String) -> void:
 	melee_id = id
-	Game.toast.emit("Picked up a %s! (V / R3 / SHOVE to swing)" % MELEE[id]["name"].to_lower())
+	Game.toast.emit("Picked up a %s! (V / R3 / PUNCH button to swing)" % MELEE[id]["name"].to_lower())
 	Sfx.play("pickup", global_position)
 
 
@@ -362,7 +367,7 @@ func _shove() -> void:
 	var m: Dictionary = MELEE.get(melee_id, {})
 	_melee_cd = float(m.get("cd", 0.6))
 	get_tree().call_group("vm", "on_shove", melee_id)
-	Sfx.play("whoosh", global_position, -4.0)
+	Sfx.ui("whoosh", -8.0)
 	var center := global_position + facing_vec() * 1.2 + Vector3(0, 1.1, 0)
 	var shape := SphereShape3D.new(); shape.radius = float(m.get("reach", 1.0))
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -382,7 +387,7 @@ func _shove() -> void:
 			if not m.is_empty():
 				Fx.burst(get_parent(), (t as Node3D).global_position + Vector3(0, 1.4, 0), Color("7a1a14"), 8, 3.0)
 	if n > 0:
-		Sfx.play("hit_heavy" if m.is_empty() else "punch_heavy", global_position)
+		Sfx.ui("punch" if m.is_empty() else melee_id, 0.0)
 		shake(0.25)
 		Game.hit_stop(0.05)
 
@@ -418,7 +423,12 @@ func _die() -> void:
 
 
 func _eat() -> void:
-	if Game.count("cooked") > 0:
+	if Game.count("berries") > 0:   # berries first, so you don't burn through canned food
+		Game.inventory["berries"] = Game.count("berries") - 1
+		Game.hunger = minf(Game.hunger + 12.0, 100.0)
+		Game.heal(8.0)
+		Game.toast.emit("Ate some berries (+12 hunger, +8 HP)  -  %d left" % Game.count("berries"))
+	elif Game.count("cooked") > 0:
 		Game.inventory["cooked"] = Game.count("cooked") - 1
 		Game.hunger = minf(Game.hunger + 60.0, 100.0)
 		Game.heal(15.0)
@@ -431,7 +441,7 @@ func _eat() -> void:
 	else:
 		Game.toast.emit("Nothing to eat - cook meat at a fire, or scavenge canned food")
 		return
-	Sfx.play("eat", global_position)
+	Sfx.ui("eat", -4.0)
 
 
 func _bandage() -> void:

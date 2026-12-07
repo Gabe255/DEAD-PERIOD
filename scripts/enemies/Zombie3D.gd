@@ -86,6 +86,8 @@ func _think(delta: float) -> void:
 					move_dir(Vector3.ZERO, 0, 10.0, delta)
 			elif dist < (1.7 if kind != "tank" else 2.3) and _cd <= 0.0 and not Game.busy:
 				set_ai("windup")
+				if randf() < 0.6:
+					Sfx.play("snarl", global_position, -6.0 if kind != "tank" else 0.0)
 			else:
 				var d := to_player(); d.y = 0
 				move_dir(d.normalized(), _speed, 12.0, delta)
