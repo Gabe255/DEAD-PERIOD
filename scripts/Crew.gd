@@ -205,7 +205,7 @@ func _physics_process(delta: float) -> void:
 				want = dg.normalized()
 				speed = clampf(dg.length() * 2.0, 2.0, 8.0)
 				_face(dg, delta)
-			elif Vector2(dp.x, dp.z).length() > 0.1 and not Game.crew_hold:
+			elif Vector2(dp.x, dp.z).length() > 0.1 and not Game.crew_hold and not (id == "anna" and _idle_t > 9.0):
 				_face(player.facing_vec(), delta)
 			if dp.length() > 40.0 and not Game.crew_hold:
 				global_position = player.global_position - player.facing_vec() * 2.0 + Vector3(0, 1, 0)
@@ -241,10 +241,40 @@ func _physics_process(delta: float) -> void:
 		else:
 			var flat := Vector2(velocity.x, velocity.z).length()
 			rig.pose_locomotion(_t, clampf(flat / 6.5, 0.0, 1.0), target != null, false)
+			_idle_bits(delta, flat)
 	rig.rotation.y = _yaw
 	rig.apply(delta, 18.0)
 	rig.flash(Color(1, 0.3, 0.3), _hurt * 2.0)
 	_tag.visible = not recruited or down or Vector2(dp.x, dp.z).length() > 14.0
+
+
+## Standing around with nothing to fight: after a while everyone does their own thing.
+## Jordan dances (badly), Mina fiddles with something, Anna keeps watch, looking around.
+var _idle_t := 0.0
+const IDLE_SAY := {
+	"jordan": ["Jordan: Don't look at me. This is my thinking dance.", "Jordan: You see these moves? Ava taught me this one.", "Jordan: If I'm gonna die, I'm dying FRESH."],
+	"mina": ["Mina: If I had a soldering iron I could fix like half this town.", "Mina: ...This radio's almost working. Almost."],
+	"anna": ["Anna: ...It's quiet. I don't like it when it's quiet.", "Anna: There's tracks in the mud over there. Lots of them."],
+}
+
+
+func _idle_bits(delta: float, flat: float) -> void:
+	if target == null and flat < 0.3 and Game.horde_idle_ok():
+		_idle_t += delta
+	else:
+		_idle_t = 0.0
+	var on := _idle_t > 9.0
+	rig.dance = move_toward(rig.dance, 1.0 if on and id == "jordan" else 0.0, delta * 3.0)
+	if on and id == "anna":
+		_yaw += sin(_t * 0.6) * delta * 0.8        # scanning the treeline
+	if on and id == "mina" and rig.has_anim("talk"):
+		rig._play("talk")
+	if _idle_t > 9.0 and _idle_t - delta <= 9.0 and randf() < 0.6:
+		var b = get_tree().current_scene.get("banter")
+		var lines: Array = IDLE_SAY.get(id, [])
+		if b and not lines.is_empty():
+			var ln: String = lines[randi() % lines.size()]
+			b.say(ln.get_slice(":", 0), ln.get_slice(": ", 1))
 
 
 func _face(d: Vector3, delta: float) -> void:

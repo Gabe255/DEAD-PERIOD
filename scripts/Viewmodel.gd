@@ -7,6 +7,8 @@ var gun_rect: TextureRect
 var melee_rect: TextureRect   # bat / machete / crowbar swing
 var _melee_id := ""
 var lh_rect: TextureRect      # Elijah's left hand: grips, drops to grab a mag, pumps, shoves
+var rh_rect: TextureRect      # right hand, only when the gun is put away (bandaging, vaulting)
+var _held := {}               # what to draw in a hand this frame: {"kind": ..., "at": screen pos, "s": scale}
 var _tex := {}
 var _pump := 0.0
 var _last_gun := ""
@@ -44,6 +46,9 @@ func _ready() -> void:
 		_tex[k] = load("res://assets/sprites/vm_%s.png" % k)
 	lh_rect = _layer()
 	gun_rect = _layer()
+	rh_rect = _layer()
+	rh_rect.flip_h = true
+	rh_rect.visible = false
 	melee_rect = _layer()
 	melee_rect.visible = false
 	_draw = Control.new()
@@ -149,7 +154,15 @@ func _process(delta: float) -> void:
 	var lh_tex: String = L["lh"]
 	var lh_off := Vector2.ZERO
 	var lh_scale := 1.0
-	if player.reload_t > 0.0:
+	var magp0: Vector2 = (L["mag"] - L["grip"]) * k
+	if player.reload_t > 0.0 and player.reload_kind == "shell":
+		# shotgun: tip it up, thumb one shell at a time into the loading port
+		var sp: float = 1.0 - player.reload_t / player.SHELL_TIME
+		rot += 0.28
+		off += Vector2(-6.0, 8.0)
+		lh_tex = "lhand_mag"
+		lh_off = magp0 + Vector2(-4, 46).lerp(Vector2.ZERO, sin(clampf(sp, 0.0, 1.0) * PI * 0.5)) + Vector2(0, 30.0 * maxf(sp - 0.75, 0.0) * 4.0)
+	elif player.reload_t > 0.0:
 		var g: Dictionary = player.GUNS[player.gun]
 		var p: float = 1.0 - player.reload_t / float(g["reload"])
 		var env := clampf(p / 0.18, 0.0, 1.0) * clampf((1.0 - p) / 0.18, 0.0, 1.0)
@@ -165,6 +178,17 @@ func _process(delta: float) -> void:
 		elif p < 0.62:
 			lh_tex = "lhand_mag"
 			lh_off = magp + Vector2(0, -6.0 * sin((p - 0.5) / 0.12 * PI))   # slap
+		elif player.gun == "ar" and p < 0.9:
+			# rifle: reach up and yank the charging handle back
+			lh_tex = "lhand_grip"
+			var pull := clampf((p - 0.62) / 0.28, 0.0, 1.0)
+			lh_off = magp.lerp(Vector2(34, -34), minf(pull * 2.0, 1.0)) + Vector2(16.0 * sin(pull * PI), 0)
+		elif player.gun == "pistol" and p < 0.86:
+			# pistol: rack the slide
+			lh_tex = "lhand_grip"
+			var rk := clampf((p - 0.62) / 0.24, 0.0, 1.0)
+			lh_off = magp.lerp(Vector2(10, -38), minf(rk * 2.5, 1.0)) + Vector2(12.0 * sin(rk * PI), 0)
+			rot -= 0.08 * sin(rk * PI)
 		else:
 			lh_tex = L["lh"]
 			lh_off = magp.lerp(Vector2.ZERO, clampf((p - 0.62) / 0.2, 0.0, 1.0))
@@ -200,6 +224,40 @@ func _process(delta: float) -> void:
 		rot += 0.25 * sp
 		fist_jab = jab
 		lh_scale = 1.55 - 0.35 * jab
+	# out of breath: shoulders heave
+	if player.winded > 0.0:
+		var wk: float = minf(player.winded, 1.0)
+		off += Vector2(sin(_t * 3.1) * 3.0, sin(_t * 6.2) * 6.0) * wk
+	# hands-busy actions (eat / bandage / kick / vault)
+	_held = {}
+	var act: String = player.act
+	var ap: float = player.act_p
+	var env2 := clampf(ap / 0.2, 0.0, 1.0) * clampf((1.0 - ap) / 0.2, 0.0, 1.0)
+	env2 = env2 * env2 * (3.0 - 2.0 * env2)
+	var lh_abs := Vector2.INF       # left hand placed on the screen directly (virtual px), not on the gun
+	var rh_abs := Vector2.INF
+	match act:
+		"eat":
+			off += Vector2(24.0, 80.0) * env2
+			lh_tex = "lhand_palm"
+			lh_abs = Vector2(190, 240).lerp(Vector2(205, 128), env2) + Vector2(0, sin(ap * 34.0) * 2.0 * env2)
+			_held = {"kind": player.eat_item, "s": 1.0 - 0.55 * clampf((ap - 0.35) / 0.5, 0.0, 1.0)}
+		"bandage":
+			off += Vector2(40.0, 170.0) * env2
+			lh_tex = "lhand_palm"
+			var wob := sin(ap * 26.0) * 6.0
+			lh_abs = Vector2(150, 250).lerp(Vector2(130, 150 + wob), env2)
+			rh_abs = Vector2(170, 250).lerp(Vector2(196, 154 - wob), env2)
+			_held = {"kind": "wrap", "s": env2}
+		"kick":
+			var kk := sin(clampf(ap / 0.9, 0.0, 1.0) * PI)
+			off += Vector2(-26.0, 46.0) * kk
+			_held = {"kind": "boot", "s": kk}
+		"vault":
+			off += Vector2(0.0, 110.0) * env2
+			lh_tex = "lhand_palm"
+			lh_abs = Vector2(110, 250).lerp(Vector2(112, 196), env2)
+			rh_abs = Vector2(210, 250).lerp(Vector2(208, 196), env2)
 	# place the layers
 	var gtex: Texture2D = gun_rect.texture
 	gun_rect.size = gtex.get_size() * S * k
@@ -218,8 +276,21 @@ func _process(delta: float) -> void:
 		var a: float = fist_jab
 		var hook: Vector2 = Vector2(30, 150).lerp(Vector2(158, 108), a) + Vector2(0, -26.0 * sin(a * PI * 0.5))
 		lh_target = origin + hook * S
+	if lh_abs != Vector2.INF:
+		lh_target = origin + lh_abs * S
+	if _held.has("kind"):
+		_held["at"] = lh_target
+		_held["S"] = S
+		_held["o"] = origin
+	rh_rect.visible = rh_abs != Vector2.INF and player.state == 0
+	if rh_rect.visible:
+		rh_rect.texture = _tex["lhand_palm"]
+		rh_rect.size = rh_rect.texture.get_size() * S
+		rh_rect.pivot_offset = LH_CENTER * S
+		rh_rect.position = origin + rh_abs * S - LH_CENTER * S
+		rh_rect.rotation = 0.0
 	lh_rect.position = lh_target - LH_CENTER * S * lh_scale
-	lh_rect.rotation = rot if fist_jab < 0.0 else lerpf(0.35, 1.05, fist_jab)
+	lh_rect.rotation = (rot if lh_abs == Vector2.INF else 0.0) if fist_jab < 0.0 else lerpf(0.35, 1.05, fist_jab)
 	lh_rect.visible = player.state == 0
 	_muzzle = gpos + gun_rect.pivot_offset + ((L["tip"] - L["grip"]) * k * S).rotated(rot)
 	gun_rect.visible = player.state == 0
@@ -274,6 +345,9 @@ func _paint() -> void:
 		_draw.draw_circle(muzzle, 22.0, Color(1.0, 1.0, 0.85, 0.9 * fa))
 	if player.state != 0:
 		return
+	_paint_held()
+	if player.act != "":
+		return     # no crosshair while your hands are busy
 	var spread: float = 7.0 + player.speed01 * 14.0 + _kick * 12.0
 	spread *= lerpf(1.0, 0.45, _aim)
 	var col := Color(1, 1, 1, 0.85)
@@ -285,3 +359,39 @@ func _paint() -> void:
 		var hc := Color(1, 0.25, 0.2) if _hit_kill else Color(1, 1, 1)
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			_draw.draw_line(c + d * 7.0, c + d * 15.0, hc, 3.0)
+
+
+## The small thing in your hand while eating, the bandage being wrapped, the boot on a door kick.
+func _paint_held() -> void:
+	if not _held.has("at"):
+		return
+	var S: float = _held["S"]
+	var at: Vector2 = _held["at"]
+	var sc: float = _held["s"]
+	match _held["kind"]:
+		"fruit":   # a can of food
+			var sz := Vector2(14, 18) * S * sc
+			var p := at + Vector2(-sz.x * 0.5, -sz.y - 6.0 * S)
+			_draw.draw_rect(Rect2(p, sz), Color("b8b8c0"))
+			_draw.draw_rect(Rect2(p + Vector2(0, sz.y * 0.3), Vector2(sz.x, sz.y * 0.4)), Color("c83a2a"))
+		"berries":
+			for i in 5:
+				_draw.draw_circle(at + Vector2(-6 + (i % 3) * 6, -10 - (i / 3) * 6) * S * 0.6, 3.2 * S * sc, Color("5a2a8a"))
+		"cooked":
+			_draw.draw_rect(Rect2(at + Vector2(-9, -16) * S, Vector2(18, 10) * S * sc), Color("8a4a22"))
+			_draw.draw_rect(Rect2(at + Vector2(-3, -20) * S, Vector2(4, 6) * S), Color("f0e8d8"))
+		"wrap":   # white bandage looping between the hands
+			var a := at + Vector2(10, -4) * S
+			var b := a + Vector2(56, 2) * S
+			var col := Color(0.97, 0.96, 0.92, sc)
+			_draw.draw_line(a, b, col, 9.0 * S)
+			for i in 4:
+				var x := fposmod(Time.get_ticks_msec() * 0.06 + i * 14.0, 56.0)
+				_draw.draw_line(a + Vector2(x, -4) * S, a + Vector2(x + 6, 4) * S, Color(0.8, 0.78, 0.74, sc), 1.5 * S)
+		"boot":   # leg comes up from the bottom of the screen and stomps forward
+			var o: Vector2 = _held["o"]
+			var foot: Vector2 = o + Vector2(172, 250).lerp(Vector2(166, 132), sc) * S
+			var knee := o + Vector2(182, 260) * S
+			_draw.draw_line(knee, foot, Color("2a3a5a"), 34.0 * S * (0.6 + 0.4 * sc))
+			_draw.draw_rect(Rect2(foot + Vector2(-20, -12) * S, Vector2(40, 24) * S), Color("3a2a1a"))
+			_draw.draw_rect(Rect2(foot + Vector2(-20, 8) * S, Vector2(40, 5) * S), Color("1a1410"))

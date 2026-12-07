@@ -53,6 +53,15 @@ var unarmed := false
 var melee_id := ""            # "" = bare-handed shove
 var mag := {"pistol": 12, "shotgun": 6, "ar": 30}
 var reload_t := 0.0
+## A hands-busy action shown on the viewmodel: "eat", "bandage", "kick", "vault". act_p goes 0 -> 1.
+var act := ""
+var act_p := 0.0
+var _act_len := 1.0
+var _act_done: Callable
+var winded := 0.0          # > 0: out of breath after a long sprint (heavier sway, panting)
+var _run_time := 0.0
+var _breath_cd := 0.0
+var reload_kind := ""      # "shell" while the shotgun takes one shell at a time
 var aiming := false
 var sprinting := false
 var speed01 := 0.0                   # 0..1 how fast we move (viewmodel bob)
@@ -206,6 +215,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	if free and Input.is_action_just_pressed("jump"):
 		_jump_buf = 0.12
+	if _jump_buf > 0.0 and is_on_floor() and _try_vault():
+		_jump_buf = 0.0
 	if _jump_buf > 0.0 and _coyote > 0.0:
 		velocity.y = JUMP_V
 		_jump_buf = 0.0
@@ -235,17 +246,33 @@ func _physics_process(delta: float) -> void:
 		aiming = free and _aim_toggled and not sprinting
 	else:
 		aiming = free and Input.is_action_pressed("aim") and not sprinting
+	_tick_act(delta)
+	if act == "vault":
+		velocity = Vector3.ZERO
+	# out of breath after a long sprint: panting, heavier sway for a few seconds
+	_run_time = _run_time + delta if sprinting else maxf(_run_time - delta * 0.5, 0.0)
+	if _run_time > 7.0 and not sprinting:
+		winded = 4.0
+		_run_time = 0.0
+	winded = maxf(winded - delta, 0.0)
+	_breath_cd -= delta
+	if winded > 0.0 and _breath_cd <= 0.0:
+		_breath_cd = 0.9
+		Sfx.ui("breath", -10.0 - (4.0 - winded) * 2.0)
 	if reload_t > 0.0:
 		reload_t -= delta
 		if reload_t <= 0.0:
 			_finish_reload()
+		elif reload_kind == "shell" and Input.is_action_just_pressed("fire") and mag[gun] > 0:
+			reload_t = 0.0      # stop loading shells, shoot now
+			reload_kind = ""
 	if unarmed:   # the normal school day: no gun, just walking and talking
 		aiming = false
 		if free and Input.is_action_just_pressed("interact") and focus:
 			focus.interact(self)
 	elif free:
 		var g: Dictionary = GUNS[gun]
-		if Input.is_action_pressed("fire") and _cd <= 0.0 and reload_t <= 0.0:
+		if Input.is_action_pressed("fire") and _cd <= 0.0 and reload_t <= 0.0 and act == "":
 			if mag[gun] > 0:
 				_fire()
 			elif Input.is_action_just_pressed("fire"):
@@ -354,21 +381,103 @@ func _fire() -> void:
 		_start_reload()
 
 
+const SHELL_TIME := 0.42
+
+
 func _start_reload() -> void:
 	var g: Dictionary = GUNS[gun]
-	if reload_t > 0.0 or mag[gun] >= int(g["mag"]) or Game.count(g["ammo"]) <= 0:
+	if reload_t > 0.0 or act != "" or mag[gun] >= int(g["mag"]) or Game.count(g["ammo"]) <= 0:
 		return
-	reload_t = g["reload"]
+	if gun == "shotgun":
+		reload_kind = "shell"     # one shell at a time; pull the trigger to stop early
+		reload_t = SHELL_TIME
+	else:
+		reload_kind = ""
+		reload_t = g["reload"]
 	Sfx.play("reload", global_position, -4.0)
 
 
 func _finish_reload() -> void:
 	var g: Dictionary = GUNS[gun]
+	if reload_kind == "shell":
+		if Game.count(g["ammo"]) > 0 and mag[gun] < int(g["mag"]):
+			Game.inventory[g["ammo"]] = Game.count(g["ammo"]) - 1
+			mag[gun] += 1
+			Sfx.play("reload", global_position, -12.0)
+		Game.stats_changed.emit()
+		if mag[gun] < int(g["mag"]) and Game.count(g["ammo"]) > 0 and not Input.is_action_pressed("fire"):
+			reload_t = SHELL_TIME
+		else:
+			reload_kind = ""
+			_cd = 0.25
+		return
 	var need: int = int(g["mag"]) - mag[gun]
 	var got: int = mini(need, Game.count(g["ammo"]))
 	Game.inventory[g["ammo"]] = Game.count(g["ammo"]) - got
 	mag[gun] += got
 	Game.stats_changed.emit()
+
+
+## Start a hands-busy action; `done` runs when it finishes (food eaten, bandage tied).
+func begin_act(id: String, secs: float, done := Callable()) -> bool:
+	if act != "":
+		return false
+	act = id
+	act_p = 0.0
+	_act_len = secs
+	_act_done = done
+	reload_t = 0.0
+	reload_kind = ""
+	return true
+
+
+func _tick_act(delta: float) -> void:
+	if act == "":
+		return
+	act_p += delta / _act_len
+	if act_p >= 1.0:
+		var cb := _act_done
+		act = ""
+		act_p = 0.0
+		if cb.is_valid():
+			cb.call()
+
+
+## Over a fence, a car hood, a low wall: something waist-to-chest high right in front of you.
+func _try_vault() -> bool:
+	if act != "" or not is_on_floor():
+		return false
+	var f := facing_vec()
+	var ss := get_world_3d().direct_space_state
+	var from := global_position + Vector3(0, 0.5, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + f * 1.2, 1, [get_rid()])
+	var h := ss.intersect_ray(q)
+	if not h:
+		return false
+	# how tall is it? look down onto it from above, just past the face we hit
+	var over: Vector3 = h.position + f * 0.3
+	var q2 := PhysicsRayQueryParameters3D.create(Vector3(over.x, global_position.y + 2.4, over.z), Vector3(over.x, global_position.y + 0.3, over.z), 1, [get_rid()])
+	var top := ss.intersect_ray(q2)
+	if not top:
+		return false
+	var ht: float = top.position.y - global_position.y
+	if ht < 0.55 or ht > 1.9:
+		return false
+	# room for us above it?
+	var q3 := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, ht + 1.0, 0), Vector3(over.x, top.position.y + 1.0, over.z) + f * 0.8, 1, [get_rid()])
+	if ss.intersect_ray(q3):
+		return false
+	var start := global_position
+	var peak := Vector3(over.x, top.position.y + 0.2, over.z)
+	var land := peak + f * 1.1
+	begin_act("vault", 0.62)
+	velocity = Vector3.ZERO
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		global_position = start.lerp(peak, k) + Vector3(0, sin(k * PI) * 0.25, 0), 0.0, 1.0, 0.3 if ht < 1.2 else 0.42)
+	tw.tween_method(func(k: float): global_position = peak.lerp(land, k), 0.0, 1.0, 0.18)
+	Sfx.ui("land", -10.0)
+	return true
 
 
 func give_gun(id: String) -> void:
@@ -462,6 +571,25 @@ func _die() -> void:
 
 
 func _eat() -> void:
+	if act != "":
+		return
+	var what := ""
+	for k in ["berries", "cooked", "fruit"]:
+		if Game.count(k) > 0:
+			what = k
+			break
+	if what == "":
+		Game.toast.emit("Nothing to eat - cook meat at a fire, or scavenge canned food")
+		return
+	eat_item = what
+	Sfx.ui("eat", -6.0)
+	begin_act("eat", 1.35, _eat_now)
+
+
+var eat_item := ""
+
+
+func _eat_now() -> void:
 	if Game.count("berries") > 0:   # berries first, so you don't burn through canned food
 		Game.inventory["berries"] = Game.count("berries") - 1
 		Game.hunger = minf(Game.hunger + 12.0, 100.0)
@@ -486,6 +614,15 @@ func _eat() -> void:
 func _bandage() -> void:
 	if Game.count("bandage") <= 0:
 		Game.toast.emit("No bandages - craft them from fiber at a fire")
+		return
+	if act != "":
+		return
+	Sfx.ui("pickup", -10.0)
+	begin_act("bandage", 2.0, _bandage_now)
+
+
+func _bandage_now() -> void:
+	if Game.count("bandage") <= 0:
 		return
 	Game.inventory["bandage"] = Game.count("bandage") - 1
 	Game.heal(35.0)

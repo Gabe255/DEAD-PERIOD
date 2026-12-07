@@ -13,4 +13,9 @@ func prompt() -> String:
 
 
 func interact(p: Node) -> void:
-	house.kick_in(p)
+	if p.has_method("begin_act"):
+		if p.begin_act("kick", 0.5):
+			await get_tree().create_timer(0.22).timeout   # boot connects partway through
+			house.kick_in(p)
+	else:
+		house.kick_in(p)

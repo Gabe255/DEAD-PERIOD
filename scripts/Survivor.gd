@@ -125,7 +125,107 @@ func _process(delta: float) -> void:
 			if _leave_t > 22.0 or (p and p.global_position.distance_to(global_position) > 60.0):
 				queue_free()
 		"camp":
-			if p and p.global_position.distance_to(global_position) < 5.0:
-				rig._play("talk")
-			else:
-				rig._play("idle")
+			_camp_life(delta, p)
+
+
+# ---- camp life: everyone you saved keeps busy around Ray's camp --------------------------------
+## Activities: sit by the fire, chop firewood, wander the fence, or chat with someone.
+const CAMP_CHAT := {
+	"rosa": ["Rosa: You eat anything today? Don't lie to me.", "Rosa: When this is over I'm opening the bakery again. Free bread for a year."],
+	"dev": ["Dev: Yo, you think the mart's still got those spicy chips?", "Dev: My manager owes me two weeks pay. ...Guess he's not paying that."],
+	"okafor": ["Mr. Okafor: Wash your hands. I don't care if the world ended.", "Mr. Okafor: Twenty-two years at that pharmacy. Never saw anything like it."],
+	"tyler": ["Tyler: I could see the whole highway from that car. Nobody was leaving.", "Tyler: Bro, Elijah has a GUN. Since when does Elijah have a gun?"],
+}
+var _act := ""
+var _act_t := 0.0
+var _goal := Vector3.INF
+var _chop_t := 0.0
+var _stump: Node3D
+var _buddy: Node3D
+
+
+func _camp_life(delta: float, p: Node3D) -> void:
+	_act_t -= delta
+	if _act_t <= 0.0:
+		_pick_activity()
+	var near_player := p and p.global_position.distance_to(global_position) < 4.0
+	if near_player:
+		_face_to(p.global_position)
+		rig._play("talk")
+		return
+	if _act == "chat" and is_instance_valid(_buddy):
+		_goal = _buddy.global_position + (global_position - _buddy.global_position).normalized() * 1.4
+	if _goal != Vector3.INF:
+		var to := _goal - global_position
+		to.y = 0
+		if to.length() > 0.4:
+			global_position += to.normalized() * 1.6 * delta
+			global_position.y = world.height_at(global_position.x, global_position.z) if world else global_position.y
+			_face_to(_goal)
+			rig._play("walk")
+			return
+	match _act:
+		"fire":
+			_face_to(Vector3(0, global_position.y, 0))
+			rig._play("idle")
+		"chop":
+			_chop_t -= delta
+			var swing := _chop_t < 0.25
+			rig._play("guard_idle" if swing and rig.has_anim("guard_idle") else "idle")
+			if _chop_t <= 0.0:
+				_chop_t = 1.3
+				if p and p.global_position.distance_to(global_position) < 30.0:
+					Sfx.play("knock", global_position, -8.0)
+		"chat":
+			if is_instance_valid(_buddy):
+				_face_to(_buddy.global_position)
+			rig._play("talk")
+		_:
+			rig._play("idle")
+
+
+func _pick_activity() -> void:
+	var roll := randf()
+	_buddy = null
+	var mates: Array = get_tree().get_nodes_in_group("survivors").filter(func(o): return o != self and o.state == "camp")
+	if roll < 0.35:
+		_act = "fire"
+		var a := randf() * TAU
+		_goal = Vector3(cos(a) * 2.4, 0, sin(a) * 2.4)
+	elif roll < 0.55:
+		_act = "chop"
+		_goal = Vector3(-6.5, 0, -3.5)
+		if _stump == null:   # a chopping block with a little pile of split wood
+			_stump = Node3D.new()
+			get_parent().add_child(_stump)
+			_stump.global_position = Vector3(-6.5, (world.height_at(-6.5, -4.6) if world else 0.0), -4.6)
+			for i in 4:
+				var lg := MeshInstance3D.new()
+				var cy := CylinderMesh.new(); cy.top_radius = 0.16; cy.bottom_radius = 0.16; cy.height = 0.5 if i == 0 else 0.9
+				lg.mesh = cy
+				var m := StandardMaterial3D.new(); m.albedo_color = Color("7a5a3a")
+				lg.material_override = m
+				lg.position = Vector3(0, 0.25, 0) if i == 0 else Vector3(0.7, 0.16 + (i - 1) * 0.3, 0.3)
+				if i > 0:
+					lg.rotation.z = PI * 0.5
+				_stump.add_child(lg)
+	elif roll < 0.8 and not mates.is_empty():
+		_act = "chat"
+		_buddy = mates[randi() % mates.size()]
+		var b = world.get("banter") if world else null
+		var pl := get_tree().get_first_node_in_group("player") as Node3D
+		if b and pl and pl.global_position.distance_to(global_position) < 14.0 and CAMP_CHAT.has(id):
+			var lines: Array = CAMP_CHAT[id]
+			var ln: String = lines[randi() % lines.size()]
+			b.say(ln.get_slice(":", 0), ln.get_slice(": ", 1))
+	else:
+		_act = "wander"
+		var a2 := randf() * TAU
+		_goal = Vector3(cos(a2), 0, sin(a2)) * randf_range(4.0, 9.0)
+	_act_t = randf_range(10.0, 20.0)
+
+
+func _face_to(at: Vector3) -> void:
+	var d := at - global_position
+	if Vector2(d.x, d.z).length() > 0.05:
+		rig.rotation.y = atan2(-d.x, -d.z)

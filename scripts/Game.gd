@@ -110,6 +110,7 @@ func _bind_inputs() -> void:
 
 ## Fresh start (from the title screen).
 func new_game() -> void:
+	calm = false
 	hp = max_hp
 	stamina = max_stamina
 	hunger = 100.0
@@ -225,7 +226,53 @@ func craft(id: String) -> bool:
 	return true
 
 
+## Auto graphics: on a phone that can't keep up, render the 3D at a lower resolution (the HUD stays sharp)
+## and drop anti-aliasing; on one that has room to spare, step back up. Checked every couple of seconds.
+const QUALITY_SCALES := [1.0, 0.85, 0.72, 0.6, 0.5]
+var quality := 0
+var _q_frames := 0
+var _q_time := 0.0
+var _q_slow := 0
+var _q_fast := 0
+
+
+func _auto_quality(delta: float) -> void:
+	var real := delta / maxf(Engine.time_scale, 0.01)
+	if real > 0.25:
+		return     # a loading hitch, not a slow phone
+	_q_frames += 1
+	_q_time += real
+	if _q_time < 2.0:
+		return
+	var fps := _q_frames / _q_time
+	_q_frames = 0; _q_time = 0.0
+	if get_tree().paused:
+		return
+	_q_slow = _q_slow + 1 if fps < 27.0 else 0
+	_q_fast = _q_fast + 1 if fps > 56.0 else 0
+	if _q_slow >= 2 and quality < QUALITY_SCALES.size() - 1:
+		_set_quality(quality + 1)
+	elif _q_fast >= 6 and quality > 0:
+		_set_quality(quality - 1)
+
+
+func _set_quality(q: int) -> void:
+	quality = q
+	_q_slow = 0; _q_fast = 0
+	var vp := get_viewport()
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = QUALITY_SCALES[q]
+	vp.msaa_3d = Viewport.MSAA_DISABLED if q >= 1 else Viewport.MSAA_2X
+	print("auto quality -> ", q, " scale ", QUALITY_SCALES[q])
+
+
+## Calm enough for the crew to goof around? (no busy dialogue, not paused)
+func horde_idle_ok() -> bool:
+	return not busy and not get_tree().paused
+
+
 func _process(delta: float) -> void:
+	_auto_quality(delta)
 	stamina = minf(stamina + 26.0 * delta, max_stamina)
 	hunger = maxf(hunger - delta * 100.0 / 540.0, 0.0)   # empty in ~9 minutes
 	if hunger <= 0.0 and hp > 1.0:

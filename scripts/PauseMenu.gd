@@ -144,10 +144,7 @@ func close() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## Switching to another app or tab (say, to type a message) pauses the game,
-## so nothing attacks you and the phone isn't running both at full speed.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT \
-			or what == NOTIFICATION_APPLICATION_PAUSED:
-		if in_game and not visible and is_inside_tree():
-			open()
+## Switching away (typing a message, voice dictation) no longer pauses the game: it keeps running
+## so you can test and talk at the same time. Touches that were held are let go by TouchControls.
+func _notification(_what: int) -> void:
+	pass

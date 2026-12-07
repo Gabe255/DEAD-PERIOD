@@ -204,11 +204,30 @@ func _physics_process(delta: float) -> void:
 	elif run > 0.05:
 		_spr._play("walk")
 	elif _t - _still_since > 6.0:
-		_spr._play("sit")
+		_spr._play(_moment())
 	else:
 		_spr._play("idle")
 	if run > 0.05 or target:
 		_still_since = _t
+
+
+## Bella's little moments while you stand around: sits, sniffs the ground, flops down,
+## barks at something only she can see, and eventually naps.
+var _moment_id := "sit"
+var _moment_until := 0.0
+
+
+func _moment() -> String:
+	if _t >= _moment_until:
+		var still := _t - _still_since
+		var pool := ["sit", "sniff", "lie", "sit", "bark"]
+		if still > 30.0:
+			pool = ["sleep", "sleep", "lie"]
+		_moment_id = pool[randi() % pool.size()]
+		_moment_until = _t + (1.2 if _moment_id == "bark" else randf_range(4.0, 8.0))
+		if _moment_id == "bark":
+			Sfx.play("bark", global_position, -8.0)
+	return _moment_id
 
 
 func _pick_target() -> void:

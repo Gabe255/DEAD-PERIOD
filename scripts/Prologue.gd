@@ -37,6 +37,17 @@ var _ambulance: Node3D
 var _collapse_kid: Node3D
 var _teacher: Node3D
 var _tv_said := false
+var _chat_t := 6.0
+var _chat_i := 0
+const HALL_CHAT := [
+	["Kid", "Bro, Mr. Briggs coughed so hard he threw up in the trash can. In FRONT of us."],
+	["Girl", "Did you see OCTAVE dropped a new song at midnight? I've played it like forty times."],
+	["Kid", "My mom said the highway's backed up all the way to Port Ashford. Everybody's leaving."],
+	["Girl", "Why is the nurse's door locked? I just need an ice pack..."],
+	["Kid", "Yo, my cousin said somebody BIT a cop at the gas station last night."],
+	["Girl", "That's fake. That's so fake. ...Right?"],
+	["Teacher", "Keep moving, people. And cover your mouths when you cough, please!"],
+]
 var _door: Usable
 var _mom: SpriteRig
 var _caf_door: Usable
@@ -223,9 +234,7 @@ func _home() -> void:
 	_box(r, Vector3(0.3, 0.1, 0.2), Vector3(1.6, 0.45, -1.8), Color("202020"), false)       # remote
 	_box(r, Vector3(1.8, 0.5, 0.5), Vector3(1.8, 0.25, -4.1), Color("5a4030"))              # TV stand
 	_box(r, Vector3(1.8, 1.0, 0.1), Vector3(1.8, 1.35, -4.2), Color("101014"), false)       # TV
-	_box(r, Vector3(1.66, 0.86, 0.02), Vector3(1.8, 1.35, -4.14), Color("3a5a98"), false, 0.8)
-	_label(r, "BREAKING NEWS\n\"Hollowbrook flu\"\ncases rising", Vector3(1.8, 1.35, -4.08), 26, Color("ffffff"))
-	_box(r, Vector3(1.66, 0.14, 0.02), Vector3(1.8, 0.99, -4.125), Color("c82020"), false, 1.0)   # red news ticker
+	_tv(r, Vector3(1.8, 1.35, -4.14), Vector2(1.66, 0.86))
 	_box(r, Vector3(1.0, 2.0, 0.4), Vector3(-0.8, 1.0, -4.2), Color("6a4a30"))              # bookshelf
 	for i in 8:
 		_box(r, Vector3(0.1, 0.32, 0.25), Vector3(-1.2 + i * 0.11, 0.62 + (i % 2) * 0.7, -4.05),
@@ -400,7 +409,10 @@ const BUS_BEATS := [
 	[28.8, "sub", "Jordan", "If I catch this flu I'm staying home for a WHOLE week."],
 	[31.8, "sub", "Elijah", "You'd stay home a whole week anyway."],
 	[34.2, "sub", "Jordan", "...Facts."],
-	[36.6, "end", "", ""],
+	[36.4, "sub", "Jordan", "Oh - Ava made you a card. It's a dog. Or a horse. She said it's Bella."],
+	[40.4, "sub", "Elijah", "Tell her it's going on the fridge."],
+	[43.0, "sub", "Jordan", "Ben drew one too. It's just a circle. He says it's you. Honestly? Accurate."],
+	[47.4, "end", "", ""],
 ]
 
 
@@ -443,14 +455,35 @@ func _hall() -> void:
 				continue   # trophy case
 			_box(r, Vector3(0.75, 2.0, 0.4), Vector3(lx, 1.0, z), Color("3a5a9a") if i % 2 else Color("34528c"))
 			_box(r, Vector3(0.6, 0.06, 0.02), Vector3(lx, 1.6, z + (0.22 if z < 0 else -0.22)), Color("202830"), false)
-	# one locker hanging open
-	_box(r, Vector3(0.05, 1.9, 0.7), Vector3(-7.9, 1.0, -1.7), Color("3a5a9a"), false)
-	# trophy case
-	_box(r, Vector3(1.8, 2.0, 0.45), Vector3(-1.5, 1.0, -2.25), Color("6a4a30"))
-	_box(r, Vector3(1.6, 1.4, 0.02), Vector3(-1.5, 1.25, -2.0), Color("c8e0f0"), false, 0.15)
-	for k in 3:
-		_box(r, Vector3(0.18, 0.4, 0.18), Vector3(-2.0 + k * 0.5, 0.95 + (k % 2) * 0.55, -2.25), Color("e8c040"), false, 0.4)
-	_label(r, "HAWKS", Vector3(-1.5, 2.2, -1.95), 34, Color("c83030"))
+	# one locker hanging open: somebody's OCTAVE poster taped inside
+	_box(r, Vector3(0.05, 1.9, 0.72), Vector3(-8.32, 1.0, -1.68), Color("3a5a9a"), false)
+	_box(r, Vector3(0.66, 1.9, 0.02), Vector3(-8.7, 1.0, -2.04), Color("141820"), false)
+	_poster(r, "octave", Vector3(-8.7, 1.25, -2.02), Vector2(0.44, 0.66), 0.0)
+	# trophy case, lit up, right across from the lockers: an open wooden frame, trophies inside, glass front
+	var wood := Color("5a3a22")
+	_box(r, Vector3(3.0, 2.2, 0.06), Vector3(-1.5, 1.1, -2.42), Color("1a1a24"))          # dark back
+	for sx in [-3.0, 0.0]:
+		_box(r, Vector3(0.1, 2.2, 0.5), Vector3(sx, 1.1, -2.2), wood)                     # sides
+	_box(r, Vector3(3.0, 0.55, 0.5), Vector3(-1.5, 0.27, -2.2), wood)                      # base
+	_box(r, Vector3(3.0, 0.15, 0.5), Vector3(-1.5, 2.12, -2.2), wood)                      # top
+	for sh in [0.56, 1.25]:
+		_box(r, Vector3(2.9, 0.04, 0.4), Vector3(-1.5, sh, -2.2), Color("d8d8e0"), false)  # glass shelves
+	for k in 6:
+		var tx := -2.6 + k * 0.44
+		var th := 0.28 + (k % 3) * 0.08
+		var ty := 0.58 + (k % 2) * 0.69
+		_box(r, Vector3(0.14, 0.08, 0.14), Vector3(tx, ty + 0.04, -2.2), Color("2a2a2a"), false)
+		_box(r, Vector3(0.12, th, 0.12), Vector3(tx, ty + 0.08 + th * 0.5, -2.2), Color("e8c040"), false, 0.5)
+	_box(r, Vector3(2.9, 1.55, 0.02), Vector3(-1.5, 1.3, -1.96), Color(0.8, 0.9, 1.0), true).visible = false   # glass: solid, but you see right through it
+	for gy in [0.57, 2.03]:
+		_box(r, Vector3(2.9, 0.03, 0.03), Vector3(-1.5, gy, -1.96), Color("c8d8e8"), false)   # glass edges
+	_light(r, Vector3(-1.5, 1.95, -2.15), Color("fff0c0"), 0.9, 2.2)
+	_box(r, Vector3(2.0, 0.3, 0.02), Vector3(-1.5, 2.45, -2.4), Color("c83030"), false)
+	_label(r, "HAWKS STATE CHAMPS", Vector3(-1.5, 2.45, -2.34), 26, Color("ffffff"))
+	# travel posters from the geography room
+	_poster(r, "port_ashford", Vector3(-12.2, 2.55, -2.05), Vector2(0.9, 0.6), 0.0)
+	_poster(r, "lake_merrin", Vector3(6.6, 2.55, 2.05), Vector2(0.9, 0.6), PI)
+	_poster(r, "greywater", Vector3(13.5, 2.55, -2.05), Vector2(0.9, 0.6), 0.0)
 	_box(r, Vector3(0.6, 0.08, 0.6), Vector3(4.0, 0.47, 2.0), Color("7a5a3a"), false)
 	_box(r, Vector3(1.8, 0.45, 0.5), Vector3(4.0, 0.22, 2.0), Color("7a5a3a"))             # bench
 	# posters, each on its own backing, text well off the paper
@@ -494,6 +527,43 @@ func _hall() -> void:
 	_usable(r, anna.position + Vector3(0, 1, -0.6), "E  Talk to Anna", func(): _talk_anna())
 	_caf_door = _usable(r, Vector3(15.2, 1.0, 0), "E  Go to lunch", func(): _to_lunch())
 	_caf_door.enabled = false
+
+
+## A printed poster (assets/posters/<n>.png) flat on a wall; rot = which way it faces.
+func _poster(parent: Node3D, n: String, pos: Vector3, sz: Vector2, rot: float) -> void:
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new(); qm.size = sz
+	q.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/posters/%s.png" % n)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.roughness = 0.8
+	q.material_override = m
+	q.position = pos
+	q.rotation.y = rot
+	parent.add_child(q)
+
+
+## A live TV picture: TVScreen drawn into a SubViewport, shown on a quad.
+func _tv(parent: Node3D, pos: Vector3, sz: Vector2) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(480, 250)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var scr: Control = load("res://scripts/TVScreen.gd").new()
+	scr.mode = "news"
+	scr.headline = "HOLLOWBROOK FLU: HOSPITAL AT CAPACITY - SCHOOLS STAY OPEN - AVOID CONTACT WITH THE SICK"
+	scr.size = Vector2(480, 250)
+	vp.add_child(scr)
+	parent.add_child(vp)
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new(); qm.size = sz
+	q.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = vp.get_texture()
+	q.material_override = m
+	q.position = pos
+	parent.add_child(q)
 
 
 ## A student walking up and down the hall forever.
@@ -684,6 +754,16 @@ func _process(delta: float) -> void:
 		_line("TV", "...health officials say the so-called 'Hollowbrook flu' is spreading fast. Symptoms include fever, coughing, confusion...", 5.0)
 		_line("TV", "...and in some cases, aggression. Residents who feel sick should stay ho- [static]", 4.0)
 		_line("Elijah", "...Weird.", 1.8)
+		_line("TV", "...Hollowbrook General is now asking people NOT to come to the emergency room unless-", 4.2)
+		_line("Elijah", "Bella, you hear that? Stay inside today. For real.", 3.0)
+	# the hallway: bits of conversation from kids walking past
+	if _stage == "hall" and _q.is_empty() and _q_t <= 0.0:
+		_chat_t -= delta
+		if _chat_t <= 0.0:
+			_chat_t = randf_range(7.0, 11.0)
+			var l: Array = HALL_CHAT[_chat_i % HALL_CHAT.size()]
+			_chat_i += 1
+			_line(l[0], l[1], 3.4)
 	if not _stage in ["bus", "lunch"]:
 		return
 	_t += delta

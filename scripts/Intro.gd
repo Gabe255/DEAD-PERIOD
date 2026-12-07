@@ -156,7 +156,8 @@ func _outback() -> void:
 	_box(r, Vector3(2.5, 0.12, 1.5), Vector3(-4.5, 1.55, -0.5), Color("1a3a2a"))
 	for i in 21:
 		_box(r, Vector3(0.08, 2.2, 0.08), Vector3(-20 + i * 2.0, 1.1, -10.0), Color("8a8a90"))
-	_box(r, Vector3(40, 2.0, 0.03), Vector3(0, 1.1, -10.0), Color(0.6, 0.6, 0.65, 1.0)).transparency = 0.7   # chain link
+	var link := _box(r, Vector3(40, 2.0, 0.03), Vector3(0, 1.1, -10.0), Color(0.6, 0.6, 0.65, 0.28))   # chain link
+	(link.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_box(r, Vector3(40, 0.06, 0.06), Vector3(0, 2.2, -10.0), Color("8a8a90"))
 	for i in 10:
 		var tx := -22.0 + i * 5.0

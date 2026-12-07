@@ -228,6 +228,9 @@ func apply(_delta: float, _speed_k := 18.0) -> void:
 	pass   # the sprite updates itself every frame in _process
 
 
+var dance := 0.0   # 0..1: how hard this character is dancing right now
+
+
 func flash(c: Color, amount: float) -> void:
 	if spr == null:
 		return
@@ -279,5 +282,13 @@ func _process(delta: float) -> void:
 	_kick = move_toward(_kick, 0.0, delta * 7.0)
 	sx += _kick * 0.08
 	sy -= _kick * 0.05
+	var side := 0.0
+	if dance > 0.0:   # Jordan's dumb dance: bounce on the beat, shimmy side to side, flip every two beats
+		var beat := _t2 * 4.2
+		bob += absf(sin(beat * PI * 0.5)) * 0.16 * dance
+		side = sin(beat * PI * 0.25) * 0.12 * dance
+		sy *= 1.0 - absf(cos(beat * PI * 0.5)) * 0.08 * dance
+		sx *= 1.0 + absf(cos(beat * PI * 0.5)) * 0.06 * dance
+		spr.flip_h = int(beat * 0.5) % 2 == 0
 	spr.scale = Vector3(sx, sy, 1.0)
-	spr.position = Vector3(0, _base_y * sy + bob, -_lunge * 0.45 + _kick * 0.22)
+	spr.position = Vector3(side, _base_y * sy + bob, -_lunge * 0.45 + _kick * 0.22)
