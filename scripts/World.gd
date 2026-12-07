@@ -143,6 +143,7 @@ func _ready() -> void:
 		var tut: Node = load("res://scripts/Tutorial.gd").new()
 		tut.world = self; tut.player = player; tut.box = start_box
 		add_child(tut)
+	print("perf: culled ", Perf.cull(self), " meshes by distance")
 	Game.loading(false)
 	daynight.dawn.connect(func(d: int):
 		if d - 1 > Game.days_best:

@@ -68,6 +68,7 @@ func _ready() -> void:
 	low_spec = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 	if low_spec:
 		input_mode = "touch"
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED   # phones: smoothing edges costs more than it shows
 	_bind_inputs()
 	load_settings()
 
@@ -513,7 +514,7 @@ func _set_quality(q: int) -> void:
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = QUALITY_SCALES[q]
-	vp.msaa_3d = Viewport.MSAA_DISABLED if q >= 1 else Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_DISABLED if q >= 1 or low_spec else Viewport.MSAA_2X
 	print("auto quality -> ", q, " scale ", QUALITY_SCALES[q])
 
 

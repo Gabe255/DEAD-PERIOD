@@ -103,17 +103,18 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 		return   # you smell like one of them: they shuffle right past
 	if p and Game.night > 0.3 and p.stealth.lights_up(global_position):
 		alert += delta * 0.5 * Game.night * keen   # your beam is in its face
-	if dist < (1.2 if crouch else 2.5):
+	if dist < (0.55 if crouch else 1.8):
 		_alarmed()   # bumped right into you
 		return
 	if dist < aggro_range * (1.0 - 0.45 * Game.fog):
 		_los_t -= delta
 		if _los_t <= 0.0:
 			_los_t = 0.3
-			var front := facing_vec().dot((p.global_position - global_position).normalized()) > -0.2
-			if Sight.sees(self, p) and (front or dist < 6.0):
+			# eyes in front (about 70 degrees each side); right behind them only a standing body this close gets felt
+			var front := facing_vec().dot((p.global_position - global_position).normalized()) > 0.33
+			if Sight.sees(self, p) and (front or (dist < 2.0 and not crouch)):
 				var k := (1.25 - dist / aggro_range) * 1.4 * keen
-				k *= 0.35 if crouch else 1.0
+				k *= 0.22 if crouch else 0.7
 				k *= 1.0 - 0.45 * Game.night * (0.2 if p and p.stealth.light_on else 1.0)
 				k *= 1.0 - 0.3 * Game.raining
 				k *= 1.0 - 0.5 * Game.fog
@@ -193,7 +194,7 @@ func prompt() -> String:
 	var to_p := me.global_position - global_position; to_p.y = 0
 	var behind := facing_vec().dot(to_p.normalized()) < -0.2
 	if to_p.length() < 1.9 and (behind or (me.crouched and alert < 0.5)):
-		return "E  Silent takedown"
+		return "E / PUNCH  Silent takedown"
 	return ""
 
 

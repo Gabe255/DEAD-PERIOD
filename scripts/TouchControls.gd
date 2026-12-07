@@ -30,8 +30,8 @@ func _ready() -> void:
 		["melee", "PUNCH", Vector2(1, 1), Vector2(-300, -130), 44.0],
 		["jump", "JUMP", Vector2(1, 1), Vector2(-260, -30), 36.0],
 		["interact", "USE", Vector2(1, 1), Vector2(-430, -230), 50.0],
-		["sprint", "RUN", Vector2(0, 1), Vector2(90, -300), 40.0],
-		["crouch", "CROUCH", Vector2(0, 1), Vector2(90, -410), 40.0],
+		["sprint", "RUN", Vector2(1, 1), Vector2(-52, -265), 38.0],      # right thumb, with everything else
+		["crouch", "CROUCH", Vector2(1, 1), Vector2(-415, -85), 40.0],
 		["pause", "II", Vector2(0.5, 0), Vector2(0, 46), 28.0],
 		["flashlight", "LIGHT", Vector2(0.5, 0), Vector2(74, 46), 28.0],   # small, up top, only when it's dark
 		["swap", "SWAP", Vector2(1, 0), Vector2(-60, 250), 34.0],
@@ -82,9 +82,9 @@ func _visible_button(b: Array) -> bool:
 			return p != null and p.focus != null
 		"crew":
 			return not Game.recruited.is_empty()
-		"swap":
+		"swap":   # always there: it's also how you put the gun away (sneaking, throwing, melee)
 			var pl: Node = get_tree().get_first_node_in_group("player")
-			return pl != null and pl.get("owned") != null and pl.owned.get("shotgun", false)
+			return pl != null and not pl.get("unarmed")
 		"heal":
 			return Game.count("cooked") + Game.count("fruit") + Game.count("berries") > 0
 		"bandage":
@@ -264,8 +264,16 @@ func _paint() -> void:
 		_draw.draw_circle(p, r, col)
 		_draw.draw_arc(p, r, 0, TAU, 40, ring, 3.0)
 		var fs := 22 if r > 60.0 else (18 if r > 40.0 else 15)
-		var w := font.get_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_draw.draw_string(font, p + Vector2(-w * 0.5, fs * 0.35), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.9))
+		var txt: String = b[1]
+		if b[0] == "swap":
+			var pl: Node = get_tree().get_first_node_in_group("player")
+			if pl and pl.get("holstered"):
+				txt = "GUN"
+			elif pl and pl.get("owned") != null and not pl.owned.get("shotgun", false):
+				txt = "HOLSTER"
+			fs = 13 if txt.length() > 5 else fs
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_draw.draw_string(font, p + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.9))
 
 
 func _notification(what: int) -> void:

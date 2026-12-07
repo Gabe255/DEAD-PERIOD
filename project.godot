@@ -43,7 +43,7 @@ limits/spatial_indexer/threaded_cull_minimum_instances=1000000
 [audio]
 
 general/default_playback_type.web=0
-driver/output_latency.web=25
+driver/output_latency.web=60
 
 [gui]
 

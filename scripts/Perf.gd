@@ -1,0 +1,73 @@
+class_name Perf
+## Draw-call diet for phones: small things stop being drawn once they're far away.
+## A cup on a kitchen counter can't be seen from 40 m anyway, but it still costs a draw call.
+
+## Sets a draw distance on every mesh under `root` by its size. Ground, trees (multimesh) and
+## big buildings keep drawing all the way out. Small objects also stop casting shadows.
+static func cull(root: Node) -> int:
+	var n := 0
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		for c in node.get_children():
+			stack.append(c)
+		if node is Area3D and node.monitoring and not _watches(node):
+			node.monitoring = false   # found by aiming at it, not by overlap: no per-tick pair checks
+		if node is MultiMeshInstance3D and node.multimesh:
+			_lowpoly(node.multimesh.mesh)
+		if not (node is MeshInstance3D) or node.visibility_range_end > 0.0:
+			continue
+		var mi := node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		_lowpoly(mi.mesh)
+		var aabb := mi.get_aabb()
+		var s := mi.global_transform.basis.get_scale()
+		var size := maxf(aabb.size.x * s.x, maxf(aabb.size.y * s.y, aabb.size.z * s.z))
+		var far := 0.0
+		if size < 0.6:
+			far = 18.0
+		elif size < 1.5:
+			far = 30.0
+		elif size < 4.0:
+			far = 55.0
+		elif size < 10.0:
+			far = 110.0
+		if far > 0.0:
+			if Game.low_spec:
+				far *= 0.8
+			mi.visibility_range_end = far
+			mi.visibility_range_end_margin = 2.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			n += 1
+		if size < 1.5:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+
+## Round shapes default to 64 sides; this game is chunky pixel-art 3D, so 6-10 sides looks the same and
+## costs a fraction. Shared meshes are only touched once.
+static func _lowpoly(m: Mesh) -> void:
+	if m == null or m.has_meta("lp"):
+		return
+	m.set_meta("lp", true)
+	if m is CylinderMesh:
+		m.radial_segments = mini(m.radial_segments, 10)
+		m.rings = mini(m.rings, 1)
+	elif m is SphereMesh:
+		m.radial_segments = mini(m.radial_segments, 10)
+		m.rings = mini(m.rings, 6)
+	elif m is TorusMesh:
+		m.rings = mini(m.rings, 12)
+		m.ring_segments = mini(m.ring_segments, 6)
+	elif m is CapsuleMesh:
+		m.radial_segments = mini(m.radial_segments, 8)
+		m.rings = mini(m.rings, 2)
+
+
+## Areas that really do need to know what's touching them (spike traps).
+static func _watches(a: Area3D) -> bool:
+	for n in [a, a.get_parent()]:
+		if n and n.get_script() and n.get_script().resource_path.ends_with("Spikes.gd"):
+			return true
+	return false

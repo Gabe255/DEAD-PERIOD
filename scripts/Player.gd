@@ -315,7 +315,8 @@ func _physics_process(delta: float) -> void:
 		var g: Dictionary = GUNS[gun]
 		if holstered:
 			if Input.is_action_pressed("fire") and _melee_cd <= 0.0 and act == "":
-				_shove()
+				if not _try_takedown():
+					_shove()
 		elif Input.is_action_pressed("fire") and _cd <= 0.0 and reload_t <= 0.0 and act == "":
 			if mag[gun] > 0:
 				_fire()
@@ -332,7 +333,9 @@ func _physics_process(delta: float) -> void:
 				_start_reload()
 		if Input.is_action_just_pressed("swap"):
 			swap_next()
-		if Input.is_action_just_pressed("melee") and _melee_cd <= 0.0:
+		if Input.is_action_just_pressed("melee") and _melee_cd <= 0.0 and act == "" and _try_takedown():
+			pass   # sneaked up on one: PUNCH does the silent takedown
+		elif Input.is_action_just_pressed("melee") and _melee_cd <= 0.0:
 			_shove()
 		if Input.is_action_just_pressed("heal"):
 			_eat()
@@ -964,6 +967,21 @@ func loud(r: float, at := Vector3.INF) -> void:
 
 
 # ---- stealth takedown -----------------------------------------------------------------------
+## An unaware zombie right in front of you that you could take down (the same rule as its prompt).
+func _try_takedown() -> bool:
+	var fw := facing_vec()
+	for z in get_tree().get_nodes_in_group("enemies"):
+		if not z.has_method("prompt") or z.get("dead"):
+			continue
+		var to: Vector3 = z.global_position - global_position; to.y = 0
+		if to.length() > 2.0 or fw.dot(to.normalized()) < 0.4:
+			continue
+		if str(z.prompt()).contains("takedown"):
+			takedown(z)
+			return true
+	return false
+
+
 var takedown_style := ""   # knife / heavy / hands: picks the viewmodel animation
 
 

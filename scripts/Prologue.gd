@@ -59,6 +59,7 @@ var _caf_door: Usable
 
 func _ready() -> void:
 	Game.loading.call_deferred(false)
+	get_tree().process_frame.connect(func(): Perf.cull(self), CONNECT_ONE_SHOT)   # once everything is built
 	Game.calm = true
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR

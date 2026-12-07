@@ -360,6 +360,12 @@ func _sniffing(delta: float) -> bool:
 		_sniff_goal = best
 		_sniff_t = 0.0
 		Sfx.play("sniff", global_position, -4.0)
+	if not is_instance_valid(_sniff_goal) or player.global_position.distance_to(global_position) > 20.0:
+		if is_instance_valid(_sniff_goal):
+			_sniff_goal.sniffed = true   # you walked off: forget it and come along
+		_sniff_goal = null
+		_stuck_t = 0.0
+		return false
 	var to := _sniff_goal.global_position - global_position; to.y = 0
 	if to.length() > 0.7 and _sniff_t < 0.01:
 		var d := to.normalized()
@@ -368,11 +374,17 @@ func _sniffing(delta: float) -> bool:
 		if is_on_wall() and is_on_floor():
 			velocity.y = 5.0
 		_spr._play("run")
-		_stuck_t += delta if Vector2(velocity.x, velocity.z).length() < 0.5 else 0.0
-		if _stuck_t > 4.0:
+		var was := global_position
+		move_and_slide()
+		var moved := Vector2(global_position.x - was.x, global_position.z - was.z).length() / maxf(delta, 0.001)
+		_stuck_t = _stuck_t + delta if moved < 0.6 else 0.0   # pressed against a wall it can't get through
+		_spr.rotation.y = _yaw
+		if _stuck_t > 2.0:
 			_stuck_t = 0.0
 			_sniff_goal.sniffed = true
 			_sniff_goal = null
+		_vis.rotation.y = _yaw
+		return true   # already moved this frame
 	else:
 		velocity.x = 0.0; velocity.z = 0.0
 		_sniff_t += delta

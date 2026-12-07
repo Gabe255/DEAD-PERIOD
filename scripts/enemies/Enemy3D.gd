@@ -98,7 +98,21 @@ func _think(_delta: float) -> void:
 	pass
 
 
+var _lod_acc := 0.0
+var _lod_i := randi() % 4
+
+
 func _physics_process(delta: float) -> void:
+	# far away and not hunting anyone: think 4x less often (phones can't afford 40 full-rate zombies)
+	if not dead and ai != "chase" and ai != "stagger":
+		var pl: Node3D = get_tree().get_first_node_in_group("player")
+		if pl and global_position.distance_squared_to(pl.global_position) > 45.0 * 45.0:
+			_lod_acc += delta
+			_lod_i += 1
+			if _lod_i % 4 != 0:
+				return
+			delta = _lod_acc
+		_lod_acc = 0.0
 	_t += delta
 	_state_t += delta
 	_retarget -= delta
