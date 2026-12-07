@@ -22,6 +22,13 @@ func _rig(id: String, pos: Vector3, anim := "idle", face := 0.0) -> Node3D:
 	return r
 
 
+func _all(n: Node) -> Array:
+	var a := [n]
+	for c in n.get_children():
+		a.append_array(_all(c))
+	return a
+
+
 func _hide_ui(n: Node) -> void:
 	for c in n.get_children():
 		if c is CanvasLayer:
@@ -49,6 +56,10 @@ func _process(delta: float) -> bool:
 				for e in w.get_tree().get_nodes_in_group("enemies"):
 					e.queue_free()
 				w.player.process_mode = Node.PROCESS_MODE_DISABLED
+				w.player.visible = false
+				for n in _all(w):
+					if n is Label3D:
+						n.visible = false   # world signs read as clutter in art
 				w.set_process(false)   # no spawns while we pose
 				cam = Camera3D.new(); cam.fov = 62
 				w.add_child(cam); cam.current = true
@@ -82,16 +93,24 @@ func _process(delta: float) -> bool:
 					for i in 16:
 						_rig("z_walker", Vector3(-30 + (i % 4) * 1.6 + (i / 4) * 2.4, 0, 88.5 + (i % 4) * 1.4 + (i % 3) * 0.6), "walk"))
 				# close-ups: one person, chest up, the world behind them
-				for c in [["elijah_p", 0.25, "wave"], ["elijah_p", 0.9, "guard_idle"], ["jordan", 0.25, "talk"], ["mina", 0.7, "idle"], ["anna", 0.86, "idle"], ["ray", 0.86, "talk"], ["z_walker", 0.74, "walk"]]:
+				# close-ups: [who, time, anim, where they stand, which way the camera looks from]
+				for c in [["elijah_p", 0.25, "wave", Vector3(-30, 0, 90), Vector3(1, 0, 0.3)],
+						["jordan", 0.25, "talk", Vector3(-20, 0, 93), Vector3(-0.6, 0, 1)],
+						["mina", 0.7, "idle", Vector3(6, 0, 2), Vector3(0.3, 0, 1)],
+						["z_walker", 0.74, "walk", Vector3(-12, 0, 90.5), Vector3(-1, 0, 0.2)],
+						["anna", 0.86, "idle", Vector3(-3, 0, 3), Vector3(0.2, 0, 1)],
+						["ray", 0.86, "talk", Vector3(4, 0, -3), Vector3(0.3, 0, 1)],
+						["elijah_p", 0.9, "guard_idle", Vector3(0, 0, -12), Vector3(0, 0, -1)]]:
 					var who: String = c[0]
-					var at := Vector3(-28, 0, 91.5)
+					var at: Vector3 = c[3]
 					var yy: float = w.height_at(at.x, at.z)
 					var hh := 1.35 if who != "mina" else 1.2
-					_shot("cu_%s_%s" % [who, c[2]], c[1], Vector3(at.x, yy + hh + 0.05, at.z + 1.7), Vector3(at.x, yy + hh - 0.05, at.z), func():
+					var dir: Vector3 = (c[4] as Vector3).normalized()
+					_shot("cu_%s_%s" % [who, c[2]], c[1], Vector3(at.x, yy + hh + 0.05, at.z) + dir * 1.7, Vector3(at.x, yy + hh - 0.05, at.z), func():
 						_rig(who, at, c[2]))
-				var bat := Vector3(-28, 0, 91.5)
+				var bat := Vector3(60, 0, 46)
 				var by: float = w.height_at(bat.x, bat.z)
-				_shot("cu_bella", 0.8, Vector3(bat.x, by + 0.55, bat.z + 1.5), Vector3(bat.x, by + 0.4, bat.z), func():
+				_shot("cu_bella", 0.8, Vector3(bat.x - 2.3, by + 0.7, bat.z + 0.4), Vector3(bat.x, by + 0.4, bat.z), func():
 					_rig("bella", bat, "idle"))
 				var only := OS.get_environment("SHOTS_ONLY")
 				if only != "":
@@ -111,7 +130,13 @@ func _process(delta: float) -> bool:
 			_hide_ui(root)
 			step = 3; t = 0
 		3:
-			if t > 1.5:
+			if t > 0.3:   # anything the world added since: real NPCs and name tags stay out of the art
+				for n in _all(w):
+					if (n is Label3D) or (n is Rig and not _set.is_ancestor_of(n)):
+						n.visible = false
+				step = 5; t = 0
+		5:
+			if t > 1.2:
 				var s = shots.pop_front()
 				root.get_viewport().get_texture().get_image().save_png(out + "/" + s[0] + ".png")
 				print("saved ", s[0])

@@ -58,6 +58,7 @@ var _caf_door: Usable
 
 
 func _ready() -> void:
+	Game.loading.call_deferred(false)
 	Game.calm = true
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR

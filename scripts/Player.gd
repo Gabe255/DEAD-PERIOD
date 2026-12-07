@@ -668,10 +668,11 @@ func _die() -> void:
 	state = S.DEAD
 	Game.toast.emit("You got bit... back to the last campfire")
 	Game.push_style(-0.3)
-	get_tree().create_timer(2.6).timeout.connect(func(): Game.toast.emit(Game.tip()))
 	var tw := create_tween()
 	tw.tween_property(head, "position:y", 0.3, 0.6)
-	await get_tree().create_timer(2.4).timeout
+	await get_tree().create_timer(1.0).timeout
+	Game.loading(true)   # the chapter card while you're carried back
+	await get_tree().create_timer(1.4).timeout
 	global_position = spawn_point + Vector3(0, 1, 0)
 	velocity = Vector3.ZERO
 	head.position.y = EYE
@@ -681,6 +682,7 @@ func _die() -> void:
 	Game.warmth = maxf(Game.warmth, 60.0)
 	_invuln = 2.0
 	state = S.NORMAL
+	Game.loading(false)
 
 
 func _eat() -> void:

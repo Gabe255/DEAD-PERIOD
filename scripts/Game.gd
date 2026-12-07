@@ -229,53 +229,106 @@ func tip() -> String:
 	return "TIP: " + TIPS[randi() % TIPS.size()]
 
 
-## A loading card with a tip, shown while the big map builds.
-func loading(on: bool) -> void:
+## Story chapters: the loading card's art and the big word on it.
+const CHAPTERS := {
+	"school": ["school", "SCHOOL'S OUT"],
+	"town": ["town", "MAIN STREET"],
+	"bella": ["bella", "FIND BELLA"],
+	"woods": ["bella", "INTO THE WOODS"],
+	"camp": ["camp", "RAY'S CAMP"],
+	"survive": ["survive", "HOLD THE LINE"],
+}
+
+
+## Where the story is right now, for the loading card.
+func chapter_now() -> String:
+	var w: Node = get_tree().current_scene
+	var q: Variant = w.get("quest") if w else null
+	if q == null:
+		return "school"
+	match int(q):
+		-3: return "town"
+		-2: return "bella"
+		-1: return "woods"
+		0, 1, 2, 3: return "camp"
+	return "survive"
+
+
+## A loading card: comic panels of the current chapter, its name big, and a tip.
+func loading(on: bool, chapter := "") -> void:
 	if on:
 		if _load_layer:
 			return
+		if chapter == "" or not CHAPTERS.has(chapter):
+			chapter = chapter_now()
+		var ch: Array = CHAPTERS[chapter]
 		_load_layer = CanvasLayer.new()
 		_load_layer.layer = 50
 		add_child(_load_layer)
 		var bg := ColorRect.new()
-		bg.color = Color(0.03, 0.03, 0.04)
+		bg.color = Color(0.05, 0.06, 0.05)
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_load_layer.add_child(bg)
 		var art := TextureRect.new()
-		art.texture = load("res://assets/ui/key_art.jpg")
+		art.texture = load("res://assets/ui/load/load_%s.jpg" % ch[0])
 		art.set_anchors_preset(Control.PRESET_FULL_RECT)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		art.modulate = Color(0.35, 0.38, 0.35)
 		bg.add_child(art)
+		# a dark band at the bottom so the words read over the art
+		var shade := TextureRect.new()
+		var gt := GradientTexture2D.new(); var gr := Gradient.new()
+		gr.set_color(0, Color(0, 0, 0, 0)); gr.set_color(1, Color(0, 0, 0, 0.88))
+		gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1)
+		shade.texture = gt
+		shade.anchor_left = 0; shade.anchor_right = 1; shade.anchor_top = 0.55; shade.anchor_bottom = 1
+		shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.add_child(shade)
+		var anton: Font = load("res://assets/fonts/Anton-Regular.ttf")
 		var v := VBoxContainer.new()
-		v.set_anchors_preset(Control.PRESET_CENTER)
-		v.offset_left = -360; v.offset_right = 360; v.offset_top = -230; v.offset_bottom = 150
-		var logo := TextureRect.new()
-		logo.texture = load("res://assets/ui/logo.png")
-		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.custom_minimum_size = Vector2(720, 260)
-		v.add_child(logo)
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		_load_layer.add_child(v)
-		var h := Label.new()
-		h.text = "LOADING..."
-		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		h.add_theme_font_size_override("font_size", 30)
-		h.add_theme_color_override("font_color", Color("9ee860"))
-		h.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-		h.add_theme_constant_override("outline_size", 8)
-		v.add_child(h)
+		v.anchor_left = 0; v.anchor_right = 0.62; v.anchor_top = 1; v.anchor_bottom = 1
+		v.offset_left = 48; v.offset_top = -300; v.offset_bottom = -36
+		v.alignment = BoxContainer.ALIGNMENT_END
+		v.add_theme_constant_override("separation", 2)
+		bg.add_child(v)
+		var word := Label.new()
+		word.text = ch[1]
+		word.add_theme_font_override("font", anton)
+		word.add_theme_font_size_override("font_size", 104)
+		word.add_theme_color_override("font_color", Color("9ee860"))
+		word.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.02))
+		word.add_theme_constant_override("outline_size", 22)
+		word.add_theme_color_override("font_shadow_color", Color(0.55, 0.04, 0.05, 0.9))
+		word.add_theme_constant_override("shadow_offset_x", 6); word.add_theme_constant_override("shadow_offset_y", 6)
+		v.add_child(word)
 		var l := Label.new()
 		l.text = tip()
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 720
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 22)
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 		l.add_theme_constant_override("outline_size", 6)
 		v.add_child(l)
+		var logo := TextureRect.new()
+		logo.texture = load("res://assets/ui/logo.png")
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.anchor_left = 1; logo.anchor_right = 1; logo.anchor_top = 1; logo.anchor_bottom = 1
+		logo.offset_left = -300; logo.offset_right = -40; logo.offset_top = -200; logo.offset_bottom = -64
+		bg.add_child(logo)
+		var h := Label.new()
+		h.text = "LOADING..."
+		h.add_theme_font_override("font", anton)
+		h.add_theme_font_size_override("font_size", 26)
+		h.add_theme_color_override("font_color", Color("e8e4d0"))
+		h.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		h.add_theme_constant_override("outline_size", 8)
+		h.anchor_left = 1; h.anchor_right = 1; h.anchor_top = 1; h.anchor_bottom = 1
+		h.offset_left = -220; h.offset_right = -44; h.offset_top = -58; h.offset_bottom = -20
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		bg.add_child(h)
+		var tw := h.create_tween().set_loops()
+		tw.tween_property(h, "modulate:a", 0.35, 0.6)
+		tw.tween_property(h, "modulate:a", 1.0, 0.6)
 	elif _load_layer:
 		var lay := _load_layer
 		_load_layer = null
