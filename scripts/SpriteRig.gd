@@ -14,6 +14,7 @@ const CHARS := {
 		"idle": 8, "guard_idle": 8, "walk": 10, "run": 14, "guard_run": 13, "jump": 12,
 		"hurt": 16, "death": 12, "jab": 0, "cross": 0, "hook": 0, "uppercut": 0, "low_kick": 0,
 		"air_kick": 0, "dash": 18, "block": 0, "pockets_out": 8}},
+	"elijah_p": {"strip": "people/elijah", "fw": 100, "h": 1.8, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},   # his current look
 	"jordan": {"strip": "people/jordan", "fw": 100, "h": 1.85, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12, "search": 6}},
 	"mina": {"strip": "people/mina", "fw": 100, "h": 1.62, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12, "search": 6}},
 	"anna": {"strip": "people/anna", "fw": 100, "h": 1.68, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12, "search": 6}},

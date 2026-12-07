@@ -288,8 +288,35 @@ func _menu_set() -> void:
 	add_child(set)
 	_box(set, Vector3(60, 0.1, 60), Vector3(0, -0.05, 0), Color("1e2a1c"))
 	# moon
-	var moon := _box(set, Vector3(2.2, 2.2, 0.1), Vector3(-9, 13, -34), Color("e8e4d0"), 2.0)
-	moon.rotation.z = 0.785
+	var moon := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = 2.4; sm.height = 4.8; sm.radial_segments = 16; sm.rings = 8
+	moon.mesh = sm
+	var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.albedo_color = Color("f0ead0"); mm.disable_fog = true
+	moon.material_override = mm
+	moon.position = Vector3(-10, 15, -40)
+	set.add_child(moon)
+	# night sky and ground fog for the menu camera only (the classroom keeps its daylight)
+	_menu_env = Environment.new()
+	_menu_env.background_mode = Environment.BG_COLOR
+	_menu_env.background_color = Color("0a1020")
+	_menu_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_menu_env.ambient_light_color = Color("3a4c78")
+	_menu_env.ambient_light_energy = 0.45
+	_menu_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_menu_env.fog_enabled = true
+	_menu_env.fog_light_color = Color("1c2638")
+	_menu_env.fog_density = 0.035
+	_menu_env.fog_sky_affect = 0.0
+	_menu_env.glow_enabled = true
+	_menu_env.glow_intensity = 0.9
+	_menu_env.glow_bloom = 0.15
+	var moonlight := DirectionalLight3D.new()
+	moonlight.light_color = Color("8ea4d8"); moonlight.light_energy = 0.35
+	moonlight.rotation = Vector3(-0.7, -0.5, 0)
+	moonlight.name = "MenuMoon"
+	set.add_child(moonlight)
+	_moonlight = moonlight
 	# pines in a ring, darker further out
 	for i in 34:
 		var a := i * 0.53 + (i % 3) * 0.2
@@ -328,13 +355,18 @@ func _menu_set() -> void:
 	var bella := _rig(set, "bella", Vector3(-0.6, 0, 1.4), "lie")
 	bella.rotation.y = -PI / 2
 	# zombies shuffling at the edge of the light
-	for zp in [Vector3(-7.5, 0, -6.5), Vector3(6.5, 0, -8.0), Vector3(-1.5, 0, -11.0)]:
+	for zp in [Vector3(-7.5, 0, -6.5), Vector3(6.5, 0, -8.0), Vector3(-1.5, 0, -11.0), Vector3(-4.0, 0, -9.0), Vector3(3.5, 0, -12.5), Vector3(9.0, 0, -5.0)]:
 		var z := _rig(set, "z_walker", zp, "walk")
 		z.spr.modulate = Color(0.55, 0.55, 0.6)
+	# Elijah on watch, back to the fire, facing the tree line
+	_rig(set, "elijah_p", Vector3(0.6, 0, -2.4), "idle")
 	cam_menu_pos = MENU_AT + Vector3(0, 1.6, 6.2)
 
 
 var cam_menu_pos := Vector3.ZERO
+var _menu_env: Environment
+var _class_env: Environment
+var _moonlight: DirectionalLight3D
 var _logo: Control
 var _logo_t := 0.0
 
@@ -377,21 +409,14 @@ func _build_ui() -> void:
 	_ui.add_child(_sub)   # captions sit on top of the black
 	# title screen over the living room, then heads-up + difficulty
 	_warn = ColorRect.new()
-	(_warn as ColorRect).color = Color(0.02, 0.02, 0.04, 1.0)
+	(_warn as ColorRect).color = Color(0, 0, 0, 0)   # the live campfire scene shows through
 	_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui.add_child(_warn)
 	# the cover art fills the screen, darkened toward the bottom where the buttons are
-	var art := TextureRect.new()
-	art.texture = load("res://assets/ui/key_art.jpg")
-	art.set_anchors_preset(Control.PRESET_FULL_RECT)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_warn.add_child(art)
 	var shade := TextureRect.new()
 	var gt := GradientTexture2D.new()
 	var gr := Gradient.new()
-	gr.set_color(0, Color(0, 0, 0, 0.15)); gr.set_color(1, Color(0, 0.02, 0, 0.82))
+	gr.set_color(0, Color(0, 0, 0, 0.0)); gr.set_color(1, Color(0, 0.02, 0, 0.7))
 	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1)
 	shade.texture = gt
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -444,7 +469,7 @@ func _build_ui() -> void:
 			"HARD - zombies are tougher and faster, hordes are brutal"][i], _start.bind(i))
 		if i == Game.difficulty:
 			_diff_first = bt
-	_button(_diffbox, "Back", func(): _diffbox.visible = false; _menu.visible = true; b_new.grab_focus())
+	_button(_diffbox, "Back", func(): _diffbox.visible = false; _menu.visible = true; (_warn as ColorRect).color = Color(0, 0, 0, 0); b_new.grab_focus())
 
 
 func _vbox(parent: Control) -> VBoxContainer:
@@ -468,6 +493,7 @@ func _button(parent: Control, text: String, cb: Callable) -> Button:
 func _show_diff() -> void:
 	_menu.visible = false
 	_diffbox.visible = true
+	(_warn as ColorRect).color = Color(0.01, 0.01, 0.02, 0.72)   # dim the scene so the heads-up reads
 	_diff_first.grab_focus()
 
 
@@ -516,11 +542,21 @@ func _process(delta: float) -> void:
 			_logo.scale = Vector2.ONE * (1.0 + 0.018 * sin(_logo_t * 1.7))
 		# main menu: slow drift around the campfire, flickering firelight
 		_menu_t += delta
+		var we: WorldEnvironment = get_node_or_null("ClassEnv")
+		if we and we.environment != _menu_env:
+			if _class_env == null:
+				_class_env = we.environment
+			we.environment = _menu_env
+			_moonlight.visible = true
 		cam.position = cam_menu_pos + Vector3(sin(_menu_t * 0.12) * 1.2, sin(_menu_t * 0.3) * 0.08, 0)
 		cam.look_at(MENU_AT + Vector3(0, 0.9, -1.0))
 		_fire_light.light_energy = 2.4 + sin(_menu_t * 11.0) * 0.25 + sin(_menu_t * 23.0) * 0.15
 		return
 	_t += delta
+	if _class_env:
+		(get_node("ClassEnv") as WorldEnvironment).environment = _class_env
+		_class_env = null
+		_moonlight.visible = false
 	# Elijah turns to whoever's talking; you can look around a little too
 	var m := Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
 	_look = _look.lerp(m * Vector2(0.5, 0.25), 1.0 - exp(-4.0 * delta))
