@@ -7,10 +7,13 @@ var shots := "/tmp/claude-0/s/501492526652/scratchpad/fps/"
 var car
 var house
 var zs := []
+var CAR = load("res://scripts/Car3D.gd")
+var ZOM = load("res://scripts/enemies/Zombie3D.gd")
+var GRAB = load("res://scripts/Grab.gd")
+var STASH = load("res://scripts/Stash.gd")
+var started := false
 func _initialize() -> void:
-	var G = root.get_node("/root/Game")
-	G.new_game(); G.settings["tutorial"] = 0.0
-	change_scene_to_file("res://scenes/Main.tscn")
+	pass
 func shot(n: String) -> void:
 	root.get_viewport().get_texture().get_image().save_png(shots + n + ".png")
 	print("shot ", n)
@@ -23,6 +26,12 @@ func look_at(p, at: Vector3) -> void:
 	p.pitch = atan2(d.y - 1.5, Vector2(d.x, d.z).length())
 func _process(delta: float) -> bool:
 	t += delta
+	if not started:
+		started = true
+		var G0 = root.get_node("/root/Game")
+		G0.new_game(); G0.settings["tutorial"] = 0.0
+		change_scene_to_file("res://scenes/Main.tscn")
+		return false
 	var cs = current_scene
 	if cs == null or cs.name != "Main": return false
 	var G = root.get_node("/root/Game")
@@ -33,7 +42,7 @@ func _process(delta: float) -> bool:
 				clear_enemies(p)
 				var best = null; var bd := INF
 				for n in cs.get_children():
-					if n is Car3D and n.alarm_chance > 0.0:
+					if n.get_script() == CAR and n.alarm_chance > 0.0:
 						var d: float = n.global_position.distance_to(p.global_position)
 						if d < bd: bd = d; best = n
 				car = best
@@ -48,7 +57,7 @@ func _process(delta: float) -> bool:
 				shot("b4_car_open")
 				var g = null
 				for c in car._cabin: if is_instance_valid(c) and c.enabled: g = c
-				if g == null: g = Grab.make(car, Vector3(-0.45, 0.63, -0.1), "water", 1); g.enabled = true
+				if g == null: g = GRAB.make(car, Vector3(-0.45, 0.63, -0.1), "water", 1); g.enabled = true
 				g.interact(p); step = 2; t = 0
 		2:
 			if t > 0.35:
@@ -90,7 +99,7 @@ func _process(delta: float) -> bool:
 				p.global_position = house.to_global(Vector3(-0.2, 0.5, -0.6))
 				look_at(p, house.to_global(Vector3(3.0, 0.7, -1.4)))
 				for st in house.get_children():
-					if st is Stash and st.label in ["fridge", "cabinet"]: st.open()
+					if st.get_script() == STASH and st.label in ["fridge", "cabinet"]: st.open()
 				step = 10; t = 0
 		10:
 			if t > 1.0:
@@ -98,7 +107,7 @@ func _process(delta: float) -> bool:
 				p.global_position = house.to_global(Vector3(-1.2, 0.5, 0.6))
 				look_at(p, house.to_global(Vector3(-3.2, 0.5, -0.5)))
 				for st in house.get_children():
-					if st is Stash and st.label in ["dresser drawer", "nightstand"]: st.open()
+					if st.get_script() == STASH and st.label in ["dresser drawer", "nightstand"]: st.open()
 				step = 11; t = 0
 		11:
 			if t > 1.0:
@@ -106,7 +115,7 @@ func _process(delta: float) -> bool:
 				# Bella sniff: make sure there's a hidden stash
 				var hs = null
 				for st in house.get_children():
-					if st is Stash and st.hidden: hs = st
+					if st.get_script() == STASH and st.hidden: hs = st
 				if hs == null:
 					hs = house._stash("loose floorboard", null, "lift", -1.2, Vector3(0.6, 0.1, -0.4), [Vector3(0.6, 0.02, -0.4)], 1, "creak", [["rifle", 12]])
 					hs.hidden = true
@@ -129,7 +138,7 @@ func _process(delta: float) -> bool:
 				p.yaw = PI; p.pitch = -0.05
 				var i := 0
 				for k in ["screamer", "riot", "worker", "crawler", "walker"]:
-					var z = Zombie3D.new(); z.variety = false; z.setup(k)
+					var z = ZOM.new(); z.variety = false; z.setup(k)
 					cs.add_child(z)
 					z.global_position = Vector3(-14 + i * 2.0, cs.height_at(-14 + i * 2.0, 87), 87)
 					z.set_ai("grabbed")
@@ -148,7 +157,7 @@ func _process(delta: float) -> bool:
 				shot("b4_crawl")
 				for z in zs: if is_instance_valid(z): z.queue_free()
 				zs.clear()
-				var z = Zombie3D.new(); z.variety = false; z.setup("walker")
+				var z = ZOM.new(); z.variety = false; z.setup("walker")
 				cs.add_child(z)
 				z.global_position = p.global_position + Vector3(0, 0, -1.4)
 				z._yaw = 0.0
