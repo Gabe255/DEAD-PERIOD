@@ -61,6 +61,20 @@ static func stream(n: String) -> AudioStream:
 	return _cache[path]
 
 
+## A looping copy of a .wav (car alarm, rain, radio static).
+static func looped(n: String) -> AudioStream:
+	var key := "loop:" + n
+	if not _cache.has(key):
+		var s = stream(n)
+		if s is AudioStreamWAV:
+			s = s.duplicate()
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_begin = 0
+			s.loop_end = s.data.size() / (2 if s.format == AudioStreamWAV.FORMAT_16_BITS else 1) / (2 if s.stereo else 1)
+		_cache[key] = s
+	return _cache[key]
+
+
 ## Non-positional (menus, the player's own footsteps).
 static func ui(n: String, vol := 0.0) -> void:
 	var tree := Engine.get_main_loop() as SceneTree

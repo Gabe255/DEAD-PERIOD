@@ -28,9 +28,10 @@ const GUNS := {
 const ORDER := ["pistol", "shotgun", "ar"]
 ## Melee weapons you find in houses. Without one, V is a shove.
 const MELEE := {
-	"bat": {"name": "Baseball bat", "dmg": 40.0, "knock": 13.0, "cd": 0.6, "reach": 1.35},
-	"crowbar": {"name": "Crowbar", "dmg": 48.0, "knock": 9.0, "cd": 0.55, "reach": 1.25},
-	"machete": {"name": "Machete", "dmg": 60.0, "knock": 5.0, "cd": 0.5, "reach": 1.3},
+	"bat": {"name": "Baseball bat", "dmg": 40.0, "knock": 13.0, "cd": 0.6, "reach": 1.35, "uses": 35},
+	"crowbar": {"name": "Crowbar", "dmg": 48.0, "knock": 9.0, "cd": 0.55, "reach": 1.25, "uses": 70},
+	"machete": {"name": "Machete", "dmg": 60.0, "knock": 5.0, "cd": 0.5, "reach": 1.3, "uses": 45},
+	"knife": {"name": "Knife", "dmg": 34.0, "knock": 3.0, "cd": 0.32, "reach": 1.1, "uses": 80},
 }
 
 signal fired(gun: String)
@@ -64,6 +65,12 @@ var _breath_cd := 0.0
 var reload_kind := ""      # "shell" while the shotgun takes one shell at a time
 var aiming := false
 var sprinting := false
+var crouched := false
+var _turn_left := 0.0
+var leg_hit := 0.0        # damage the current shot did to the legs (zombies drop and crawl)
+var holstered := false    # gun put away: fire swings your melee weapon (or fists), and you move quieter
+var noise := 0.0          # how far away a zombie can hear you right now (m)
+var _eye_y := EYE
 var speed01 := 0.0                   # 0..1 how fast we move (viewmodel bob)
 
 var _cd := 0.0
@@ -201,13 +208,35 @@ func _physics_process(delta: float) -> void:
 		pitch = clampf(pitch - pad.y * absf(pad.y) * k * Game.inv_y(), -1.45, 1.45)
 	_aim_assist(delta)
 	_find_focus()
+	_tick_orders(delta)
 	var free := not Game.busy
 	# move
 	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if free else Vector2.ZERO
 	var dir := Vector3(v.x, 0, v.y).rotated(Vector3.UP, yaw)
 	sprinting = free and Input.is_action_pressed("sprint") and v.y < -0.3 and not aiming and reload_t <= 0.0
-	var jogging: bool = free and Game.jog and not sprinting and not aiming and v.y < -0.3
-	var spd := (SPRINT if sprinting else (JOG if jogging else WALK)) * (0.55 if aiming else 1.0)
+	if free and Input.is_action_just_pressed("quick_turn") and state == S.NORMAL:
+		_turn_left = PI   # spin around to check behind you
+	if _turn_left > 0.0:
+		var st := minf(_turn_left, delta * 14.0)
+		yaw += st
+		_turn_left -= st
+	if free and Input.is_action_just_pressed("crouch"):
+		crouched = not crouched
+		Sfx.ui("pickup", -14.0)
+	if sprinting or not is_on_floor():
+		crouched = false if sprinting else crouched
+	var jogging: bool = free and Game.jog and not sprinting and not aiming and v.y < -0.3 and not crouched
+	var spd := (SPRINT if sprinting else (JOG if jogging else WALK)) * (0.55 if aiming else 1.0) * (0.5 if crouched else 1.0)
+	_eye_y = lerpf(_eye_y, EYE - (0.6 if crouched else 0.0), 1.0 - exp(-10.0 * delta))
+	if state == S.NORMAL:
+		head.position.y = _eye_y
+	# noise: how far a zombie can hear your feet
+	var fl := Vector2(velocity.x, velocity.z).length()
+	noise = 0.0 if fl < 0.5 else (2.0 if crouched else (16.0 if sprinting else (10.0 if jogging else 6.5)))
+	if fl >= 0.5 and not holstered and not unarmed:
+		noise += 1.0 if crouched else 2.5   # the gun and gear rattle
+	if Game.raining > 0.5:
+		noise *= 0.6   # the rain covers your footsteps
 	var acc := ACCEL if is_on_floor() else AIR_ACCEL
 	velocity.x = move_toward(velocity.x, dir.x * spd, acc * delta)
 	velocity.z = move_toward(velocity.z, dir.z * spd, acc * delta)
@@ -243,9 +272,9 @@ func _physics_process(delta: float) -> void:
 	if Game.setting("toggle_aim", 0.0) > 0.5:
 		if free and Input.is_action_just_pressed("aim"):
 			_aim_toggled = not _aim_toggled
-		aiming = free and _aim_toggled and not sprinting
+		aiming = free and _aim_toggled and not sprinting and not holstered
 	else:
-		aiming = free and Input.is_action_pressed("aim") and not sprinting
+		aiming = free and Input.is_action_pressed("aim") and not sprinting and not holstered
 	_tick_act(delta)
 	if act == "vault":
 		velocity = Vector3.ZERO
@@ -272,7 +301,10 @@ func _physics_process(delta: float) -> void:
 			focus.interact(self)
 	elif free:
 		var g: Dictionary = GUNS[gun]
-		if Input.is_action_pressed("fire") and _cd <= 0.0 and reload_t <= 0.0 and act == "":
+		if holstered:
+			if Input.is_action_pressed("fire") and _melee_cd <= 0.0 and act == "":
+				_shove()
+		elif Input.is_action_pressed("fire") and _cd <= 0.0 and reload_t <= 0.0 and act == "":
 			if mag[gun] > 0:
 				_fire()
 			elif Input.is_action_just_pressed("fire"):
@@ -281,7 +313,7 @@ func _physics_process(delta: float) -> void:
 					_start_reload()
 				else:
 					Game.toast.emit("Out of ammo - punch (V) or run!")
-		if Input.is_action_just_pressed("reload"):
+		if Input.is_action_just_pressed("reload") and not holstered:
 			_start_reload()
 		if Input.is_action_just_pressed("swap"):
 			swap_next()
@@ -293,8 +325,8 @@ func _physics_process(delta: float) -> void:
 			_bandage()
 		elif Input.is_action_just_pressed("interact") and focus:
 			focus.interact(self)
-		elif Input.is_action_just_pressed("crew"):
-			_crew_order()
+		elif Input.is_action_just_pressed("crew") and not Game.recruited.is_empty():
+			_order_t = 0.0
 		elif Input.is_action_just_pressed("place_spikes"):
 			_place("spikes")
 		elif Input.is_action_just_pressed("place_fire"):
@@ -338,6 +370,7 @@ func _fire() -> void:
 		if t and t.has_method("take_hit") and t.get("dead") != true:
 			var top: float = (t as Node3D).global_position.y + float(t.get("height") if t.get("height") != null else 1.8)
 			var is_head: bool = h.position.y > top - 0.42 and t.get("small") != true
+			var is_leg: bool = h.position.y < (t as Node3D).global_position.y + 0.75 and not is_head and t.get("crawling") == false
 			var dmg: float = g["dmg"] * (float(g.get("head", 2.0)) if is_head else 1.0)
 			if g.get("falloff", false):   # shotgun: brutal up close, weak far away
 				var dist: float = from.distance_to(h.position)
@@ -346,10 +379,12 @@ func _fire() -> void:
 			push.y = 0.6
 			# add pellets up per zombie, so one blast = one hit with one big number
 			if not hit_targets.has(t):
-				hit_targets[t] = [0.0, false, Vector3.ZERO]
+				hit_targets[t] = [0.0, false, Vector3.ZERO, 0.0]
 			hit_targets[t][0] += dmg
 			hit_targets[t][1] = hit_targets[t][1] or is_head
 			hit_targets[t][2] += push
+			if is_leg:
+				hit_targets[t][3] += dmg
 			any_hit = true
 			any_head = any_head or is_head
 			Fx.burst(get_parent(), h.position, Color("7a1a14"), 6 if not is_head else 12, 3.0)
@@ -358,8 +393,10 @@ func _fire() -> void:
 	for t in hit_targets:
 		if is_instance_valid(t) and t.get("dead") != true:
 			crit_hit = hit_targets[t][1]
+			leg_hit = hit_targets[t][3]
 			t.take_hit(hit_targets[t][0], hit_targets[t][2], self)
 			crit_hit = false
+			leg_hit = 0.0
 		if not is_instance_valid(t) or t.get("dead") == true:
 			kills += 1
 	if any_hit:
@@ -372,6 +409,7 @@ func _fire() -> void:
 	shake(0.18 if gun == "pistol" else 0.38)
 	Sfx.ui(g["sfx"], 0.0)
 	fired.emit(gun)
+	loud(42.0 if gun != "shotgun" else 55.0)
 	# gunshots are loud: zombies nearby come looking even if they can't see you
 	var loud: float = 26.0 if gun != "shotgun" else 34.0
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -434,6 +472,11 @@ func begin_act(id: String, secs: float, done := Callable()) -> bool:
 func _tick_act(delta: float) -> void:
 	if act == "":
 		return
+	if act == "bandage" and not Input.is_action_pressed("bandage"):   # hold it to keep wrapping
+		act = ""
+		act_p = 0.0
+		Game.toast.emit("Hold to bandage")
+		return
 	act_p += delta / _act_len
 	if act_p >= 1.0:
 		var cb := _act_done
@@ -493,6 +536,27 @@ func give_gun(id: String) -> void:
 
 
 func swap_next() -> void:
+	# guns in order, then holstered, then back to the first gun
+	if holstered:
+		holstered = false
+		_cd = 0.35
+		Sfx.play("reload", global_position, -14.0)
+		for g in ORDER:
+			if owned[g]:
+				gun = g
+				return
+		return
+	var last := true
+	for k in range(ORDER.find(gun) + 1, ORDER.size()):
+		if owned[ORDER[k]]:
+			last = false
+	if last:
+		holstered = true
+		reload_t = 0.0
+		reload_kind = ""
+		Sfx.ui("pickup", -10.0)
+		Game.toast.emit("Gun holstered - %s" % ("swing with FIRE" if melee_id != "" else "fists up"))
+		return
 	var i := ORDER.find(gun)
 	for k in range(1, ORDER.size() + 1):
 		var g: String = ORDER[(i + k) % ORDER.size()]
@@ -505,14 +569,19 @@ func swap_next() -> void:
 			return
 
 
+var melee_uses := 0
+
+
 func give_melee(id: String) -> void:
 	melee_id = id
+	melee_uses = int(MELEE[id]["uses"]) * ([1.3, 1.0, 0.75][Game.difficulty])
 	Game.toast.emit("Picked up a %s! (V / R3 / PUNCH button to swing)" % MELEE[id]["name"].to_lower())
 	Sfx.play("pickup", global_position)
 
 
 func _shove() -> void:
 	var m: Dictionary = MELEE.get(melee_id, {})
+	var snd_id := melee_id
 	_melee_cd = float(m.get("cd", 0.6))
 	get_tree().call_group("vm", "on_shove", melee_id)
 	Sfx.ui("whoosh", -8.0)
@@ -534,8 +603,16 @@ func _shove() -> void:
 			n += 1
 			if not m.is_empty():
 				Fx.burst(get_parent(), (t as Node3D).global_position + Vector3(0, 1.4, 0), Color("7a1a14"), 8, 3.0)
+	if n > 0 and not m.is_empty():
+		melee_uses -= 1
+		if melee_uses == 8:
+			Game.toast.emit("Your %s is about to break" % m["name"].to_lower())
+		elif melee_uses <= 0:
+			Game.toast.emit("Your %s broke!" % m["name"].to_lower())
+			Sfx.ui("wall", -2.0)
+			melee_id = ""
 	if n > 0:
-		Sfx.ui("punch" if m.is_empty() else melee_id, 0.0)
+		Sfx.ui("punch" if m.is_empty() else snd_id, 0.0)
 		shake(0.25)
 		Game.hit_stop(0.05)
 
@@ -545,6 +622,7 @@ func take_hit(damage: float, knock: Vector3, _from: Node = null, _unblockable :=
 	if state == S.DEAD or _invuln > 0.0 or Game.busy:
 		return   # nobody gets hit mid-conversation
 	Game.damage(damage * Game.dmg_taken_mult())
+	Game.wound(damage * Game.dmg_taken_mult())
 	_invuln = 0.45
 	velocity += knock * 0.5
 	shake(0.45)
@@ -566,6 +644,9 @@ func _die() -> void:
 	velocity = Vector3.ZERO
 	head.position.y = EYE
 	Game.heal(Game.max_hp)
+	Game.bleeding = 0.0
+	Game.thirst = maxf(Game.thirst, 50.0)
+	Game.warmth = maxf(Game.warmth, 60.0)
 	_invuln = 2.0
 	state = S.NORMAL
 
@@ -574,6 +655,11 @@ func _eat() -> void:
 	if act != "":
 		return
 	var what := ""
+	if Game.count("water") > 0 and (Game.thirst <= Game.hunger or Game.count("berries") + Game.count("cooked") + Game.count("fruit") == 0):
+		eat_item = "water"
+		Sfx.ui("pickup", -8.0)
+		begin_act("eat", 1.2, _drink_now)
+		return
 	for k in ["berries", "cooked", "fruit"]:
 		if Game.count(k) > 0:
 			what = k
@@ -587,6 +673,16 @@ func _eat() -> void:
 
 
 var eat_item := ""
+var grab_item := ""
+
+
+func _drink_now() -> void:
+	if Game.count("water") <= 0:
+		return
+	Game.inventory["water"] = Game.count("water") - 1
+	Game.thirst = minf(Game.thirst + 55.0, 100.0)
+	Game.stat("drank", 1)
+	Game.toast.emit("Drank some water (+55 thirst)  -  %d left" % Game.count("water"))
 
 
 func _eat_now() -> void:
@@ -618,7 +714,7 @@ func _bandage() -> void:
 	if act != "":
 		return
 	Sfx.ui("pickup", -10.0)
-	begin_act("bandage", 2.0, _bandage_now)
+	begin_act("bandage", 2.6 if Game.bleeding > 0.0 else 2.0, _bandage_now)
 
 
 func _bandage_now() -> void:
@@ -626,7 +722,12 @@ func _bandage_now() -> void:
 		return
 	Game.inventory["bandage"] = Game.count("bandage") - 1
 	Game.heal(35.0)
-	Game.toast.emit("Bandaged up (+35 HP)")
+	if Game.bleeding > 0.0:
+		Game.bleeding = 0.0
+		Game.stat("bled", 1)
+		Game.toast.emit("Bleeding stopped (+35 HP)")
+	else:
+		Game.toast.emit("Bandaged up (+35 HP)")
 	Sfx.play("pickup", global_position)
 
 
@@ -638,6 +739,150 @@ func _find_focus() -> void:
 		if d < best and n.prompt() != "":
 			best = d
 			focus = n
+
+
+# ---- squad orders: tap CREW = follow / hold here; hold CREW + point = go there, take that one out, search that
+var _order_t := -1.0
+var _order_mark: Node3D
+var _order_lbl: Label3D
+var _order_hit := {}
+
+
+func _tick_orders(delta: float) -> void:
+	if _order_t < 0.0:
+		return
+	if Input.is_action_pressed("crew") and not Game.busy:
+		_order_t += delta
+		if _order_t > 0.3:
+			_order_hit = _order_ray()
+			_show_order_mark()
+		return
+	# released
+	var held := _order_t > 0.3
+	_order_t = -1.0
+	if _order_mark:
+		_order_mark.visible = false
+	if not held:
+		_crew_order()
+	elif not _order_hit.is_empty():
+		_give_order(_order_hit)
+
+
+func _order_ray() -> Dictionary:
+	var from := cam.global_position
+	var to := from - cam.global_basis.z * 70.0
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 4, [get_rid()])
+	q.collide_with_areas = true
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty():
+		return {}
+	var c: Node = h.collider
+	var e: Node = c.get_parent() if c is Area3D else null
+	if e and e.is_in_group("enemies") and not e.dead:
+		return {"kind": "attack", "node": e, "pos": (e as Node3D).global_position}
+	var n: Node = c
+	while n and not (n is Car3D):
+		n = n.get_parent()
+	if n is Car3D:
+		var best: Stash = null
+		var bd := INF
+		for st in n.doors:
+			if is_instance_valid(st) and not st.opened and st.enabled:
+				var d: float = st.global_position.distance_to(h.position)
+				if d < bd:
+					bd = d; best = st
+		if best:
+			return {"kind": "search", "node": best, "pos": best.global_position}
+	for st in get_tree().get_nodes_in_group("stash"):
+		if not st.opened and st.enabled and st.global_position.distance_to(h.position) < 1.2:
+			return {"kind": "search", "node": st, "pos": st.global_position}
+	return {"kind": "move", "pos": h.position}
+
+
+func _show_order_mark() -> void:
+	if _order_mark == null:
+		_order_mark = MeshInstance3D.new()
+		var t := TorusMesh.new(); t.inner_radius = 0.45; t.outer_radius = 0.6; t.rings = 24; t.ring_segments = 4
+		(_order_mark as MeshInstance3D).mesh = t
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(0.4, 1.0, 0.6)
+		m.no_depth_test = true
+		(_order_mark as MeshInstance3D).material_override = m
+		_order_lbl = Label3D.new()
+		_order_lbl.font_size = 48; _order_lbl.outline_size = 10; _order_lbl.pixel_size = 0.01
+		_order_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_order_lbl.no_depth_test = true
+		_order_lbl.position.y = 1.2
+		_order_mark.add_child(_order_lbl)
+		get_parent().add_child(_order_mark)
+	if _order_hit.is_empty():
+		_order_mark.visible = false
+		return
+	_order_mark.visible = true
+	_order_mark.global_position = _order_hit["pos"] + Vector3(0, 0.08, 0)
+	_order_mark.scale = Vector3(1, 0.15, 1)
+	var k: String = _order_hit["kind"]
+	_order_lbl.text = {"move": "GO HERE", "attack": "TAKE IT OUT", "search": "SEARCH IT"}[k]
+	var c: Color = {"move": Color("60ff90"), "attack": Color("ff5040"), "search": Color("ffd040")}[k]
+	_order_lbl.modulate = c
+	((_order_mark as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = c
+
+
+func _give_order(o: Dictionary) -> void:
+	var crew := get_tree().get_nodes_in_group("crew").filter(func(c): return c.recruited and not c.down)
+	if crew.is_empty():
+		return
+	Game.stat("orders", 1)
+	var b = get_tree().current_scene.get("banter")
+	match o["kind"]:
+		"move":
+			Game.crew_hold = true
+			var i := 0
+			for c in crew:
+				var a := TAU * i / crew.size()
+				c.hold_pos = o["pos"] + Vector3(cos(a), 0, sin(a)) * (1.3 if crew.size() > 1 else 0.0)
+				c.focus_target = null
+				i += 1
+			Game.toast.emit("Crew: moving there (tap CREW to call them back)")
+			if b:
+				b.say(crew[randi() % crew.size()].info["name"], ["On it.", "Moving.", "Got it, going.", "Okay okay, going!"][randi() % 4])
+		"attack":
+			for c in crew:
+				c.focus_target = o["node"]
+			if b:
+				b.say(crew[randi() % crew.size()].info["name"], ["Got eyes on it.", "That one? Say less.", "Taking it down!"][randi() % 3])
+		"search":
+			var st: Stash = o["node"]
+			var best: Node = null
+			var bd := INF
+			for c in crew:
+				if c.busy_task():
+					continue
+				var d: float = c.global_position.distance_to(st.global_position)
+				if d < bd:
+					bd = d; best = c
+			if best == null:
+				return
+			var who: String = best.info["name"]
+			best.do_task(st.global_position, 2.0, func():
+				if st.opened and not st.has_loot():
+					return
+				if not st.opened:
+					st.open()
+				var got := []
+				for g in st.grabs:
+					if is_instance_valid(g) and g.visible and g.kind != "note":
+						g.visible = false
+						g.remove_from_group("interact")
+						Game.add_item(g.kind, g.amt)
+						Game.stat("looted", 1)
+						got.append(Game.ITEM_NAMES.get(g.kind, g.kind))
+				var bb = get_tree().current_scene.get("banter")
+				if bb:
+					bb.say(who, ("Found " + ", ".join(got) + ".") if not got.is_empty() else "Nothing in here."))
+			if b:
+				b.say(who, ["I'll check it.", "Lemme look.", "On it."][randi() % 3])
 
 
 func _crew_order() -> void:
@@ -670,3 +915,41 @@ func _place(kind: String) -> void:
 		Game.toast.emit("Campfire built - new respawn point")
 
 
+
+
+## A loud noise right here: every idle zombie in range comes running.
+func loud(r: float, at := Vector3.INF) -> void:
+	if at == Vector3.INF:
+		at = global_position
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.get("ai") in ["idle", "search"] and e.global_position.distance_to(at) < r:
+			if e.has_method("hear"):
+				e.hear(at, 1.0)
+			else:
+				e.set_ai("chase")
+
+
+# ---- stealth takedown -----------------------------------------------------------------------
+var takedown_style := ""   # knife / heavy / hands: picks the viewmodel animation
+
+
+## Grab it from behind and finish it. Knife: hand on the head, blade in - fast and dead silent.
+## Bat / crowbar / machete: one hard hit to the back of the skull. Bare hands: shove it down and stomp (a bit loud).
+func takedown(z: Node3D) -> void:
+	var weapon := melee_id if holstered or melee_id == "knife" else ""
+	takedown_style = "knife" if weapon == "knife" else ("heavy" if weapon != "" else "hands")
+	var t: float = {"knife": 0.55, "heavy": 0.8, "hands": 1.2}[takedown_style]
+	if not begin_act("takedown", t, func():
+		if is_instance_valid(z) and not z.dead:
+			Sfx.play("splat", z.global_position, -6.0)
+			if takedown_style == "heavy":
+				Sfx.play(weapon, z.global_position, -8.0)
+			elif takedown_style == "hands":
+				Sfx.play("punch_heavy", z.global_position, -2.0)
+				loud(7.0, z.global_position)   # the stomp carries a bit
+			z.silent_kill(self)
+			Game.stat("takedowns", 1)):
+		return
+	z.set_ai("grabbed")
+	velocity = Vector3.ZERO
+	shake(0.15)

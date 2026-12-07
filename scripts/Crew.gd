@@ -40,6 +40,24 @@ var _tag: Label3D
 
 
 var _stuck_t := 0.0
+var focus_target: Node3D        # "take that one out" order
+var _task_pos := Vector3.INF
+var _task_t := 0.0
+var _task_cb: Callable
+var _task_go := 0.0
+
+
+## Walk over to `pos`, crouch and work on it for `secs` (hotwire, cut an alarm, search a car), then run `cb`.
+func do_task(pos: Vector3, secs: float, cb: Callable) -> void:
+	_task_pos = pos
+	_task_t = secs
+	_task_cb = cb
+	_task_go = 0.0
+	target = null
+
+
+func busy_task() -> bool:
+	return _task_pos != Vector3.INF
 
 
 func _ready() -> void:
@@ -192,6 +210,22 @@ func _physics_process(delta: float) -> void:
 				_swing_kind = "cross" if _swing_kind == "jab" else "jab"
 				if info["role"] == "tank":
 					_swing_kind = "hook"
+		elif busy_task():
+			var dt2 := _task_pos - global_position
+			dt2.y = 0
+			_task_go += delta
+			if dt2.length() > 0.8 and _task_go < 12.0:
+				want = dt2.normalized()
+				speed = clampf(dt2.length() * 2.0, 2.5, 7.0)
+				_face(dt2, delta)
+			else:
+				_task_t -= delta
+				if _task_t <= 0.0:
+					var cb := _task_cb
+					_task_pos = Vector3.INF
+					_task_cb = Callable()
+					if cb.is_valid():
+						cb.call()
 		else:
 			var goal: Vector3 = hold_pos
 			if not Game.crew_hold:
@@ -241,7 +275,9 @@ func _physics_process(delta: float) -> void:
 				_cd = float(info["cd"]) * randf_range(0.85, 1.2)
 		else:
 			var flat := Vector2(velocity.x, velocity.z).length()
-			if target and info["role"] == "zapper" and flat < 0.5 and rig.has_anim("aim"):
+			if busy_task() and flat < 0.5 and rig.has_anim("search"):
+				rig._play("search")                           # crouched, working on it
+			elif target and info["role"] == "zapper" and flat < 0.5 and rig.has_anim("aim"):
 				rig._play("aim")                              # in range: rifle up, waiting for the next shot
 			else:
 				rig.pose_locomotion(_t, clampf(flat / 6.5, 0.0, 1.0), target != null, false)
@@ -263,6 +299,9 @@ const IDLE_SAY := {
 
 
 func _idle_bits(delta: float, flat: float) -> void:
+	if busy_task():
+		_idle_t = 0.0
+		return
 	if target == null and flat < 0.3 and Game.horde_idle_ok():
 		_idle_t += delta
 	else:
@@ -287,6 +326,13 @@ func _face(d: Vector3, delta: float) -> void:
 
 
 func _choose_target() -> void:
+	if busy_task():
+		target = null
+		return
+	if focus_target and is_instance_valid(focus_target) and not focus_target.dead:
+		target = focus_target
+		return
+	focus_target = null
 	if target and is_instance_valid(target) and not target.dead \
 			and target.global_position.distance_to(player.global_position) < 16.0 and Sight.sees(self, target):
 		return

@@ -23,6 +23,7 @@ var quest := -3           # -3 get home, -2 find Bella, -1 get to camp, 0 talk t
 var kills := 0
 var banter: Node
 var daynight: Node
+var weather: Node
 var horde: Node
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
@@ -97,6 +98,9 @@ func _ready() -> void:
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
+	weather = load("res://scripts/Weather.gd").new()
+	weather.env = env; weather.sun = sun
+	add_child(weather)
 	daynight.f = 0.3     # early afternoon: school let out after 5th period
 	horde = load("res://scripts/Horde.gd").new()
 	horde.world = self; horde.dn = daynight
@@ -591,6 +595,7 @@ func _camp_fence() -> void:
 
 func _camp() -> void:
 	var y := height_at(0, 0)
+	_rain_barrel(Vector3(5.5, 0, -3.5))
 	var fire := Campfire.new()
 	add_child(fire)
 	fire.position = Vector3(0, y, 0)
@@ -700,24 +705,8 @@ func _road() -> void:
 		var z := _road_z(x) + randf_range(-3.5, 3.5)
 		if Vector2(x, z).distance_to(ARENAS[1]["pos"]) < 18.0:
 			continue
-		var y := height_at(x, z)
-		var car := StaticBody3D.new()
-		car.collision_layer = 1
-		car.position = Vector3(x, y, z)
-		car.rotation = Vector3(randf_range(-0.05, 0.05), randf() * TAU, randf_range(-0.08, 0.08))
-		var col: Color = cars[randi() % cars.size()]
-		_car_box(car, Vector3(2.0, 0.8, 4.2), Vector3(0, 0.65, 0), col)
-		_car_box(car, Vector3(1.8, 0.65, 2.2), Vector3(0, 1.35, 0.2), col.darkened(0.2))
-		_car_box(car, Vector3(1.82, 0.45, 2.0), Vector3(0, 1.38, 0.2), Color("10141c"))
-		CarParts.wheels(car, 1.35, 0.95)
-		for s in [-1.0, 1.0]:
-			_car_box(car, Vector3(0.3, 0.12, 0.05), Vector3(0.6 * s, 0.75, -2.11), Color("ffe6a0"), 1.5 if randf() < 0.4 else 0.0)
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new(); bs.size = Vector3(2.0, 1.8, 4.2)
-		cs.shape = bs; cs.position.y = 0.9
-		car.add_child(cs)
-		add_child(car)
-		Loot.place(self, car.global_position + car.global_basis.x * 1.3 + Vector3(0, 0.1, 0), "car")
+		var car := _wreck(Vector2(x, z), randf() * TAU, cars[randi() % cars.size()], randf_range(-0.06, 0.06))
+		car.rotation.x = randf_range(-0.04, 0.04)
 	var sign := Label3D.new()
 	sign.text = "HWY 9"
 	sign.font_size = 64; sign.outline_size = 12
@@ -792,8 +781,62 @@ func _spawn_at(kind: String, p: Vector2) -> Enemy3D:
 	return e
 
 
+var _env_t := 0.0
+var barrel_water := 2.0
+var _barrel_lbl: Label3D
+
+
+## A blue rain barrel at camp: it fills up when it rains. Water for everyone.
+func _rain_barrel(at: Vector3) -> void:
+	at.y = height_at(at.x, at.z)
+	var b := MeshInstance3D.new()
+	var cm := CylinderMesh.new(); cm.top_radius = 0.42; cm.bottom_radius = 0.42; cm.height = 1.0
+	b.mesh = cm
+	var m := StandardMaterial3D.new(); m.albedo_color = Color("2a5a9a"); m.roughness = 0.5
+	b.material_override = m
+	b.position = at + Vector3(0, 0.5, 0)
+	add_child(b)
+	var u := Usable.new()
+	u.position = at + Vector3(0, 0.8, 0)
+	u.text = "E  Fill a water bottle"
+	u.on_use = func():
+		if barrel_water >= 1.0:
+			barrel_water -= 1.0
+			Game.add_item("water", 1)
+			Sfx.ui("pickup", -6.0)
+		else:
+			Game.toast.emit("The rain barrel's dry. Wait for rain.")
+	add_child(u)
+	_barrel_lbl = Label3D.new()
+	_barrel_lbl.font_size = 32; _barrel_lbl.outline_size = 8; _barrel_lbl.pixel_size = 0.008
+	_barrel_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_barrel_lbl.position = at + Vector3(0, 1.4, 0)
+	add_child(_barrel_lbl)
+
+
 func _process(delta: float) -> void:
 	_story_tick()
+	_env_t -= delta
+	if _env_t <= 0.0 and player:
+		_env_t = 0.3
+		Game.night = 1.0 if daynight.is_night() else (0.5 if daynight.f >= daynight.DUSK else 0.0)
+		var p := player.global_position
+		var inside := false
+		for h in get_tree().get_nodes_in_group("houses"):
+			var lp: Vector3 = h.to_local(p)
+			if absf(lp.x) < h.W * 0.5 and absf(lp.z) < h.D * 0.5 and lp.y < 3.0:
+				inside = true
+				break
+		Game.indoors = inside
+		var warm := false
+		for c in get_tree().get_nodes_in_group("campfires"):
+			if c.global_position.distance_to(p) < 6.0:
+				warm = true
+				break
+		Game.near_fire = warm or Vector2(p.x, p.z).length() < 12.0   # the camp's big fire
+		barrel_water = minf(barrel_water + Game.raining * 0.3 / 12.0, 6.0)   # ~1 bottle every 12 s of hard rain
+		if _barrel_lbl:
+			_barrel_lbl.text = "RAIN BARREL  %d" % int(barrel_water)
 	for rn in _runners.duplicate():
 		rn[2] -= delta
 		var rg: Node3D = rn[0]
@@ -873,20 +916,15 @@ func _shop(title: String, band: Color, x: float, south: bool) -> House:
 	return h
 
 
-func _wreck(at: Vector2, rot: float, col: Color, tilt := 0.0) -> StaticBody3D:
-	var car := StaticBody3D.new()
-	car.collision_layer = 1
+func _wreck(at: Vector2, rot: float, col: Color, tilt := 0.0, safe := false) -> Car3D:
+	var car := Car3D.new()
+	car.col = col
+	if safe:
+		car.alarm_chance = 0.0
+		car.zombie_chance = 0.0
 	car.position = Vector3(at.x, height_at(at.x, at.y), at.y)
 	car.rotation = Vector3(0, rot, tilt)
 	add_child(car)
-	_car_box(car, Vector3(2.0, 0.8, 4.2), Vector3(0, 0.65, 0), col)
-	_car_box(car, Vector3(1.8, 0.65, 2.2), Vector3(0, 1.35, 0.2), col.darkened(0.2))
-	_car_box(car, Vector3(1.82, 0.45, 2.0), Vector3(0, 1.38, 0.2), Color("10141c"))
-	CarParts.wheels(car, 1.35, 0.95)
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new(); bs.size = Vector3(2.0, 1.8, 4.2)
-	cs.shape = bs; cs.position.y = 0.9
-	car.add_child(cs)
 	return car
 
 
@@ -985,18 +1023,18 @@ func _downtown() -> void:
 	ms.position = Vector3(-36, y + 3.4, MAIN.y - 5.5)
 	add_child(ms)
 	# wrecks; the first one's hood is where the tutorial cans go
-	var first := _wreck(Vector2(-34, MAIN.y + 1.5), PI * 0.5, Color("2a4a6a"))
-	can_spot = first.to_global(Vector3(0, 1.12, -1.5))
+	var first := _wreck(Vector2(-34, MAIN.y + 1.5), PI * 0.5, Color("2a4a6a"), 0.0, true)
+	can_spot = first.to_global(Vector3(0, 0.97, -1.5))
 	can_side = first.global_basis.x
 	_wreck(Vector2(-8, MAIN.y - 2), 0.9, Color("8a8a90"), 0.05)
 	_wreck(Vector2(28, MAIN.y + 2.5), -0.4, Color("6a2030"))
 	_wreck(Vector2(46, MAIN.y - 1), 1.9, Color("3a3a40"), -0.06)
-	var tyler_car := _wreck(Vector2(14, MAIN.y), 0.15, Color("8a6a20"))
+	var tyler_car := _wreck(Vector2(14, MAIN.y), 0.15, Color("8a6a20"), 0.0, true)
 	# survivors: inside the bakery and the pharmacy (zombies at the door), behind the mart counter, on a car
 	_survivor("rosa", bakery.to_global(Vector3(0.6, 0.15, -1.3)))
 	_survivor("okafor", pharm.to_global(Vector3(-0.6, 0.15, -1.3)))
 	_survivor("dev", mart.to_global(Vector3(2.6, 0.15, 0.1)))
-	_survivor("tyler", tyler_car.to_global(Vector3(0, 0, 0)), 1.85)
+	_survivor("tyler", tyler_car.to_global(Vector3(0, 0, 0.2)), 1.66)
 	var ins: Vector3 = mart.to_global(Vector3(-1.0, 0, 0.6))
 	var inside: Enemy3D = _spawn_at("walker", Vector2(ins.x, ins.z))
 	inside.global_position.y = mart.global_position.y + 0.5
@@ -1074,6 +1112,7 @@ func _arrive_camp() -> void:
 
 func zombie_killed(_z: Node) -> void:
 	kills += 1
+	Game.stat("kills", 1)
 	if banter:
 		banter.on_kill()
 

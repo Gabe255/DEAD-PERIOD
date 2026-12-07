@@ -21,7 +21,17 @@ const STATS := {
 	"walker": {"hp": 55.0, "speed": [1.5, 2.2], "dmg": 12.0, "h": 1.85, "r": 0.4, "poise": 0.0, "w": 1.0},
 	"runner": {"hp": 38.0, "speed": [3.3, 3.8], "dmg": 9.0, "h": 1.8, "r": 0.38, "poise": 0.0, "w": 0.9},
 	"tank": {"hp": 260.0, "speed": [1.4, 1.6], "dmg": 28.0, "h": 2.6, "r": 0.6, "poise": 60.0, "w": 3.0},
+	"screamer": {"hp": 40.0, "speed": [1.7, 2.1], "dmg": 8.0, "h": 1.75, "r": 0.36, "poise": 0.0, "w": 0.85},
+	"riot": {"hp": 90.0, "speed": [1.4, 1.8], "dmg": 14.0, "h": 1.9, "r": 0.42, "poise": 20.0, "w": 1.3},
+	"worker": {"hp": 75.0, "speed": [1.5, 2.0], "dmg": 13.0, "h": 1.88, "r": 0.42, "poise": 0.0, "w": 1.15},
+	"crawler": {"hp": 40.0, "speed": [0.8, 1.1], "dmg": 8.0, "h": 0.7, "r": 0.4, "poise": 0.0, "w": 0.9},
 }
+const SPRITE := {"crawler": "walker"}
+var crawling := false
+var _leg_dmg := 0.0
+var _hat := true          # worker: the hard hat eats the first headshot
+var _screamed := false
+var variety := true       # plain "walker" spawns sometimes come out as another type
 
 
 func _init() -> void:
@@ -30,6 +40,9 @@ func _init() -> void:
 
 
 func setup(k: String) -> Zombie3D:
+	if k == "walker" and variety:
+		var r := randf()
+		k = "worker" if r < 0.12 else ("riot" if r < 0.2 else ("screamer" if r < 0.27 else ("crawler" if r < 0.33 else "walker")))
 	kind = k
 	var st: Dictionary = STATS[k]
 	max_hp = st["hp"]
@@ -48,15 +61,140 @@ func setup(k: String) -> Zombie3D:
 
 
 func _build() -> void:
-	use_sprite("z_" + kind)
+	use_sprite("z_" + SPRITE.get(kind, kind))
+	if kind == "crawler":
+		_start_crawl()
+	add_to_group("interact")
 	_groan_t = randf_range(1.0, 6.0)
 
 
 var _los_t := 0.0
+var alert := 0.0            # 0..1: how sure it is something's there. 1 = it's coming for you
+var _heard := Vector3.ZERO
+var _lost_t := 0.0
+var _mark: Label3D
+var _mark_t := 0.0
+
+
+## Sight + hearing. Crouching, the dark and the rain all make you harder to notice.
+func _notice(delta: float, dist: float, keen: float) -> void:
+	alert = maxf(alert - delta * 0.12, 0.0)
+	if not player_alive():
+		return
+	var p := player as Player
+	var crouch: bool = p != null and p.crouched
+	if dist < (1.2 if crouch else 2.5):
+		_alarmed()   # bumped right into you
+		return
+	if dist < aggro_range * (1.0 - 0.45 * Game.fog):
+		_los_t -= delta
+		if _los_t <= 0.0:
+			_los_t = 0.3
+			var front := facing_vec().dot((player.global_position - global_position).normalized()) > -0.2
+			if Sight.sees(self, player) and (front or dist < 6.0):
+				var k := (1.25 - dist / aggro_range) * 1.4 * keen
+				k *= 0.35 if crouch else 1.0
+				k *= 1.0 - 0.45 * Game.night
+				k *= 1.0 - 0.3 * Game.raining
+				k *= 1.0 - 0.5 * Game.fog
+				k *= [0.7, 1.0, 1.3][Game.difficulty]
+				alert += k * 0.3
+				_heard = player.global_position
+	if p and p.noise > dist:
+		alert += delta * (p.noise - dist) * 0.12
+		_heard = player.global_position
+		if ai == "idle" and alert > 0.25:
+			set_ai("search")
+	if alert >= 1.0:
+		_alarmed()
+
+
+func _alarmed() -> void:
+	alert = 1.0
+	set_ai("chase")
+
+
+## Something loud over there (a gunshot, an alarm).
+func hear(at: Vector3, amt: float) -> void:
+	if ai in ["idle", "search"]:
+		alert += amt
+		_heard = at
+		if alert >= 1.0:
+			_alarmed()
+		else:
+			set_ai("search")
+
+
+func set_ai(s: String) -> void:
+	if s == "chase" and kind == "screamer" and not _screamed and not dead and ai in ["idle", "search"]:
+		_screamed = true
+		_mark_t = 1.6
+		alert = 1.0
+		super.set_ai("scream")
+		Sfx.play("scream", global_position, 6.0)
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e != self and e.global_position.distance_to(global_position) < 45.0 and e.has_method("hear"):
+				e.hear(global_position, 1.0)
+		var b = get_tree().current_scene.get("banter")
+		if b:
+			b.say("Jordan", ["WHAT WAS THAT?!", "Bro she just called the whole town!", "Oh no. Oh no no no."][randi() % 3])
+		return
+	if s == "chase" and ai in ["idle", "search"] and not dead:
+		_mark_t = 1.2
+		alert = 1.0
+		_lost_t = 0.0
+	super.set_ai(s)
+
+
+# ---- silent takedowns -----------------------------------------------------------------------
+func prompt() -> String:
+	if dead or kind == "tank" or not ai in ["idle", "search"] or player == null:
+		return ""
+	var to_p := player.global_position - global_position; to_p.y = 0
+	var behind := facing_vec().dot(to_p.normalized()) < -0.2
+	if to_p.length() < 1.9 and (behind or ((player as Player).crouched and alert < 0.5)):
+		return "E  Silent takedown"
+	return ""
+
+
+func interact(p: Node) -> void:
+	if prompt() != "" and p.has_method("takedown"):
+		p.takedown(self)
+
+
+func silent_kill(by: Node) -> void:
+	hp = 1.0
+	take_hit(5.0, Vector3.ZERO, by)
+
+
+func _update_mark(delta: float) -> void:
+	_mark_t -= delta
+	var show := (_mark_t > 0.0) or (alert > 0.15 and ai in ["idle", "search"])
+	if not show:
+		if _mark:
+			_mark.visible = false
+		return
+	if _mark == null:
+		_mark = Label3D.new()
+		_mark.font_size = 72; _mark.outline_size = 14; _mark.pixel_size = 0.008
+		_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_mark.no_depth_test = true
+		_mark.position.y = height + 0.75
+		add_child(_mark)
+	_mark.visible = true
+	if _mark_t > 0.0:
+		_mark.text = "!"
+		_mark.modulate = Color("ff3a2a")
+		_mark.outline_modulate = Color("300000")
+	else:
+		_mark.text = "?"
+		_mark.modulate = Color("ffe040").lerp(Color("ff8020"), alert)
+		_mark.outline_modulate = Color("302000")
 
 
 func _think(delta: float) -> void:
 	_animate()
+	_update_mark(delta)
 	var dist := flat_dist()
 	_cd -= delta
 	_groan_t -= delta
@@ -73,19 +211,40 @@ func _think(delta: float) -> void:
 			move_dir(_wander, 0.7, 6.0, delta)
 			if _wander != Vector3.ZERO:
 				_yaw = lerp_angle(_yaw, atan2(-_wander.x, -_wander.z), delta * 3.0)
-			if dist < aggro_range and player_alive():
-				_los_t -= delta
-				if dist < 2.5:
-					set_ai("chase")   # bumped right into you
-				elif _los_t <= 0.0:
-					_los_t = 0.3
-					if Sight.sees(self, player):
-						set_ai("chase")
+			_notice(delta, dist, 1.0)
+		"search":   # heard something: shuffle over to it and look around
+			var d2 := _heard - global_position; d2.y = 0
+			if d2.length() > 1.2 and _state_t < 9.0:
+				move_dir(d2.normalized(), _speed * 0.65, 8.0, delta)
+				_yaw = lerp_angle(_yaw, atan2(-d2.x, -d2.z), delta * 4.0)
+			else:
+				move_dir(Vector3.ZERO, 0, 8.0, delta)
+				_yaw += sin(_state_t * 1.3) * delta * 1.5
+				if _state_t > 12.0:
+					set_ai("idle")
+			_notice(delta, dist, 1.6)
+		"grabbed":
+			move_dir(Vector3.ZERO, 0, 30.0, delta)
+		"scream":   # stops, throws its head back and calls every zombie around
+			move_dir(Vector3.ZERO, 0, 20.0, delta)
+			face_player(delta, 4.0)
+			if _state_t >= 1.5:
+				set_ai("chase")
 		"chase":
 			face_player(delta, 6.0)
 			var me := Vector2(global_position.x, global_position.z)
+			_lost_t += delta
+			_los_t -= delta
+			if _los_t <= 0.0:
+				_los_t = 0.5
+				if Sight.sees(self, player):
+					_lost_t = 0.0
+					_heard = player.global_position
 			if not player_alive() or dist > aggro_range * 2.0:
 				set_ai("idle")
+			elif _lost_t > 5.0 and not horde:   # lost you: go look where it saw you last
+				alert = 0.6
+				set_ai("search")
 			elif _player_safe():
 				# stop at the fence line; walk back out if already inside
 				if me.distance_to(CAMP) < SAFE_R + 3.0:
@@ -93,7 +252,7 @@ func _think(delta: float) -> void:
 					move_dir(Vector3(out.x, 0, out.y), _speed * 0.8, 10.0, delta)
 				else:
 					move_dir(Vector3.ZERO, 0, 10.0, delta)
-			elif dist < (1.7 if kind != "tank" else 2.3) and _cd <= 0.0 and not Game.busy:
+			elif dist < (1.7 if kind != "tank" else 2.3) * (0.8 if crawling else 1.0) and _cd <= 0.0 and not Game.busy:
 				set_ai("windup")
 				if randf() < 0.6:
 					Sfx.play("snarl", global_position, -6.0 if kind != "tank" else 0.0)
@@ -125,6 +284,13 @@ func _think(delta: float) -> void:
 func _animate() -> void:
 	if rig == null:
 		return
+	if crawling:
+		var spd0 := Vector2(velocity.x, velocity.z).length()
+		rig._play("crawl", 0.4 + spd0 * 0.8 if ai != "windup" else 2.0)
+		return
+	if ai == "scream":
+		rig._play("scream")
+		return
 	match ai:
 		"windup":
 			rig.pose_attack("attack", 0.15 + 0.35 * _state_t / (0.45 if kind != "tank" else 0.75))
@@ -147,11 +313,41 @@ func _player_safe() -> bool:
 
 func take_hit(damage: float, knock: Vector3, from: Node = null) -> void:
 	_head_hit = from != null and from.get("crit_hit") == true
+	if from and not dead:
+		var to_from: Vector3 = (from as Node3D).global_position - global_position
+		var behind := facing_vec().dot(to_from.normalized()) < -0.3
+		if kind == "riot" and not _head_hit and not behind and not crawling and ai != "grabbed":
+			damage *= 0.3   # body armor
+			Fx.burst(get_parent(), global_position + Vector3(0, 1.2, 0), Color("c8c8c8"), 5, 2.5)
+			Sfx.play("dryfire", global_position, -4.0)
+		if kind == "worker" and _head_hit and _hat:
+			_hat = false
+			damage *= 0.3   # the hard hat takes it and goes flying
+			_head_hit = false
+			Fx.burst(get_parent(), global_position + Vector3(0, height, 0), Color("f0c818"), 10, 4.0)
+			Sfx.play("dryfire", global_position, 0.0)
+		var lh: float = float(from.get("leg_hit")) if from.get("leg_hit") != null else 0.0
+		if lh > 0.0 and kind != "tank" and not crawling:
+			_leg_dmg += lh
+			if _leg_dmg >= max_hp * 0.4 and hp - damage > 0.0:
+				_start_crawl()
 	super.take_hit(damage, knock, from)
 
 
+## Legs shot out (or a crawler from the start): down on the ground, dragging itself at you. Slow, but low and easy to miss.
+func _start_crawl() -> void:
+	crawling = true
+	height = 0.7
+	_speed = minf(_speed, randf_range(0.8, 1.1))
+	if has_node("Hurtbox"):
+		$Hurtbox.scale = Vector3(1, 0.38, 1)
+	if _mark:
+		_mark.position.y = height + 0.75
+	stagger_time = 0.15
+
+
 func _on_staggered() -> void:
-	if rig:
+	if rig and not crawling:
 		rig.pose_hurt()
 
 
@@ -167,7 +363,9 @@ func _die() -> void:
 	died.emit(self)
 	if rig:
 		rig.flash(Color(1, 1, 1), 0.0)
-		if _head_hit and rig.has_anim("death_hs"):
+		if crawling and rig.has_anim("crawl_death"):
+			rig._play("crawl_death")
+		elif _head_hit and rig.has_anim("death_hs"):
 			rig._play("death_hs")
 			Fx.burst(get_parent(), global_position + Vector3(0, height * 0.9, 0), Color("8a1a14"), 22, 4.5)
 			Sfx.play("splat", global_position, 0.0)

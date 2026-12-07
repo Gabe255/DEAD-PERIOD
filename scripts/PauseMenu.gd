@@ -99,7 +99,7 @@ func _build() -> void:
 		_box.add_child(quit)
 	_title("Difficulty", 22)
 	var diff := OptionButton.new()
-	for d in ["Easy - zombies hit softer, more loot", "Normal", "Hard - zombies hit harder, less loot"]:
+	for d in ["Easy - zombies hit softer, more loot", "Normal", "Hard - harder hits, less loot, body warmth matters"]:
 		diff.add_item(d)
 	diff.selected = Game.difficulty
 	diff.item_selected.connect(func(i): Game.difficulty = i; Game.save_settings())
@@ -117,6 +117,49 @@ func _build() -> void:
 	_title("Sound", 22)
 	_row("Music", _slider("music", 0.0, 1.0))
 	_row("Effects", _slider("sfx", 0.0, 1.0))
+	_prog = VBoxContainer.new()
+	_prog.add_theme_constant_override("separation", 4)
+	_box.add_child(_prog)
+
+
+var _prog: VBoxContainer
+
+
+## Achievements + found notes, rebuilt each time the menu opens (they're saved between runs).
+func _refresh_progress() -> void:
+	for c in _prog.get_children():
+		c.queue_free()
+	var t := Label.new()
+	t.text = "Achievements  %d / %d" % [Game.unlocked.size(), Game.ACH.size()]
+	t.add_theme_font_size_override("font_size", 22)
+	t.add_theme_color_override("font_color", Color("ffd8a0"))
+	_prog.add_child(t)
+	for id in Game.ACH:
+		var a: Array = Game.ACH[id]
+		var got := Game.unlocked.has(id)
+		var l := Label.new()
+		var have := int(Game.stats.get(a[2], 0))
+		l.text = ("[x] " if got else "[  ] ") + a[0] + "  -  " + a[1] + ("" if got else "  (%d / %d)" % [mini(have, int(a[3])), int(a[3])])
+		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_color_override("font_color", Color("a8f0b0") if got else Color("b0b0b0"))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_prog.add_child(l)
+	var n := Label.new()
+	n.text = "Notes found  %d / %d" % [Game.notes_found.size(), Notes.ALL.size()]
+	n.add_theme_font_size_override("font_size", 22)
+	n.add_theme_color_override("font_color", Color("ffd8a0"))
+	_prog.add_child(n)
+	for i in Notes.ALL.size():
+		var l2 := Label.new()
+		if Game.notes_found.has(i):
+			l2.text = Notes.ALL[i][0] + ":  \"" + Notes.ALL[i][1] + "\""
+			l2.add_theme_color_override("font_color", Color("e8e0c8"))
+		else:
+			l2.text = "???  (keep searching cars and houses)"
+			l2.add_theme_color_override("font_color", Color("707070"))
+		l2.add_theme_font_size_override("font_size", 16)
+		l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_prog.add_child(l2)
 
 
 func _input(e: InputEvent) -> void:
@@ -131,6 +174,7 @@ func _input(e: InputEvent) -> void:
 
 
 func open() -> void:
+	_refresh_progress()
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

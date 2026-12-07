@@ -42,7 +42,7 @@ var _muzzle := Vector2.ZERO
 func _ready() -> void:
 	layer = 5
 	add_to_group("vm")
-	for k in ["pistol", "shotgun", "ar", "lhand_grip", "lhand_pump", "lhand_mag", "lhand_palm", "lhand_fist", "bat", "machete", "crowbar"]:
+	for k in ["pistol", "shotgun", "ar", "lhand_grip", "lhand_pump", "lhand_mag", "lhand_palm", "lhand_fist", "bat", "machete", "crowbar", "knife"]:
 		_tex[k] = load("res://assets/sprites/vm_%s.png" % k)
 	lh_rect = _layer()
 	gun_rect = _layer()
@@ -199,9 +199,24 @@ func _process(delta: float) -> void:
 	# shove: gun swings out of the way, open left hand pushes into the middle
 	_shove = move_toward(_shove, 0.0, delta * (2.2 if _melee_id != "" else 3.2))
 	var sp := sin(_shove * PI)
-	melee_rect.visible = _shove > 0.0 and _melee_id != "" and player.state == 0
+	if player.holstered:
+		_melee_id = player.melee_id
+	var holster_rest: bool = player.holstered and _shove <= 0.0 and player.act == ""
+	melee_rect.visible = (_shove > 0.0 or holster_rest) and _melee_id != "" and player.state == 0
 	var fist_jab := -1.0
-	if melee_rect.visible:
+	var fists_up := false
+	if holster_rest and _melee_id != "":
+		# weapon held low at the right, bobbing with your steps
+		var mt0: Texture2D = _tex[_melee_id]
+		melee_rect.texture = mt0
+		melee_rect.size = mt0.get_size() * S * 1.35
+		melee_rect.pivot_offset = Vector2(62, 118) * S * 1.35
+		var bobv: Vector2 = Vector2(sin(_t * 7.0) * 4.0, absf(cos(_t * 7.0)) * 6.0) * player.speed01 * 2.0
+		melee_rect.position = origin + (Vector2(236, 200) + bobv) * S - melee_rect.pivot_offset
+		melee_rect.rotation = 0.35
+	elif holster_rest:
+		fists_up = true
+	elif melee_rect.visible:
 		# gun drops away, the weapon swings from upper right across to the lower left
 		off += Vector2(30.0, 70.0) * sp
 		var sw: float = 1.0 - _shove                       # 0 -> 1 through the swing
@@ -236,6 +251,11 @@ func _process(delta: float) -> void:
 	env2 = env2 * env2 * (3.0 - 2.0 * env2)
 	var lh_abs := Vector2.INF       # left hand placed on the screen directly (virtual px), not on the gun
 	var rh_abs := Vector2.INF
+	if fists_up:   # holstered, nothing in hand: both fists up, guard bobbing
+		var bb: Vector2 = Vector2(0, absf(sin(_t * 7.0)) * 8.0) * player.speed01 * 2.0
+		lh_tex = "lhand_fist"
+		lh_abs = Vector2(104, 214) + bb
+		rh_abs = Vector2(222, 214) + bb
 	match act:
 		"eat":
 			off += Vector2(24.0, 80.0) * env2
@@ -253,6 +273,27 @@ func _process(delta: float) -> void:
 			var kk := sin(clampf(ap / 0.9, 0.0, 1.0) * PI)
 			off += Vector2(-26.0, 46.0) * kk
 			_held = {"kind": "boot", "s": kk}
+		"takedown":
+			var style: String = player.takedown_style
+			off += Vector2(30.0, 150.0) * env2
+			lh_tex = "lhand_palm"
+			var grabk := clampf(ap / 0.3, 0.0, 1.0)
+			lh_abs = Vector2(110, 250).lerp(Vector2(150, 120), grabk) + Vector2(sin(ap * 40.0) * 3.0 * (1.0 - ap), 0)   # hand clamps on the head
+			var hit := clampf((ap - 0.35) / 0.25, 0.0, 1.0)
+			if style == "knife":
+				_held = {"kind": "stab", "s": hit}
+			elif style == "heavy":
+				_held = {"kind": "club", "s": hit, "id": player.melee_id}
+			else:
+				lh_tex = "lhand_fist" if ap > 0.4 else "lhand_palm"
+				_held = {"kind": "stomp", "s": sin(clampf((ap - 0.45) / 0.5, 0.0, 1.0) * PI)}
+		"grab":   # reach out, close the hand on it, pull it back
+			var r := sin(clampf(ap, 0.0, 1.0) * PI)
+			off += Vector2(30.0, 120.0) * env2
+			lh_tex = "lhand_palm"
+			lh_abs = Vector2(120, 250).lerp(Vector2(166, 112), r)
+			if ap > 0.5:
+				_held = {"kind": player.grab_item, "s": 0.8}
 		"vault":
 			off += Vector2(0.0, 110.0) * env2
 			lh_tex = "lhand_palm"
@@ -284,7 +325,7 @@ func _process(delta: float) -> void:
 		_held["o"] = origin
 	rh_rect.visible = rh_abs != Vector2.INF and player.state == 0
 	if rh_rect.visible:
-		rh_rect.texture = _tex["lhand_palm"]
+		rh_rect.texture = _tex["lhand_fist" if fists_up else "lhand_palm"]
 		rh_rect.size = rh_rect.texture.get_size() * S
 		rh_rect.pivot_offset = LH_CENTER * S
 		rh_rect.position = origin + rh_abs * S - LH_CENTER * S
@@ -293,7 +334,7 @@ func _process(delta: float) -> void:
 	lh_rect.rotation = (rot if lh_abs == Vector2.INF else 0.0) if fist_jab < 0.0 else lerpf(0.35, 1.05, fist_jab)
 	lh_rect.visible = player.state == 0
 	_muzzle = gpos + gun_rect.pivot_offset + ((L["tip"] - L["grip"]) * k * S).rotated(rot)
-	gun_rect.visible = player.state == 0
+	gun_rect.visible = player.state == 0 and not player.holstered
 	var g2: Dictionary = player.GUNS[player.gun]
 	_ammo.text = "%s   %d / %d" % [g2["name"], player.mag[player.gun], Game.count(g2["ammo"])]
 	# phones: the FIRE button lives bottom-right, so the ammo count moves up above the button cluster
@@ -303,9 +344,11 @@ func _process(delta: float) -> void:
 	_ammo.offset_right = -36.0
 	if player.reload_t > 0.0:
 		_ammo.text = "%s   reloading..." % g2["name"]
-	var key := {"kb": "R", "pad": "Square", "touch": "RELOAD"}.get(Game.input_mode, "R") as String
+	if player.holstered:
+		_ammo.text = ("%s   %d" % [player.MELEE[player.melee_id]["name"], player.melee_uses]) if player.melee_id != "" else "Fists"
+	var key := {"kb": "R", "pad": "R1", "touch": "RELOAD"}.get(Game.input_mode, "R") as String
 	var left: int = player.mag[player.gun]
-	if player.reload_t > 0.0 or player.state != 0:
+	if player.reload_t > 0.0 or player.state != 0 or player.holstered:
 		_hint.text = ""
 	elif left == 0 and Game.count(g2["ammo"]) <= 0:
 		_hint.text = "Out of ammo - search boxes, or swap guns"
@@ -377,6 +420,16 @@ func _paint_held() -> void:
 		"berries":
 			for i in 5:
 				_draw.draw_circle(at + Vector2(-6 + (i % 3) * 6, -10 - (i / 3) * 6) * S * 0.6, 3.2 * S * sc, Color("5a2a8a"))
+		"water":
+			var sz := Vector2(10, 26) * S * sc
+			var p := at + Vector2(-sz.x * 0.5, -sz.y - 4.0 * S)
+			_draw.draw_rect(Rect2(p, sz), Color(0.55, 0.78, 0.95, 0.9))
+			_draw.draw_rect(Rect2(p + Vector2(sz.x * 0.25, -4.0 * S), Vector2(sz.x * 0.5, 4.0 * S)), Color("2a5ab0"))
+		"ammo", "shells", "rifle", "scrap", "part", "battery", "fiber", "bandage", "note":
+			var c: Color = {"ammo": Color("e8c060"), "shells": Color("c83a2a"), "rifle": Color("6a8a3a"), "scrap": Color("9aa0aa"),
+				"part": Color("2a8a4a"), "battery": Color("2a2a2e"), "fiber": Color("8a6ab0"), "bandage": Color("f4f0e8"), "note": Color("f4f0dc")}[_held["kind"]]
+			var sz := Vector2(18, 12) * S * sc
+			_draw.draw_rect(Rect2(at + Vector2(-sz.x * 0.5, -sz.y - 4.0 * S), sz), c)
 		"cooked":
 			_draw.draw_rect(Rect2(at + Vector2(-9, -16) * S, Vector2(18, 10) * S * sc), Color("8a4a22"))
 			_draw.draw_rect(Rect2(at + Vector2(-3, -20) * S, Vector2(4, 6) * S), Color("f0e8d8"))
@@ -388,6 +441,24 @@ func _paint_held() -> void:
 			for i in 4:
 				var x := fposmod(Time.get_ticks_msec() * 0.06 + i * 14.0, 56.0)
 				_draw.draw_line(a + Vector2(x, -4) * S, a + Vector2(x + 6, 4) * S, Color(0.8, 0.78, 0.74, sc), 1.5 * S)
+		"stab":   # the knife comes in from the right and drives up under the hand
+			var o: Vector2 = _held["o"]
+			var tip: Vector2 = o + Vector2(260, 230).lerp(Vector2(168, 128), sc) * S
+			_draw.draw_line(tip + Vector2(40, 60) * S, tip, Color("2a2a2e"), 10.0 * S)
+			_draw.draw_line(tip, tip + Vector2(-14, -24) * S, Color("c0c4cc"), 6.0 * S)
+			_draw.draw_rect(Rect2(tip + Vector2(30, 48) * S, Vector2(30, 24) * S), Color("7a4a2a"))
+		"club":   # bat / crowbar / machete chops down onto the back of the head
+			var o2: Vector2 = _held["o"]
+			var a0: Vector2 = o2 + Vector2(250, 60).lerp(Vector2(170, 140), sc) * S
+			var c: Color = {"bat": Color("b88a50"), "crowbar": Color("8a1e1a"), "machete": Color("9aa0aa")}.get(_held.get("id", ""), Color("8a8a8a"))
+			_draw.draw_line(a0 + Vector2(60, 90) * S, a0, c, 14.0 * S)
+			if sc > 0.95:
+				_draw.draw_circle(a0, 18.0 * S, Color(0.6, 0.05, 0.05, 0.5))
+		"stomp":   # boot comes down out of the bottom of the screen
+			var o3: Vector2 = _held["o"]
+			var foot: Vector2 = o3 + Vector2(160, 300).lerp(Vector2(160, 200), sc) * S
+			_draw.draw_rect(Rect2(foot + Vector2(-26, -40) * S, Vector2(52, 60) * S), Color("2a3a5a"))
+			_draw.draw_rect(Rect2(foot + Vector2(-30, 14) * S, Vector2(60, 18) * S), Color("3a2a1a"))
 		"boot":   # leg comes up from the bottom of the screen and stomps forward
 			var o: Vector2 = _held["o"]
 			var foot: Vector2 = o + Vector2(172, 250).lerp(Vector2(166, 132), sc) * S

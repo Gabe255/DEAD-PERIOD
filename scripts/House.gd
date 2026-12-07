@@ -20,6 +20,7 @@ var dx := 0.0          # front door offset along x
 
 
 func _ready() -> void:
+	add_to_group("houses")
 	if store:
 		W = 7.0; D = 5.0
 	if home:   # Elijah's house: same size and layout as the opening (HomeSet)
@@ -76,9 +77,7 @@ func _ready() -> void:
 		var l := OmniLight3D.new(); l.position = Vector3(0, 2.6, 0); l.light_color = Color("ffe8c8")
 		l.light_energy = 0.7; l.omni_range = 9.0; inside.add_child(l)
 	else:
-		_piece(body, Vector3(2.2, 0.8, 0.9), Vector3(-2.4, 0.45, -2.6), Color("6a4a6a"))   # couch
-		_piece(body, Vector3(1.2, 0.8, 0.7), Vector3(2.6, 0.45, -2.8), Color("7a5a3a"))    # dresser
-		_piece(body, Vector3(1.4, 0.75, 0.9), Vector3(1.0, 0.4, 0.2), Color("8a6a46"))     # table
+		_interior(body)
 
 
 func _gable_roof() -> void:
@@ -111,17 +110,17 @@ func _make_door(dw: float, hz: float) -> void:
 
 func stock() -> void:
 	# called after the house is placed in the world
-	var spots := [Vector3(-2.4, 0.2, -1.6), Vector3(2.6, 0.2, -1.8), Vector3(-2.6, 0.2, 1.8), Vector3(1.0, 0.2, 1.4)]
+	var spots := [Vector3(-1.6, 0.2, -1.6), Vector3(1.2, 0.2, -1.8), Vector3(0.6, 0.2, 2.4), Vector3(-1.0, 0.2, 0.8)]
 	if store:
 		spots = [Vector3(-2.9, 0.2, 1.4), Vector3(-0.8, 0.2, -1.6), Vector3(1.6, 0.2, -1.6), Vector3(2.6, 0.2, -1.2)]
 	spots.shuffle()
-	var n := 1 + randi() % 2 + (1 if randf() < 0.35 * Game.loot_mult() else 0)
+	var n := (randi() % 2 + (1 if randf() < 0.3 * Game.loot_mult() else 0)) if not home else 0
 	if store:
 		n = 3
 	for i in n:
 		Loot.place(get_parent(), to_global(spots[i]), "box")
 	if randf() < 0.45:
-		var m: String = ["bat", "bat", "crowbar", "machete"][randi() % 4]
+		var m: String = ["bat", "bat", "crowbar", "machete", "knife", "knife"][randi() % 6]
 		Loot.place(get_parent(), to_global(spots[n % spots.size()]), "melee:" + m)
 	if not store and not home and randf() < [0.2, 0.35, 0.55][Game.difficulty]:
 		var z = Zombie3D.new().setup("walker")
@@ -187,3 +186,131 @@ func _piece(parent: Node, size: Vector3, pos: Vector3, c: Color, tex := "") -> M
 	else:
 		add_child(mi)
 	return mi
+
+
+# ---- inside: a bedroom (back left), a kitchen (back right), a living room up front ----------
+const WALLPAPER := [Color("c8b898"), Color("a8b8a0"), Color("b8a8b8"), Color("d0c0a0"), Color("a0b0c0")]
+const FABRIC := [Color("6a4a6a"), Color("3a5a7a"), Color("7a3a3a"), Color("4a6a4a"), Color("8a7a5a")]
+
+
+func _f(size: Vector3, pos: Vector3, c: Color, solid: StaticBody3D = null, tex := "") -> MeshInstance3D:
+	return _piece(solid, size, pos + Vector3(0, 0.15, 0), c, tex) if solid else _piece(null, size, pos + Vector3(0, 0.15, 0), c, tex)
+
+
+## A drawer / cabinet / fridge door that opens (Stash) with things inside to grab.
+func _stash(label: String, mover: Node3D, mode: String, amount: float, at: Vector3, spots: Array, n: int, snd := "drawer", kinds: Array = []) -> Stash:
+	var st := Stash.new()
+	st.label = label; st.mover = mover; st.mode = mode; st.amount = amount; st.sound = snd
+	st.position = at + Vector3(0, 0.15, 0)
+	add_child(st)
+	st.fill(self, spots.map(func(v): return v + Vector3(0, 0.15, 0)), n, kinds)
+	for g in st.grabs:
+		if g.kind == "note":
+			g.note_id = Notes.next_house_note()
+	return st
+
+
+func _interior(body: StaticBody3D) -> void:
+	var paper: Color = WALLPAPER[randi() % WALLPAPER.size()]
+	var fab: Color = FABRIC[randi() % FABRIC.size()]
+	var wood := Color("6a4a30").lerp(Color("8a6a46"), randf())
+	var hx := W * 0.5; var hz := D * 0.5
+	# painted inside walls (so it's a home, not a shed)
+	for w in [[Vector3(0.02, WALL_H - 0.2, D - 0.5), Vector3(-hx + 0.12, 1.4, 0)], [Vector3(0.02, WALL_H - 0.2, D - 0.5), Vector3(hx - 0.12, 1.4, 0)],
+			[Vector3(W - 0.5, WALL_H - 0.2, 0.02), Vector3(0, 1.4, -hz + 0.12)]]:
+		_f(w[0], w[1], paper)
+	# the bedroom wall, with a doorway at the front end
+	_f(Vector3(0.12, WALL_H - 0.15, 2.4), Vector3(-0.6, (WALL_H - 0.15) * 0.5, -hz + 1.3), paper.darkened(0.08), body)
+	# ---- bedroom
+	var bed_c: Color = FABRIC[randi() % FABRIC.size()]
+	_f(Vector3(1.4, 0.4, 2.0), Vector3(-2.9, 0.2, -2.3), wood, body)                  # bed frame
+	_f(Vector3(1.35, 0.14, 1.9), Vector3(-2.9, 0.47, -2.25), bed_c)                    # blanket
+	_f(Vector3(0.9, 0.14, 0.4), Vector3(-2.9, 0.6, -3.05), Color("e8e8f0"))             # pillow
+	_f(Vector3(1.4, 0.9, 0.08), Vector3(-2.9, 0.45, -3.3), wood.darkened(0.2))          # headboard
+	# nightstand with a drawer
+	_f(Vector3(0.5, 0.55, 0.45), Vector3(-1.6, 0.27, -3.0), wood, body)
+	var nd := Node3D.new(); nd.position = Vector3(-1.6, 0.55, -2.76); add_child(nd)
+	_piece(nd, Vector3(0.44, 0.16, 0.42), Vector3(0, 0, -0.2), wood.lightened(0.1))
+	_stash("nightstand", nd, "slide", 0.32, Vector3(-1.6, 0.45, -2.5), [Vector3(-1.6, 0.5, -2.75)], 1, "drawer",
+		[["note", 1]] if randf() < 0.3 else [])
+	_f(Vector3(0.14, 0.24, 0.14), Vector3(-1.6, 0.67, -3.05), Color("ffe0a0"))          # lamp
+	# dresser with two drawers
+	_f(Vector3(1.1, 0.9, 0.5), Vector3(-3.4, 0.45, 0.0), wood, body)
+	for i in 2:
+		var dd := Node3D.new(); dd.position = Vector3(-3.13, 0.28 + i * 0.36, 0.0); dd.rotation.y = PI * 0.5; add_child(dd)
+		_piece(dd, Vector3(1.0, 0.28, 0.46), Vector3(0, 0.15, -0.23), wood.lightened(0.08))
+		_stash("dresser drawer", dd, "slide", 0.35, Vector3(-2.75, 0.4 + i * 0.36, 0.0), [Vector3(-3.4, 0.35 + i * 0.36, 0.1)], 1 if randf() < 0.75 else 0)
+	_f(Vector3(1.6, 0.02, 1.2), Vector3(-2.6, 0.01, -1.0), bed_c.darkened(0.3))         # rug
+	_poster_box(Vector3(-2.9, 1.9, -hz + 0.15), Vector2(0.7, 0.9), 0.0)
+	# ---- kitchen
+	var cab := Color("e0d8c8") if randf() < 0.5 else Color("7a8a6a")
+	_f(Vector3(3.2, 0.9, 0.6), Vector3(1.9, 0.45, -hz + 0.45), cab, body)               # counter
+	_f(Vector3(3.2, 0.05, 0.62), Vector3(1.9, 0.92, -hz + 0.45), Color("3a3a40"))      # countertop
+	_f(Vector3(0.6, 0.05, 0.45), Vector3(1.4, 0.95, -hz + 0.45), Color("a0a8b0"))       # sink
+	_f(Vector3(0.6, 0.04, 0.5), Vector3(2.6, 0.95, -hz + 0.45), Color("1a1a1a"))        # stove
+	for i in 2:   # cabinet doors under the counter
+		var cd := Node3D.new(); cd.position = Vector3(0.6 + i * 0.9, 0.5, -hz + 0.76); add_child(cd)
+		_piece(cd, Vector3(0.8, 0.7, 0.04), Vector3(0.4, 0, 0), cab.darkened(0.08))
+		_stash("cabinet", cd, "swing", -1.5, Vector3(1.0 + i * 0.9, 0.5, -hz + 1.1), [Vector3(1.0 + i * 0.9, 0.2, -hz + 0.45)], 1 if randf() < 0.7 else 0)
+	_f(Vector3(3.2, 0.7, 0.35), Vector3(1.9, 2.1, -hz + 0.3), cab)                      # wall cabinets
+	# fridge: door swings open, water and food inside
+	_f(Vector3(0.85, 1.85, 0.75), Vector3(hx - 0.6, 0.92, -1.4), Color("dcdcdc"), body)
+	var fd := Node3D.new(); fd.position = Vector3(hx - 1.04, 0.15, -1.0); add_child(fd)
+	_piece(fd, Vector3(0.04, 1.8, 0.8), Vector3(0, 0.92, -0.4), Color("e8e8e8"))
+	_piece(fd, Vector3(0.05, 0.5, 0.05), Vector3(-0.04, 1.1, -0.7), Color("a0a0a8"))
+	_stash("fridge", fd, "swing", 1.6, Vector3(hx - 1.3, 1.0, -1.4), [Vector3(hx - 0.6, 1.25, -1.4), Vector3(hx - 0.6, 0.8, -1.5), Vector3(hx - 0.6, 0.35, -1.3)],
+		randi() % 3, "fridge", [["water", 1]] if randf() < 0.6 else [])
+	_f(Vector3(0.02, 0.4, 0.3), Vector3(hx - 1.03, 1.3, -1.5), Color("fff8c0"))         # something on the fridge
+	# ---- living room
+	var couch_x := -hx + 0.6
+	_f(Vector3(0.9, 0.45, 2.2), Vector3(couch_x, 0.22, 1.8), fab, body)                # couch
+	_f(Vector3(0.25, 0.5, 2.2), Vector3(couch_x - 0.33, 0.65, 1.8), fab.darkened(0.15))
+	for cz in [0.75, 2.85]:
+		_f(Vector3(0.9, 0.55, 0.22), Vector3(couch_x, 0.38, cz), fab.darkened(0.1))
+	_f(Vector3(0.6, 0.35, 1.0), Vector3(-2.4, 0.18, 1.8), wood, body)                  # coffee table
+	_f(Vector3(0.35, 0.5, 1.6), Vector3(-0.3, 0.25, 1.8), Color("3a3028"), body)        # TV stand
+	_f(Vector3(0.08, 0.7, 1.2), Vector3(-0.3, 0.85, 1.8), Color("101014"))              # TV
+	_f(Vector3(0.6, 1.8, 0.3), Vector3(hx - 0.3, 0.9, 1.6), wood, body)                 # bookshelf
+	for i in 6:
+		_f(Vector3(0.12, 0.28, 0.22), Vector3(hx - 0.34, 0.45 + (i % 3) * 0.55, 1.4 + (i / 3) * 0.3),
+			[Color("a03030"), Color("3050a0"), Color("d0a030"), Color("308050")][i % 4])
+	_f(Vector3(1.0, 0.05, 0.8), Vector3(2.1, 0.75, 0.6), wood.lightened(0.1))          # dining table
+	_f(Vector3(0.1, 0.72, 0.1), Vector3(2.1, 0.36, 0.6), wood)
+	var chair := _f(Vector3(0.42, 0.45, 0.42), Vector3(2.1, 0.22, 1.3), wood, body)
+	if randf() < 0.5:
+		chair.rotation = Vector3(0, 0.6, 1.4)   # knocked over
+		chair.position.y = 0.36
+	# signs of what happened: a blood smear, papers, a dropped bag
+	if randf() < 0.6:
+		_f(Vector3(0.9, 0.01, 0.5), Vector3(randf_range(-1.5, 1.5), 0.005, randf_range(0.3, 2.5)), Color(0.35, 0.03, 0.03))
+	for i in randi() % 4:
+		_f(Vector3(0.22, 0.005, 0.3), Vector3(randf_range(-2.5, 2.5), 0.01, randf_range(-1.0, 2.8)), Color("e8e4d8"))
+	# a story note left out on the table, sometimes
+	if randf() < 0.35:
+		var g := Grab.make(self, Vector3(2.0, 0.93, 0.5), "note", 1)
+		g.note_id = Notes.next_house_note()
+		g.enabled = true
+	# a loose floorboard with the good stuff: no prompt until Bella sniffs it out
+	if randf() < 0.4:
+		var fb := Node3D.new(); fb.position = Vector3(0.6, 0.16, -0.4); add_child(fb)
+		_piece(fb, Vector3(0.9, 0.03, 0.25), Vector3(0, 0, 0), Color("8a6a4a").darkened(0.12))
+		var hs := _stash("loose floorboard", fb, "lift", -1.2, Vector3(0.6, 0.1, -0.4), [Vector3(0.45, 0.02, -0.4), Vector3(0.75, 0.02, -0.4)], 2, "creak",
+			[[["rifle", 12], ["shells", 4], ["bandage", 2], ["ammo", 14]][randi() % 4], [["bandage", 1], ["water", 1], ["fruit", 2]][randi() % 3]])
+		hs.hidden = true
+		hs.goodies = true
+		for gg in hs.grabs:
+			gg.position.y -= 0.05
+	var l := OmniLight3D.new(); l.position = Vector3(0, 2.6, 0); l.light_color = Color("ffe0b8")
+	l.light_energy = 0.55; l.omni_range = 7.5; add_child(l)
+
+
+func _poster_box(pos: Vector3, sz: Vector2, rot: float) -> void:
+	var names := ["octave", "port_ashford", "lake_merrin", "greywater", "hawks", "space_raiders", "homecoming"]
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new(); qm.size = sz
+	q.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/posters/%s.png" % names[randi() % names.size()])
+	q.material_override = m
+	q.position = pos + Vector3(0, 0.15, 0); q.rotation.y = rot
+	add_child(q)

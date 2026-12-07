@@ -3,8 +3,10 @@ extends CanvasLayer
 ## lock-on reticle, controls, and the click-to-play mouse capture.
 
 var player: Player
-const HINT_KB := "WASD move · Mouse aim · LMB shoot · RMB aim down sights · R reload · Tab swap gun · Shift sprint · Space jump\nV punch / chop trees & junk · E talk / craft at fire · Q eat · F bandage · G Mina hold/follow · C Bella sic 'em · B spikes · H campfire"
-const HINT_PAD := "L-stick move · R-stick aim · R2 shoot · L2 aim · Square reload · Triangle swap · L3 sprint · Cross jump · R3 punch\nCircle talk / craft · D-pad: up eat, down bandage, left Mina hold/follow, right spikes · R1 Bella · Share campfire"
+const HINT_KB := "WASD move · Mouse aim · LMB shoot · RMB aim · R reload · Tab swap / holster · Shift sprint · Space jump · X crouch · T quick turn
+V melee · E use / grab / talk · Q eat & drink · hold F bandage · G crew (hold = point orders) · C Bella · B spikes · H campfire"
+const HINT_PAD := "L-stick move · R-stick aim · R2 shoot · L2 aim · R1 reload · L1 swap / holster · hold L3 sprint · Cross jump · Circle crouch · Square melee · R3 quick turn
+Triangle use / grab / talk · D-pad: up eat & drink, hold down bandage, left crew (hold = point orders), right Bella · Create spikes · Touchpad campfire"
 const HINT_TOUCH := "Left thumb: move (all the way = jog, RUN = sprint) · drag right side to aim, even while holding FIRE · PUNCH knocks zombies back"
 var _bars: Control
 var _toast: Label
@@ -133,7 +135,7 @@ func _process(delta: float) -> void:
 	if player and player.focus and not Game.busy and player.visible:
 		pt = player.focus.prompt()
 		if Game.input_mode == "pad":
-			pt = pt.replace("E  ", "Y  ")
+			pt = pt.replace("E  ", "Triangle  ")
 		elif Game.input_mode == "touch":
 			pt = pt.replace("E  ", "USE  ")
 	_prompt.text = pt
@@ -211,6 +213,30 @@ func _draw_hud() -> void:
 	_bars.draw_rect(Rect2(x - 3, y + 44, w * 0.5 + 6, 14), Color(0.05, 0.0, 0.1, 0.8))
 	var hc := Color("e0a040") if Game.hunger > 25.0 else Color("ff5a3c").lerp(Color("e0a040"), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))
 	_bars.draw_rect(Rect2(x, y + 47, w * 0.5 * Game.hunger / 100.0, 8), hc)
+	# thirst: a water drop + blue bar beside hunger
+	var tx := x + w * 0.5 + 30.0
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+	_bars.draw_circle(Vector2(tx - 12, y + 53), 5.0, Color("5ab0ff"))
+	_bars.draw_colored_polygon(PackedVector2Array([Vector2(tx - 16.5, y + 51), Vector2(tx - 7.5, y + 51), Vector2(tx - 12, y + 43)]), Color("5ab0ff"))
+	_bars.draw_rect(Rect2(tx - 3, y + 44, w * 0.32 + 6, 14), Color(0.05, 0.0, 0.1, 0.8))
+	var tc := Color("5ab0ff") if Game.thirst > 25.0 else Color("ff5a3c").lerp(Color("5ab0ff"), pulse)
+	_bars.draw_rect(Rect2(tx, y + 47, w * 0.32 * Game.thirst / 100.0, 8), tc)
+	# warmth (Hard only): a little flame + bar that goes icy blue as you freeze
+	if Game.difficulty >= 2:
+		var wx := tx + w * 0.32 + 30.0
+		_bars.draw_colored_polygon(PackedVector2Array([Vector2(wx - 16, y + 57), Vector2(wx - 8, y + 57), Vector2(wx - 12, y + 43)]), Color("ffa040"))
+		_bars.draw_rect(Rect2(wx - 3, y + 44, w * 0.25 + 6, 14), Color(0.05, 0.0, 0.1, 0.8))
+		var wc := Color("a0d8ff").lerp(Color("ffa040"), Game.warmth / 100.0)
+		if Game.warmth < 25.0:
+			wc = wc.lerp(Color.WHITE, pulse * 0.5)
+		_bars.draw_rect(Rect2(wx, y + 47, w * 0.25 * Game.warmth / 100.0, 8), wc)
+	# bleeding: blood drops next to the health bar
+	if Game.bleeding > 0.0:
+		var bx := x + w + 16.0
+		for i in 3:
+			var dy := fmod(Time.get_ticks_msec() * 0.03 + i * 7.0, 20.0)
+			_bars.draw_circle(Vector2(bx + i * 9.0, y + 4 + dy), 3.5, Color(0.85, 0.05, 0.08, 1.0 - dy / 20.0))
+		_bars.draw_string(ThemeDB.fallback_font, Vector2(bx + 30, y + 16), "BLEEDING", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.25, 0.25, 0.6 + 0.4 * pulse))
 	# lock-on reticle
 	if player and player.lock_target and is_instance_valid(player.lock_target):
 		var cam := _bars.get_viewport().get_camera_3d()
@@ -253,7 +279,7 @@ func dialogue(lines: Array, done: Callable) -> void:
 
 
 func _cont() -> String:
-	return {"kb": "[E]  next", "pad": "[Y]  next", "touch": "tap USE"}[Game.input_mode]
+	return {"kb": "[E]  next", "pad": "[Triangle]  next", "touch": "tap USE"}[Game.input_mode]
 
 
 func _next_line() -> void:

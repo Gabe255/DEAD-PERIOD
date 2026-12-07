@@ -152,6 +152,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("bella"):
 		_sic()
+	if _sniffing(delta):
+		return
 	if target and (not is_instance_valid(target) or target.dead):
 		target = null
 	if target == null:
@@ -274,3 +276,72 @@ func _sic() -> void:
 		Game.toast.emit("Bella - get 'em!")
 	else:
 		Sfx.play("bark", global_position, 2.0)
+
+
+# ---- sniffing out loot ----------------------------------------------------------------------
+var _sniff_goal: Stash
+var _sniff_scan := 3.0
+var _sniff_t := 0.0
+
+
+func _sniffing(delta: float) -> bool:
+	if target:
+		_sniff_goal = null
+		return false
+	if _sniff_goal == null:
+		_sniff_scan -= delta
+		if _sniff_scan > 0.0:
+			return false
+		_sniff_scan = 4.0
+		var best: Stash = null
+		var bd := 15.0
+		for st in get_tree().get_nodes_in_group("stash"):
+			if st.opened or st.sniffed or not (st.hidden or st.goodies) or not st.has_loot():
+				continue
+			var d: float = st.global_position.distance_to(global_position)
+			if st.hidden:
+				d -= 4.0   # hidden stuff is her specialty
+			if d < bd and player.global_position.distance_to(st.global_position) < 16.0:
+				bd = d; best = st
+		if best == null:
+			return false
+		_sniff_goal = best
+		_sniff_t = 0.0
+		Sfx.play("sniff", global_position, -4.0)
+	var to := _sniff_goal.global_position - global_position; to.y = 0
+	if to.length() > 0.7 and _sniff_t < 0.01:
+		var d := to.normalized()
+		_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), 1.0 - exp(-10.0 * delta))
+		velocity.x = d.x * 5.0; velocity.z = d.z * 5.0
+		if is_on_wall() and is_on_floor():
+			velocity.y = 5.0
+		_spr._play("run")
+		_stuck_t += delta if Vector2(velocity.x, velocity.z).length() < 0.5 else 0.0
+		if _stuck_t > 4.0:
+			_stuck_t = 0.0
+			_sniff_goal.sniffed = true
+			_sniff_goal = null
+	else:
+		velocity.x = 0.0; velocity.z = 0.0
+		_sniff_t += delta
+		if _sniff_t < 2.4:   # nose down, snuffling
+			_spr._play("sniff")
+			_spr.position.y = -absf(sin(_t * 7.0)) * 0.04
+			_tail.rotation.y = sin(_t * 18.0) * 0.7
+			if fmod(_sniff_t, 0.8) < delta:
+				Sfx.play("sniff", global_position, -6.0)
+		else:
+			_spr.position.y = 0.0
+			_spr._play("bark")
+			Sfx.play("bark", global_position, 0.0)
+			_sniff_goal.reveal()
+			Game.stat("sniffed", 1)
+			Game.toast.emit("Bella found something!")
+			var b = get_tree().current_scene.get("banter")
+			if b and randf() < 0.6:
+				b.say("Elijah", ["Good girl! What you got?", "Bella, you genius.", "That's my girl. Let's see."][randi() % 3])
+			_sniff_goal = null
+	move_and_slide()
+	_vis.rotation.y = _yaw
+	_spr.rotation.y = _yaw
+	return true

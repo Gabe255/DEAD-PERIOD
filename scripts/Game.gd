@@ -10,6 +10,15 @@ var stamina := 100.0
 var max_stamina := 100.0
 var inventory := {}
 var hunger := 100.0
+var thirst := 100.0
+var warmth := 100.0       # Hard only: rain and night chill you, fires and houses warm you
+var bleeding := 0.0       # HP lost per second until you bandage it
+var indoors := false      # set by houses / camp each frame
+var near_fire := false
+var wet := 0.0            # 0..1, out in the rain
+var raining := 0.0        # 0..1, set by the weather
+var fog := 0.0            # 0..1, set by the weather
+var night := 0.0          # 0..1, set by the day/night cycle
 var weapon_level := 0
 var crew_hold := false
 var busy := false        # dialogue / crafting open
@@ -29,7 +38,7 @@ var _hitstop_until := 0
 
 const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "berries": "Berries", "wood": "Wood", "fiber": "Cloth",
 	"stone": "Stone", "meat": "Raw meat", "cooked": "Cooked meat", "bandage": "Bandage",
-	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part"}
+	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Car battery"}
 const WEAPONS := ["Pistol"]
 ## id -> [label, cost {item: n}, what it does]
 const RECIPES := {
@@ -44,6 +53,7 @@ const RECIPES := {
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	load_progress()
 	low_spec = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 	if low_spec:
 		input_mode = "touch"
@@ -74,16 +84,18 @@ func _bind_inputs() -> void:
 		"sprint": [["k", KEY_SHIFT], ["j", JOY_BUTTON_LEFT_STICK]],
 		"fire": [["m", MOUSE_BUTTON_LEFT], ["a", JOY_AXIS_TRIGGER_RIGHT, 1.0]],
 		"aim": [["m", MOUSE_BUTTON_RIGHT], ["a", JOY_AXIS_TRIGGER_LEFT, 1.0]],
-		"reload": [["k", KEY_R], ["j", JOY_BUTTON_X]],
-		"swap": [["k", KEY_TAB], ["k", KEY_1], ["j", JOY_BUTTON_Y]],
-		"melee": [["k", KEY_V], ["j", JOY_BUTTON_RIGHT_STICK]],
-		"bella": [["k", KEY_C], ["j", JOY_BUTTON_RIGHT_SHOULDER]],
-		"interact": [["k", KEY_E], ["j", JOY_BUTTON_B]],
+		"reload": [["k", KEY_R], ["j", JOY_BUTTON_RIGHT_SHOULDER]],
+		"swap": [["k", KEY_TAB], ["k", KEY_1], ["j", JOY_BUTTON_LEFT_SHOULDER]],
+		"melee": [["k", KEY_V], ["j", JOY_BUTTON_X]],
+		"quick_turn": [["k", KEY_T], ["j", JOY_BUTTON_RIGHT_STICK]],
+		"bella": [["k", KEY_C], ["j", JOY_BUTTON_DPAD_RIGHT]],
+		"interact": [["k", KEY_E], ["j", JOY_BUTTON_Y]],
 		"heal": [["k", KEY_Q], ["j", JOY_BUTTON_DPAD_UP]],
 		"bandage": [["k", KEY_F], ["j", JOY_BUTTON_DPAD_DOWN]],
 		"crew": [["k", KEY_G], ["j", JOY_BUTTON_DPAD_LEFT]],
-		"place_spikes": [["k", KEY_B], ["j", JOY_BUTTON_DPAD_RIGHT]],
-		"place_fire": [["k", KEY_H], ["j", JOY_BUTTON_BACK]],
+		"crouch": [["k", KEY_X], ["k", KEY_CTRL], ["j", JOY_BUTTON_B]],
+		"place_spikes": [["k", KEY_B], ["j", JOY_BUTTON_BACK]],
+		"place_fire": [["k", KEY_H], ["j", JOY_BUTTON_TOUCHPAD]],
 		"pause": [["k", KEY_ESCAPE], ["k", KEY_P], ["j", JOY_BUTTON_START]],
 		# kept so menus / dialogue that listen for them still work
 		"attack": [["m", MOUSE_BUTTON_LEFT], ["a", JOY_AXIS_TRIGGER_RIGHT, 1.0]],
@@ -116,6 +128,9 @@ func new_game() -> void:
 	hp = max_hp
 	stamina = max_stamina
 	hunger = 100.0
+	thirst = 100.0
+	warmth = 100.0
+	bleeding = 0.0
 	inventory = {}
 	weapon_level = 0
 	recruited = {}
@@ -280,6 +295,10 @@ func _process(delta: float) -> void:
 	if hunger <= 0.0 and hp > 1.0:
 		hp = maxf(hp - 0.8 * delta, 1.0)   # starving wears you down, never kills
 		stats_changed.emit()
+	var w := get_tree().current_scene
+	if calm or cutscene or busy or get_tree().paused or w == null or w.get("daynight") == null:
+		return
+	_survival(delta)
 	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
 		_hitstop_until = 0
 		Engine.time_scale = 1.0
@@ -289,3 +308,125 @@ func _process(delta: float) -> void:
 func hit_stop(seconds := 0.06) -> void:
 	Engine.time_scale = 0.05
 	_hitstop_until = maxi(_hitstop_until, Time.get_ticks_msec() + int(seconds * 1000.0))
+
+
+# ---- survival: thirst, bleeding, warmth (Hard) -----------------------------------------------
+var _warn_t := 0.0
+
+
+func _survival(delta: float) -> void:
+	_warn_t -= delta
+	thirst = maxf(thirst - delta * 100.0 / 420.0, 0.0)          # empty in ~7 minutes
+	if thirst <= 0.0 and hp > 1.0:
+		hp = maxf(hp - 1.0 * delta, 1.0)
+		stats_changed.emit()
+		_warn("You're dehydrated - drink some water (Q)")
+	if bleeding > 0.0:
+		hp -= bleeding * delta
+		bleeding = maxf(bleeding - delta * 0.05, 0.0)             # slowly clots on its own... very slowly
+		stats_changed.emit()
+		_warn("You're bleeding - bandage it (F)")
+		if hp <= 0.0:
+			hp = 0.0
+			bleeding = 0.0
+			var pl := get_tree().get_first_node_in_group("player") as Player
+			if pl and pl.state != Player.S.DEAD:
+				pl._die()
+	wet = clampf(wet + (raining * 0.08 if not indoors else -0.12) * delta, 0.0, 1.0)
+	if difficulty >= 2:
+		var cold := 0.35 * night + 1.1 * wet + 0.5 * raining
+		if indoors:
+			cold *= 0.2
+		var heat := 6.0 if near_fire else (1.2 if indoors else 0.0)
+		warmth = clampf(warmth - cold * delta * 1.2 + heat * delta, 0.0, 100.0)
+		if warmth <= 0.0 and hp > 1.0:
+			hp = maxf(hp - 1.2 * delta, 1.0)
+			stats_changed.emit()
+			_warn("You're freezing - get inside or find a fire")
+	else:
+		warmth = 100.0
+
+
+func _warn(t: String) -> void:
+	if _warn_t <= 0.0:
+		_warn_t = 12.0
+		toast.emit(t)
+
+
+## Big hits can open a wound. Hard makes it worse.
+func wound(dmg: float) -> void:
+	if dmg >= 9.0 and randf() < [0.25, 0.4, 0.55][difficulty]:
+		var was := bleeding
+		bleeding = minf(bleeding + dmg * 0.05, 2.2)
+		if was <= 0.0:
+			toast.emit("You're bleeding! Bandage it (F)")
+
+
+# ---- lifetime stats + achievements (saved between runs) ------------------------------------
+const PROGRESS_PATH := "user://progress.cfg"
+## id -> [title, description, stat, needed]
+const ACH := {
+	"first_car": ["Window Shopping", "Open your first car", "cars", 1],
+	"cars10": ["Car Lot", "Search 10 cars", "cars", 10],
+	"alarm": ["Wake The Neighborhood", "Set off a car alarm", "alarms", 1],
+	"alarms5": ["Not Again", "Set off 5 car alarms", "alarms", 5],
+	"driver": ["Wrong Seat", "Find a zombie still buckled in", "drivers", 1],
+	"hotwire": ["Hot Hands", "Hotwire a car with Mina", "hotwired", 1],
+	"looted50": ["Pack Rat", "Grab 50 things", "looted", 50],
+	"looted250": ["Hoarder", "Grab 250 things", "looted", 250],
+	"opened25": ["Nosy", "Open 25 drawers, doors and cabinets", "opened", 25],
+	"notes3": ["Reader", "Read 3 notes", "notes", 3],
+	"notes_all": ["Every Story", "Find every note in Hollowbrook", "notes", 14],
+	"sniff": ["Good Girl", "Bella sniffs out 5 hidden stashes", "sniffed", 5],
+	"storm": ["Rain Check", "Live through a thunderstorm", "storms", 1],
+	"orders": ["Squad Leader", "Give your crew 15 orders", "orders", 15],
+	"bandaged": ["Patched Up", "Stop bleeding 5 times", "bled", 5],
+	"kills100": ["Hundred Club", "Take down 100 zombies", "kills", 100],
+	"kills1000": ["Thousand Club", "Take down 1000 zombies", "kills", 1000],
+	"ghost": ["Ghost", "5 silent takedowns", "takedowns", 5],
+	"ghost50": ["Never Saw Me", "50 silent takedowns", "takedowns", 50],
+	"water": ["Hydrated", "Drink 20 bottles of water", "drank", 20],
+}
+var stats := {}
+var unlocked := {}
+var notes_found := {}
+signal achieved(id: String)
+
+
+func stat(k: String, n := 1) -> void:
+	stats[k] = int(stats.get(k, 0)) + n
+	for id in ACH:
+		var a: Array = ACH[id]
+		if a[2] == k and not unlocked.has(id) and int(stats[k]) >= int(a[3]):
+			unlocked[id] = Time.get_unix_time_from_system()
+			toast.emit("ACHIEVEMENT: %s  -  %s" % [a[0], a[1]])
+			achieved.emit(id)
+			Sfx.ui("ui_ok", -2.0)
+	_save_progress_soon()
+
+
+var _save_t := -1.0
+
+
+func _save_progress_soon() -> void:
+	if _save_t < 0.0:
+		_save_t = 3.0
+		get_tree().create_timer(3.0, true).timeout.connect(func():
+			_save_t = -1.0
+			save_progress())
+
+
+func save_progress() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("p", "stats", stats)
+	cf.set_value("p", "unlocked", unlocked)
+	cf.set_value("p", "notes", notes_found)
+	cf.save(PROGRESS_PATH)
+
+
+func load_progress() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(PROGRESS_PATH) == OK:
+		stats = cf.get_value("p", "stats", {})
+		unlocked = cf.get_value("p", "unlocked", {})
+		notes_found = cf.get_value("p", "notes", {})

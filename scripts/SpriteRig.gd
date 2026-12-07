@@ -14,10 +14,10 @@ const CHARS := {
 		"idle": 8, "guard_idle": 8, "walk": 10, "run": 14, "guard_run": 13, "jump": 12,
 		"hurt": 16, "death": 12, "jab": 0, "cross": 0, "hook": 0, "uppercut": 0, "low_kick": 0,
 		"air_kick": 0, "dash": 18, "block": 0, "pockets_out": 8}},
-	"jordan": {"strip": "people/jordan", "fw": 100, "h": 1.85, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12}},
-	"mina": {"strip": "people/mina", "fw": 100, "h": 1.62, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12}},
-	"anna": {"strip": "people/anna", "fw": 100, "h": 1.68, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12}},
-	"ray": {"strip": "people/ray", "fw": 100, "h": 1.82, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12}},
+	"jordan": {"strip": "people/jordan", "fw": 100, "h": 1.85, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12, "search": 6}},
+	"mina": {"strip": "people/mina", "fw": 100, "h": 1.62, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12, "search": 6}},
+	"anna": {"strip": "people/anna", "fw": 100, "h": 1.68, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12, "search": 6}},
+	"ray": {"strip": "people/ray", "fw": 100, "h": 1.82, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6, "jab": 10, "cross": 10, "hook": 10, "aim": 4, "shoot": 12, "search": 6}},
 	"student": {"strip": "people/student", "fw": 100, "h": 1.75, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
 	"rosa": {"strip": "people/rosa", "fw": 100, "h": 1.66, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
 	"dev": {"strip": "people/dev", "fw": 100, "h": 1.78, "front": true, "anims": {"idle": 5, "walk": 9, "talk": 7, "guard_idle": 3, "guard_run": 9, "wave": 6}},
@@ -33,9 +33,12 @@ const CHARS := {
 	"mite": {"single": "enemies/skitter_mite.png", "h": 0.62},
 	"spitter": {"single": "enemies/spitter.png", "h": 1.7},
 	"bella": {"strip": "people/bella", "fw": 64, "h": 0.78, "anims": {"idle": 4, "walk": 10, "run": 14, "bark": 8, "bite": 12, "hurt": 8, "lie": 2, "sit": 2, "sleep": 1, "sniff": 6}},
-	"z_walker": {"strip": "zombies/walker", "fw": 100, "h": 1.85, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
-	"z_runner": {"strip": "zombies/runner", "fw": 100, "h": 1.8, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
-	"z_tank": {"strip": "zombies/tank", "fw": 100, "h": 2.4, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10}},
+	"z_walker": {"strip": "zombies/walker", "fw": 100, "h": 1.85, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10, "crawl": 7, "crawl_death": 8}},
+	"z_runner": {"strip": "zombies/runner", "fw": 100, "h": 1.8, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10, "crawl": 7, "crawl_death": 8}},
+	"z_tank": {"strip": "zombies/tank", "fw": 100, "h": 2.4, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10, "crawl": 7, "crawl_death": 8}},
+	"z_screamer": {"strip": "zombies/screamer", "fw": 100, "h": 1.75, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10, "crawl": 7, "crawl_death": 8, "scream": 8}},
+	"z_riot": {"strip": "zombies/riot", "fw": 100, "h": 1.9, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10, "crawl": 7, "crawl_death": 8}},
+	"z_worker": {"strip": "zombies/worker", "fw": 100, "h": 1.88, "anims": {"idle": 5, "walk": 7, "run": 11, "attack": 0, "hurt": 10, "death": 10, "death_hs": 10, "crawl": 7, "crawl_death": 8}},
 }
 
 static var _cache := {}        # id -> [SpriteFrames, pixel_size, feet_y]
@@ -263,7 +266,7 @@ func _process(delta: float) -> void:
 		elif d < -0.15:
 			_right = false
 		spr.flip_h = not _right
-		if (id.begins_with("z_") or cfg.get("front", false)) and not _anim in ["jab", "cross", "hook", "aim", "shoot"]:
+		if (id.begins_with("z_") or cfg.get("front", false)) and not _anim in ["jab", "cross", "hook", "aim", "shoot", "search"]:
 			spr.flip_h = false    # zombies and the survivors are drawn facing you (except moves that point a way)
 		elif single and id in ["husk", "brute", "mite", "spitter"]:
 			spr.flip_h = _right   # enemy art is drawn facing left

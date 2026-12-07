@@ -32,7 +32,7 @@ func _ready() -> void:
 		rotation.y = randf() * TAU
 	elif kind.begins_with("melee:"):
 		var mid := kind.substr(6)
-		var c: Color = {"bat": Color("b88a50"), "machete": Color("8a8e96"), "crowbar": Color("8a1e1a")}.get(mid, Color.GRAY)
+		var c: Color = {"bat": Color("b88a50"), "machete": Color("8a8e96"), "crowbar": Color("8a1e1a"), "knife": Color("c0c4cc")}.get(mid, Color.GRAY)
 		_box(Vector3(0.08, 0.08, 0.95), Vector3(0, 0.55, 0), c)
 		_box(Vector3(0.1, 0.1, 0.25), Vector3(0, 0.55, 0.45), Color("2a2420"))
 		_label(Player.MELEE[mid]["name"].to_upper())
