@@ -2,6 +2,7 @@ extends Node
 ## Game: player stats, input bindings, hit-stop, toasts. Autoloaded as "Game".
 
 signal toast(text: String)
+signal card(data: Dictionary)   # a SideCard: big moments slide in from the right (see SideCard.gd)
 signal stats_changed
 
 var hp := 100.0
@@ -737,7 +738,7 @@ func stat(k: String, n := 1) -> void:
 		var a: Array = ACH[id]
 		if a[2] == k and not unlocked.has(id) and int(stats[k]) >= int(a[3]):
 			unlocked[id] = Time.get_unix_time_from_system()
-			toast.emit("ACHIEVEMENT: %s  -  %s" % [a[0], a[1]])
+			card.emit({"head": "Achievement unlocked", "title": a[0], "sub": a[1], "stars": -1, "accent": Color("ffc83a")})
 			achieved.emit(id)
 			Sfx.ui("ui_ok", -2.0)
 	_save_progress_soon()

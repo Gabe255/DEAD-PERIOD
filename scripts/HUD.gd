@@ -67,6 +67,7 @@ func _ready() -> void:
 	_crew_lbl.offset_left = -280.0; _crew_lbl.offset_right = -24.0
 	_crew_lbl.offset_top = 24.0; _crew_lbl.offset_bottom = 220.0
 	_crew_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(SideCard.new())
 	_map = Minimap.new()
 	_map.anchor_left = 1.0; _map.anchor_right = 1.0
 	add_child(_map)

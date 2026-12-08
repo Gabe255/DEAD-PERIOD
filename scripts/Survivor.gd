@@ -164,7 +164,9 @@ func _saved() -> void:
 	for k in info["give"]:
 		Game.inventory[k] = Game.count(k) + int(info["give"][k])
 	Game.saved.append(id)
-	Game.toast.emit("%s is heading for Ray's camp   (+%s)" % [info["name"], ", ".join(info["give"].keys().map(func(k): return "%d %s" % [info["give"][k], Game.ITEM_NAMES.get(k, k)]))])
+	var gifts: Array = info["give"].keys().map(func(k): return ["Got", "%d %s" % [info["give"][k], Game.ITEM_NAMES.get(k, k)]])
+	Game.card.emit({"head": "Survivor saved", "title": String(info["name"]).to_upper(), "sub": "Heading for Ray's camp.",
+		"stars": -1, "accent": Color("9ee860"), "rows": gifts + [["Saved so far", str(Game.saved.size())]]})
 	Sfx.play("clear", global_position, -6.0)
 	_exit_path()
 	if perch > 0.0:

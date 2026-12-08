@@ -143,12 +143,12 @@ func _build() -> void:
 	fps.selected = maxi(0, caps.find(int(Game.setting("fps", 60.0))))
 	fps.item_selected.connect(func(i): Game.settings["fps"] = float(caps[i]); Game.save_settings())
 	_row("FPS limit", fps)
-	var sh := _toggle("shadows_lo" if Game.low_spec else "shadows")
-	sh.button_pressed = Game.shadows_on()
-	sh.toggled.connect(func(on):
-		var sun = get_tree().current_scene.get("sun") if get_tree().current_scene else null
-		if sun: sun.shadow_enabled = on)
-	_row("Shadows" + ("  (can lag on phones)" if Game.low_spec else ""), sh)
+	var gq := OptionButton.new()
+	for t in ["Low - smoothest (phones)", "Medium", "High - best looking"]:
+		gq.add_item(t)
+	gq.selected = Game.gfx()
+	gq.item_selected.connect(func(i): Game.set_gfx(i))
+	_row("Graphics quality", gq)
 	_row("Minimap", _toggle("minimap"))
 	_title("Accessibility", 22)
 	_row("Camera shake", _slider("shake", 0.0, 1.0))
