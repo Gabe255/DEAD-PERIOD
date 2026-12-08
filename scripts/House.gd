@@ -168,16 +168,6 @@ func _details(hx: float, hz: float, wood: Color, fab: Color) -> void:
 	_f(Vector3(0.04, 0.015, 0.09), Vector3(-hx + 0.17, 2.05, 1.84), Color("1a1a1a"))
 	_f(Vector3(0.02, 0.42, 0.3), Vector3(hx - 0.14, 1.55, -0.1), Color("f4f0e8"))       # calendar
 	_f(Vector3(0.022, 0.14, 0.3), Vector3(hx - 0.14, 1.7, -0.1), Color("c84a3a"))
-	# a full bookshelf: rows of spines, different heights and colours
-	for shelf_y in [0.2, 0.75, 1.3]:
-		var z := 1.38
-		while z < 1.8:
-			var bw := randf_range(0.03, 0.06)
-			var bh := randf_range(0.2, 0.3)
-			if randf() < 0.85:
-				_f(Vector3(0.2, bh, bw), Vector3(hx - 0.36, shelf_y + bh * 0.5, z + bw * 0.5),
-					[Color("8a2a2a"), Color("2a4a7a"), Color("c8a040"), Color("2a6a4a"), Color("e8e0d0"), Color("4a2a5a"), Color("1a1a1a")][randi() % 7])
-			z += bw + 0.005
 	# ---- kitchen: stuff on the counter
 	var top := 0.945
 	var kz := -hz + 0.42
@@ -760,10 +750,22 @@ func _interior(body: StaticBody3D) -> void:
 	_f(Vector3(0.6, 0.35, 1.0), Vector3(-2.4, 0.18, 1.8), wood, body)                  # coffee table
 	_f(Vector3(0.35, 0.5, 1.6), Vector3(-0.3, 0.25, 1.8), Color("3a3028"), body)        # TV stand
 	_f(Vector3(0.08, 0.7, 1.2), Vector3(-0.3, 0.85, 1.8), Color("101014"))              # TV
-	_f(Vector3(0.6, 1.8, 0.3), Vector3(hx - 0.3, 0.9, 1.6), wood, body)                 # bookshelf
-	for i in 6:
-		_f(Vector3(0.12, 0.28, 0.22), Vector3(hx - 0.34, 0.45 + (i % 3) * 0.55, 1.4 + (i / 3) * 0.3),
-			[Color("a03030"), Color("3050a0"), Color("d0a030"), Color("308050")][i % 4])
+	# bookshelf: open front against the side wall, four shelves of books (floor is at y 0.15)
+	var bx := hx - 0.28
+	_f(Vector3(0.02, 1.8, 0.9), Vector3(hx - 0.13, 1.05, 1.6), wood.darkened(0.15))     # back
+	for sz in [1.165, 2.035]:
+		_f(Vector3(0.32, 1.8, 0.03), Vector3(bx, 0.9, sz), wood, body)                  # sides
+	_f(Vector3(0.34, 0.03, 0.93), Vector3(bx, 1.935, 1.6), wood)                       # top
+	for shelf_y in [0.17, 0.6, 1.03, 1.46]:
+		_f(Vector3(0.32, 0.025, 0.87), Vector3(bx, shelf_y, 1.6), wood)
+		var z := 1.19
+		while z < 1.98:
+			var bw := randf_range(0.03, 0.06)
+			var bh := randf_range(0.2, 0.33)
+			if randf() < 0.85:
+				_f(Vector3(0.22, bh, bw), Vector3(bx - 0.02, shelf_y + 0.012 + bh * 0.5, z + bw * 0.5),
+					[Color("8a2a2a"), Color("2a4a7a"), Color("c8a040"), Color("2a6a4a"), Color("e8e0d0"), Color("4a2a5a"), Color("1a1a1a")][randi() % 7])
+			z += bw + 0.005
 	_f(Vector3(1.0, 0.05, 0.8), Vector3(2.1, 0.75, 0.6), wood.lightened(0.1))          # dining table
 	_f(Vector3(0.1, 0.72, 0.1), Vector3(2.1, 0.36, 0.6), wood)
 	var chair := _f(Vector3(0.42, 0.45, 0.42), Vector3(2.1, 0.22, 1.3), wood, body)
@@ -788,7 +790,7 @@ func _interior(body: StaticBody3D) -> void:
 		Grab.make(self, Vector3(0.5 + i * 0.25, 1.09, -hz + 0.5), "bottle", 1).enabled = true
 	# a camp survivor's family photo, framed on the shelf
 	if owner_name != "":
-		var ph := Grab.make(self, Vector3(hx - 0.36, 1.955, 1.6), "photo", 1)   # standing on top of the bookshelf
+		var ph := Grab.make(self, Vector3(hx - 0.3, 1.952, 1.6), "photo", 1)   # standing on top of the bookshelf
 		ph.rotation = Vector3(0, 0, -0.12)     # facing into the room, leaning back on its stand
 		ph.enabled = true
 		ph.set_meta("owner", owner_name)
