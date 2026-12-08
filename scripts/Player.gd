@@ -860,6 +860,8 @@ func _find_focus() -> void:
 	var look := -cam.global_basis.z if cam else facing_vec()
 	var best := INF
 	for n in get_tree().get_nodes_in_group("interact"):
+		if n.is_queued_for_deletion() or not n.is_inside_tree():
+			continue
 		var at: Vector3 = n.focus_point() if n.has_method("focus_point") else n.global_position
 		var to: Vector3 = at - eye
 		var d := to.length()

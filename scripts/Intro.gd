@@ -476,6 +476,9 @@ func _build_ui() -> void:
 	_menu.add_child(tag)
 	var gap := Control.new(); gap.custom_minimum_size.y = 30
 	_menu.add_child(gap)
+	var b_cont: Button = null
+	if SaveGame.exists():
+		b_cont = _menu_button("CONTINUE", SaveGame.summary(), _continue)
 	var b_new := _menu_button("NEW GAME", "The whole story, from the last day of school", func(): _skip_story = false; _show_diff())
 	_menu_button("SKIP TO TOWN", "Straight to Main Street - no intro", func(): _skip_story = true; _show_diff())
 	_menu_button("SETTINGS", "Controls, sound, FPS limit, accessibility", func(): _settings.open())
@@ -489,7 +492,7 @@ func _build_ui() -> void:
 	_settings.in_game = false
 	_settings.visibility_changed.connect(func(): if not _settings.visible and _menu.visible: b_new.grab_focus())
 	add_child(_settings)
-	b_new.call_deferred("grab_focus")
+	(b_cont if b_cont else b_new).call_deferred("grab_focus")
 	(func(): if _menu.visible: Fade.stagger(_menu, 0.07, 0.35)).call_deferred()
 	_diffbox = _vbox(cc)
 	_diffbox.visible = false
@@ -572,6 +575,16 @@ func _show_diff() -> void:
 	Fade.stagger(_diffbox)
 	(_warn as ColorRect).color = Color(0.01, 0.01, 0.02, 0.72)   # dim the scene so the heads-up reads
 	_diff_first.grab_focus()
+
+
+## CONTINUE: straight back into town where the last checkpoint left off.
+func _continue() -> void:
+	if not SaveGame.load_into_game():
+		return
+	set_process(false)
+	Game.cutscene = false
+	Game.loading(true, "town")
+	get_tree().change_scene_to_file.call_deferred("res://scenes/Main.tscn")
 
 
 func _start(diff: int) -> void:

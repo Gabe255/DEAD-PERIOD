@@ -71,6 +71,32 @@ func _person(id: String, at: Vector3) -> Survivor:
 	return sv
 
 
+## CONTINUE: put the story world back the way it was at quest q.
+func restore(q: int) -> void:
+	if q >= 8:
+		for k in _kids:
+			if is_instance_valid(k):
+				k.queue_free()
+		_kids.clear()
+		to_camp("ava"); to_camp("ben")
+	if q >= 9:
+		_beat["block"] = true
+		if is_instance_valid(_badge):
+			_badge.queue_free()
+	elif q == 8 and _beat.has("block") and is_instance_valid(_badge):
+		_badge.enabled = true
+	if q >= 11:
+		for f in _family:
+			if is_instance_valid(f):
+				f.queue_free()
+		_family.clear()
+		to_camp("mom"); to_camp("dana")
+		if _ward_u:
+			_ward_u.enabled = false
+		if _ward_boards:
+			_ward_boards.position.y = -3.0
+
+
 ## Someone joins the camp: they show up by Ray's fire.
 func to_camp(id: String) -> void:
 	var a := randf() * TAU

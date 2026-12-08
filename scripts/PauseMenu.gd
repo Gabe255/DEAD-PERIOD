@@ -20,6 +20,15 @@ func _ready() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(560, 0)
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.035, 0.05, 0.04, 0.94)
+	ps.border_color = Color(0.62, 0.91, 0.38, 0.35)
+	ps.set_border_width_all(2)
+	ps.border_width_left = 6
+	ps.set_corner_radius_all(14)
+	ps.set_content_margin_all(22)
+	ps.shadow_color = Color(0, 0, 0, 0.5); ps.shadow_size = 18
+	_panel.add_theme_stylebox_override("panel", ps)
 	var holder := Control.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_holder = holder
@@ -64,11 +73,56 @@ func _ready() -> void:
 
 
 func _title(t: String, sz := 30) -> void:
+	if sz < 30:   # section header: a little gap and a thin rule above it
+		var gap := Control.new(); gap.custom_minimum_size.y = 6
+		_box.add_child(gap)
+		var rule := ColorRect.new(); rule.color = Color(0.62, 0.91, 0.38, 0.22); rule.custom_minimum_size.y = 2
+		_box.add_child(rule)
 	var l := Label.new()
-	l.text = t
-	l.add_theme_font_size_override("font_size", sz)
-	l.add_theme_color_override("font_color", Color("9ee860") if sz >= 30 else Color("c8e8a0"))
+	l.text = t.to_upper() if sz < 30 else t
+	l.add_theme_font_size_override("font_size", sz if sz >= 30 else 18)
+	l.add_theme_color_override("font_color", Color("9ee860") if sz >= 30 else Color("8fb87a"))
+	if sz >= 30:
+		l.add_theme_font_size_override("font_size", 40)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		l.add_theme_constant_override("outline_size", 6)
 	_box.add_child(l)
+
+
+## Big menu choice, same look as the title screen: a green bar and a nudge right when it's picked.
+func _big(text: String, cb: Callable, sz := 26) -> Button:
+	var bt := Button.new()
+	bt.text = text
+	bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	bt.add_theme_font_size_override("font_size", sz)
+	bt.custom_minimum_size.y = 48
+	bt.add_theme_color_override("font_color", Color("e8e4d0"))
+	for k in ["font_focus_color", "font_hover_color"]:
+		bt.add_theme_color_override(k, Color("9ee860"))
+	var plain := StyleBoxFlat.new(); plain.bg_color = Color(1, 1, 1, 0.04); plain.content_margin_left = 16
+	plain.set_corner_radius_all(6)
+	var on := StyleBoxFlat.new(); on.bg_color = Color(0.36, 0.62, 0.2, 0.2); on.border_color = Color("9ee860")
+	on.border_width_left = 6; on.content_margin_left = 28; on.set_corner_radius_all(6)
+	bt.add_theme_stylebox_override("normal", plain)
+	for st in ["hover", "focus", "pressed", "hover_pressed"]:
+		bt.add_theme_stylebox_override(st, on)
+	bt.pressed.connect(func(): Sfx.ui("blip", -8.0); cb.call())
+	bt.mouse_entered.connect(func(): bt.grab_focus())
+	_box.add_child(bt)
+	return bt
+
+
+var _save_msg: Label
+
+func _save_now() -> bool:
+	var w := get_tree().current_scene
+	if w == null or w.get("quest") == null:
+		return false
+	# the tree is paused while this menu is up: SaveGame skips paused, so check it un-paused
+	get_tree().paused = false
+	var ok := SaveGame.save(w)
+	get_tree().paused = true
+	return ok
 
 
 func _row(label: String, ctrl: Control) -> void:
@@ -101,29 +155,29 @@ func _toggle(key: String) -> CheckButton:
 
 func _build() -> void:
 	_title("PAUSED" if in_game else "SETTINGS")
-	var resume := Button.new()
-	resume.text = "Resume" if in_game else "Back"
-	resume.add_theme_font_size_override("font_size", 24)
-	resume.pressed.connect(close)
-	_box.add_child(resume)
-	_first = resume
+	_first = _big("RESUME" if in_game else "BACK", close, 30)
 	if in_game:
-		var quit := Button.new()
-		quit.text = "Quit to title screen"
-		quit.add_theme_font_size_override("font_size", 20)
-		quit.pressed.connect(func():
-			get_tree().paused = false
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			get_tree().change_scene_to_file("res://scenes/Intro.tscn"))
-		_box.add_child(quit)
-		var bag := Button.new()
-		bag.text = "Backpack + journal"
-		bag.add_theme_font_size_override("font_size", 20)
-		bag.pressed.connect(func():
+		_big("BACKPACK + JOURNAL", func():
 			close()
 			var bp = get_tree().get_first_node_in_group("backpack")
 			if bp: bp.open())
-		_box.add_child(bag)
+		_big("SAVE GAME", func():
+			if _save_now():
+				_save_msg.text = "Saved.  CONTINUE on the title screen picks up here."
+				_save_msg.add_theme_color_override("font_color", Color("9ee860"))
+			else:
+				_save_msg.text = "Can't save right now - get somewhere quiet first (no zombies close, no cutscene)."
+				_save_msg.add_theme_color_override("font_color", Color("ffb070")))
+		_big("QUIT TO TITLE", func():
+			_save_now()
+			get_tree().paused = false
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			get_tree().change_scene_to_file("res://scenes/Intro.tscn"))
+		_save_msg = Label.new()
+		_save_msg.add_theme_font_size_override("font_size", 16)
+		_save_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_save_msg.add_theme_color_override("font_color", Color("8fa088"))
+		_box.add_child(_save_msg)
 	_title("Difficulty", 22)
 	var diff := OptionButton.new()
 	for d in ["Easy - zombies hit softer, more loot", "Normal", "Hard - harder hits, less loot, body warmth matters"]:
@@ -217,6 +271,9 @@ func _input(e: InputEvent) -> void:
 
 
 func open() -> void:
+	if _save_msg:
+		_save_msg.text = "Checkpoints save on their own at story moments and every minute when it's calm."
+		_save_msg.add_theme_color_override("font_color", Color("8fa088"))
 	_refresh_progress()
 	_refresh_info()
 	visible = true

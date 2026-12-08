@@ -175,7 +175,7 @@ func _ready() -> void:
 		placed_boxes += 1
 	Loot.place(self, Vector3(3.5, height_at(3.5, -3.0), -3.0), "box")   # one waiting at camp
 	var start_box := Loot.place(self, Vector3(START.x + 6.0, height_at(START.x + 6.0, START.y - 4.0), START.y - 4.0), "box")
-	if Game.setting("tutorial", 1.0) > 0.5 and not Engine.has_meta("autoplay"):
+	if Game.setting("tutorial", 1.0) > 0.5 and not Engine.has_meta("autoplay") and Game.resume == null:
 		var tut: Node = load("res://scripts/Tutorial.gd").new()
 		tut.world = self; tut.player = player; tut.box = start_box
 		add_child(tut)
@@ -190,9 +190,14 @@ func _ready() -> void:
 			Game.save_progress()
 		Game.stat("days", 1)
 		Game.journal_day(d - 1)
+		_save_t = minf(_save_t, 4.0)
 		Game.toast.emit("Survived day %d   (best: %d)" % [d - 1, Game.days_best]))
 	Game.inventory["ammo"] = 24
 	Game.inventory["fruit"] = 1
+	if Game.resume != null:
+		SaveGame.apply(self)
+		_last_q = quest
+		return
 	if not Game.tutorial:
 		Game.toast.emit("Main Street. Get home to Bella on Maple Street - help who you can on the way.")
 
@@ -1060,8 +1065,21 @@ func _rain_barrel(at: Vector3) -> void:
 	add_child(_barrel_lbl)
 
 
+## Checkpoint saves: a couple of seconds after every story beat, and once a minute when it's calm.
+var _save_t := 60.0
+var _last_q := -3
+func _autosave(delta: float) -> void:
+	if quest != _last_q:
+		_last_q = quest
+		_save_t = minf(_save_t, 3.0)
+	_save_t -= delta
+	if _save_t <= 0.0:
+		_save_t = 60.0 if SaveGame.save(self) else 5.0
+
+
 func _process(delta: float) -> void:
 	_story_tick()
+	_autosave(delta)
 	if quest >= 6 and player and story:
 		story.tick(delta)
 	_camp_work(delta)
@@ -1165,6 +1183,7 @@ func _shop(title: String, band: Color, x: float, south: bool) -> House:
 	h.global_position = Vector3(x, height_at(x, z), z)
 	h.rotation.y = PI if south else 0.0      # door faces Main Street
 	h.stock()
+	StoreTheme.dress(h)
 	return h
 
 
@@ -1327,7 +1346,14 @@ func _arrive_camp() -> void:
 	if banter:
 		banter.say("Ray", "Over here! Inside the fence, quick!")
 	Game.toast.emit("Ray's camp. Inside the fence you're safe. Talk to Ray.")
+	spawn_camp_survivors()
+	_save_t = 3.0
+
+
+## The people you saved downtown, hanging around Ray's fire.
+func spawn_camp_survivors() -> void:
 	var spots := [Vector2(4, 4), Vector2(-4, -5), Vector2(6, -3), Vector2(-7, 2)]
+	Game.saved = Game.saved.filter(func(s): return Survivor.PEOPLE.has(s) or Game.npcs.has(s))   # old / broken save entries
 	for i in Game.saved.size():
 		var sv := Survivor.new()
 		sv.id = Game.saved[i]
@@ -1336,6 +1362,30 @@ func _arrive_camp() -> void:
 		add_child(sv)
 		var sp: Vector2 = spots[i % spots.size()]
 		sv.global_position = Vector3(sp.x, height_at(sp.x, sp.y), sp.y)
+
+## Elijah sprays a search mark by the front door of a house he's been through: a big X, the day, and
+## how clean the raid was, coloured to match. Walk down a street and you can see what's done.
+func _tag_house(h: Node, grade: String) -> void:
+	if not (h is Node3D) or h.get("W") == null:
+		return
+	var col: Color = {"GHOST": Color("f0f4ff"), "QUIET": Color("8ee860"), "SEEN": Color("ffc83a"), "LOUD": Color("ff4a3a")}.get(grade, Color.WHITE)
+	var tag: Label3D = h.get_meta("tag", null)
+	if tag == null:
+		tag = Label3D.new()
+		tag.font = load("res://assets/fonts/Creepster-Regular.ttf")
+		tag.font_size = 96; tag.pixel_size = 0.006; tag.outline_size = 0
+		tag.double_sided = false
+		tag.position = Vector3(float(h.W) * 0.5 - 1.0, 1.55, float(h.D) * 0.5 + 0.14)
+		tag.rotation.z = randf_range(-0.06, 0.06)
+		tag.visibility_range_end = 70.0
+		h.add_child(tag)
+		h.set_meta("tag", tag)
+		Sfx.play("spray", (h as Node3D).to_global(tag.position), -4.0)
+	var dn = get("daynight")
+	tag.text = "X\nDAY %d  %s" % [dn.day if dn else 1, grade]
+	tag.modulate = Color(col, 0.9)
+	tag.line_spacing = -20.0
+
 
 ## Ghost rating: how clean was that house? Graded when you walk back out.
 var _raid_h: Node = null
@@ -1362,6 +1412,7 @@ func _raid_tick(h: Node) -> void:
 			if best == "" or ["LOUD", "SEEN", "QUIET", "GHOST"].find(g) > ["LOUD", "SEEN", "QUIET", "GHOST"].find(best):
 				_raid_h.set_meta("grade", g)
 			Game.journal_note("Raided a house on %s: %s." % [str(_raid_h.get("street_name")) if _raid_h.get("street_name") else "the block", g.to_lower()])
+			_tag_house(_raid_h, String(_raid_h.get_meta("grade", g)))
 	_raid_h = h
 	Game.raid = {} if h == null else {"t": Time.get_ticks_msec() / 1000.0, "loot0": int(Game.stats.get("looted", 0)), "kills": 0}
 

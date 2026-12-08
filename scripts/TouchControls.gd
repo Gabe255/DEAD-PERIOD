@@ -81,7 +81,7 @@ func _visible_button(b: Array) -> bool:
 			return (st != null and st.light_on) or _dark()
 		"interact":
 			var p: Node = get_tree().get_first_node_in_group("player")
-			return p != null and p.focus != null
+			return p != null and is_instance_valid(p.focus)
 		"crew":
 			return not Game.recruited.is_empty()
 		"swap":   # always there: it's also how you put the gun away (sneaking, throwing, melee)

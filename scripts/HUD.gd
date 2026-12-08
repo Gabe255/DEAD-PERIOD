@@ -138,7 +138,7 @@ func _process(delta: float) -> void:
 	if _craft.visible:
 		_refresh_craft()
 	var pt := ""
-	if player and player.focus and not Game.busy and player.visible:
+	if player and is_instance_valid(player.focus) and not Game.busy and player.visible:
 		pt = player.focus.prompt()
 		if Game.input_mode == "pad":
 			pt = pt.replace("E  ", "Triangle  ")

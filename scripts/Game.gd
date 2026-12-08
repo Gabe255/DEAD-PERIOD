@@ -77,6 +77,7 @@ const THROWABLES := ["bottle", "rock", "firecracker", "smoke"]
 var npcs := {}   # generated survivors (NPCGen): id -> their info, so camp can rebuild them
 var raid := {}   # the house you're in right now: was it clean? (ghost rating)
 var throw_pick := ""   # chosen in the backpack; empty = whatever you've got
+var resume = null         # a ConfigFile while CONTINUE loads (SaveGame.apply clears it)
 var journal: Array = []   # Elijah's notebook: "Day 2 - ..." lines, newest last
 var _day_mark := {}       # stats at the start of the day, for the journal's end-of-day line
 

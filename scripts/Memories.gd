@@ -29,6 +29,7 @@ const LIST := [
 
 var w: Node
 var found := {}            # memory id -> fragments found
+var picked_keys: Array = []  # "id:n" of every fragment picked up (for CONTINUE)
 var done := {}             # memory id -> remembered
 var active := ""           # the flashback playing right now
 var _set: Node3D
@@ -53,6 +54,17 @@ func build() -> void:
 			f.global_position = Vector3(sp.x, w.height_at(sp.x, sp.y) + 0.7, sp.y)
 
 
+## CONTINUE: fragments you already have are gone from the world.
+func restore(f: Dictionary, d: Dictionary, keys: Array) -> void:
+	for k in f:
+		found[k] = int(f[k])
+	done = d.duplicate()
+	picked_keys = keys.duplicate()
+	for fr in get_tree().get_nodes_in_group("fragments"):
+		if picked_keys.has("%s:%d" % [fr.mid, fr.n]):
+			fr.queue_free()
+
+
 func _mem(id: String) -> Dictionary:
 	for m in LIST:
 		if m["id"] == id:
@@ -61,9 +73,14 @@ func _mem(id: String) -> Dictionary:
 
 
 func picked(f: Node) -> void:
-	var id: String = f.mid
+	picked_id(String(f.mid))
+
+
+func picked_id(id: String) -> void:
 	var m := _mem(id)
-	found[id] = int(found[id]) + 1
+	if m.is_empty():
+		return
+	found[id] = int(found.get(id, 0)) + 1
 	Game.stat("fragments", 1)
 	Sfx.ui("blip", -2.0)
 	var n: int = found[id]
@@ -73,7 +90,7 @@ func picked(f: Node) -> void:
 		Game.journal_note("Remembered: " + String(m["title"]).capitalize())
 		var hud := get_tree().get_first_node_in_group("hud")
 		if hud and active == "":
-			hud.dialogue(["Elijah: ...Wait. I remember this.", "(Everything goes warm and quiet. " + String(m["age"]) + ")"], func(): start(id))
+			hud.dialogue(["Elijah: ...Wait. I remember this.", "(Everything goes warm and quiet. " + String(m["age"]) + ")"], func(): start.call_deferred(id))
 
 
 # ---- flashbacks ------------------------------------------------------------------------------------
@@ -623,12 +640,18 @@ class Fragment extends Node3D:
 	func prompt() -> String:
 		return "E  Pick up the memory fragment" if not opened else ""
 
-	func interact(_p: Node) -> void:
+	func interact(p: Node) -> void:
 		if opened:
 			return
 		opened = true
-		remove_from_group("interact")
-		mem.picked(self)
+		remove_from_group("interact"); remove_from_group("stash"); remove_from_group("fragments")
+		if p and p.get("focus") == self:
+			p.focus = null
+		var id: String = mid
+		mem.picked_keys.append("%s:%d" % [mid, n])
+		hide()
+		set_process(false)
+		mem.picked_id(id)
 		queue_free()
 
 	func _process(d: float) -> void:
