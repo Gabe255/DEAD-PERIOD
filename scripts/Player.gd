@@ -470,6 +470,8 @@ func _fire() -> void:
 		if t and t.has_method("take_hit") and t.get("dead") != true:
 			var top: float = (t as Node3D).global_position.y + float(t.get("height") if t.get("height") != null else 1.8)
 			var is_head: bool = h.position.y > top - 0.42 and t.get("small") != true
+			if t.get("crawling") == true and t.has_method("head_pos"):
+				is_head = h.position.distance_to(t.head_pos()) < 0.42
 			var is_leg: bool = h.position.y < (t as Node3D).global_position.y + 0.75 and not is_head and t.get("crawling") == false
 			var dmg: float = g["dmg"] * (1.15 if Game.mods.has("hollow") else 1.0) * (float(g.get("head", 2.0)) if is_head else 1.0) * (0.85 if sup else 1.0) * (1.25 if is_head and Game.has_skill("headhunter") else 1.0)
 			if g.get("falloff", false):   # shotgun: brutal up close, weak far away

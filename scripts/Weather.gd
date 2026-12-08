@@ -47,7 +47,16 @@ func _ready() -> void:
 	_snd = AudioStreamPlayer.new()
 	_snd.stream = Sfx.looped("rain")
 	_snd.volume_db = -60.0
-	_snd.bus = "Master"
+	# its own bus with a low-pass filter: indoors it's muffled, like it's drumming on the roof
+	if AudioServer.get_bus_index("Rain") < 0:
+		AudioServer.add_bus()
+		var bi := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bi, "Rain")
+		AudioServer.set_bus_send(bi, "Master")
+		var lpf := AudioEffectLowPassFilter.new(); lpf.cutoff_hz = 900.0
+		AudioServer.add_bus_effect(bi, lpf)
+		AudioServer.set_bus_effect_enabled(bi, 0, false)
+	_snd.bus = "Rain"
 	add_child(_snd)
 
 
@@ -94,8 +103,11 @@ func _process(delta: float) -> void:
 		_drops.global_position = cam.global_position + Vector3(0, 9, 0) - cam.global_basis.z * 4.0
 	_drops.emitting = rain > 0.05
 	_drops.speed_scale = 1.0
-	var vol := -60.0 if rain < 0.02 else linear_to_db(rain) - (16.0 if Game.indoors else 6.0)
+	var vol := -60.0 if rain < 0.02 else linear_to_db(rain) - (10.0 if Game.indoors else 7.0)
 	_snd.volume_db = vol
+	var rb := AudioServer.get_bus_index("Rain")
+	if rb >= 0 and AudioServer.is_bus_effect_enabled(rb, 0) != Game.indoors:
+		AudioServer.set_bus_effect_enabled(rb, 0, Game.indoors)
 	if rain > 0.02 and not _snd.playing:
 		_snd.play()
 	elif rain <= 0.02 and _snd.playing:

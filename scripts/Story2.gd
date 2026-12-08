@@ -12,7 +12,7 @@ extends Node
 const HOSPITAL := Vector2(-105, -10)      # front doors face +x (toward town)
 const BLOCK := Vector2(-60, -44)          # the roadblock on Hospital Road
 const HOSP_RD_X := -60.0
-const TRUCK := Vector2(-22, -58)          # the box truck at the gas station
+const TRUCK := Vector2(-15, -64)          # the box truck at the gas station
 const BRIDGE_X := 138.0
 const HOLD_TIME := 50.0
 

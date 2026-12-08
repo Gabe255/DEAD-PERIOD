@@ -115,6 +115,7 @@ func start(id: String) -> void:
 	_set.add_child(lt)
 	_dream_sky()
 	call("_set_" + id)
+	_dream_extras(id)
 	if w.banter and w.banter.get("_queue") != null:
 		w.banter._queue.clear()
 	for c in w.get_children():   # no gun in a memory: you're a kid
@@ -138,6 +139,27 @@ func start(id: String) -> void:
 	var m := _mem(id)
 	Game.card.emit({"head": "Memory", "title": m["title"], "sub": m["age"], "stars": -1, "accent": Color("ffd27a")})
 	_next()
+
+
+var _amb_t := 0.0
+
+## Every memory: warm dust floating in the light, and the little background sounds of the place.
+func _dream_extras(id: String) -> void:
+	_amb_t = 1.5
+
+
+func _ambience(d: float) -> void:
+	_amb_t -= d
+	if _amb_t > 0.0 or _set == null:
+		return
+	_amb_t = randf_range(3.0, 6.5)
+	var at: Vector3 = _set.global_position + Vector3(randf_range(-5, 5), 1.0, randf_range(-5, -2))
+	match active:
+		"bella": Sfx.play(["bark2", "bark3", "bark4", "bark5", "whine"][randi() % 5], at, -16.0)
+		"jordan", "knee": Sfx.play("babble%d" % (randi() % 12), at, -20.0)
+		"shift": Sfx.play(["fridge", "creak"][randi() % 2], at, -18.0)
+		"radio": Sfx.play(["click", "drawer", "radio_static"][randi() % 3], at, -16.0)
+		"lake": Sfx.play(["step_wet", "splat"][randi() % 2], at + Vector3(0, -0.8, -6), -20.0)
 
 
 func _end() -> void:
@@ -193,6 +215,8 @@ func _next() -> void:
 
 
 func _process(_d: float) -> void:
+	if active != "":
+		_ambience(_d)
 	if active == "" or _goal == Vector3.INF:
 		return
 	var mk := _set.get_node_or_null("goal")
@@ -228,10 +252,11 @@ func _who(sprite: String, pos: Vector3, sc := 1.0, face := PI, anim := "idle") -
 	return r
 
 
-func _sign(t: String, pos: Vector3, c := Color("2a2a2a"), px := 0.01) -> void:
+func _sign(t: String, pos: Vector3, c := Color("2a2a2a"), px := 0.01) -> Label3D:
 	var l := Label3D.new(); l.text = t; l.font_size = 64; l.pixel_size = px; l.modulate = c; l.position = pos
 	l.outline_size = 0
 	_set.add_child(l)
+	return l
 
 
 ## A warm gradient dome around the set (hides the real world and its fog) and golden motes drifting in the air.
@@ -362,11 +387,19 @@ func _set_bella() -> void:
 	for i in 4:
 		_box(Vector3(0.04, 0.9, 0.04), Vector3(-6.82, 1.4, 2.0 + i * 0.4), [Color("c84a3a"), Color("3a7ac8"), Color("3aa86a"), Color("e8a030")][i])
 	_who("mom", Vector3(-1.5, 0.05, 4.0), 0.95, PI * 0.8, "talk")
+	_box(Vector3(0.5, 0.02, 0.36), Vector3(4.2, 1.07, 2.6), Color("f8f4e8"))     # adoption form on the desk
+	_sign("ADOPTION FORM", Vector3(4.2, 1.09, 2.6), Color("3a6a9a"), 0.003).rotation.x = -PI * 0.5
+	for i in 3:   # collars on a hook by the desk
+		_box(Vector3(0.22, 0.05, 0.22), Vector3(5.6, 1.5 - i * 0.12, 3.38), [Color("c83a3a"), Color("3a7ac8"), Color("e8c040")][i])
 	_steps = [["say", ["Mom: One dog, Elijah. ONE. Pick carefully. This is a forever thing.", "Elijah: Forever forever?", "Mom: Forever forever."]],
 		["go", Vector3(0, 0, -1.6), "Walk down the row of kennels"],
 		["say", ["(Most of the dogs are asleep. One little brown one with no name card is already at the bars, tail going like crazy.)"]],
 		["use", Vector3(3.0, 0.8, -2.6), "E  Kneel down by the little one"],
-		["say", ["Bella: *tiny bark* *licks your whole hand*", "Mom: ...Oh, she picked YOU, baby.", "Elijah: Her name's Bella. She looks like a Bella.", "Mom: Forever forever?", "Elijah: Forever forever."]]]
+		["say", ["Bella: *tiny bark* *licks your whole hand*", "Mom: ...Oh, she picked YOU, baby.", "Elijah: Her name's Bella. She looks like a Bella."]],
+		["use", Vector3(5.6, 1.4, 3.2), "E  Pick her a collar"],
+		["say", ["Elijah: The red one. She's a red collar dog.", "Shelter lady: Good eye. Now somebody's gotta sign for her."]],
+		["use", Vector3(4.2, 1.1, 2.6), "E  Sign the adoption form"],
+		["say", ["(In the 'NAME' box, in big crooked letters: B E L L A. Mom signs the rest.)", "Mom: Forever forever?", "Elijah: Forever forever."]]]
 
 
 func _set_jordan() -> void:
@@ -409,11 +442,16 @@ func _set_jordan() -> void:
 	_box(Vector3(4.0, 0.9, 0.1), Vector3(0, 2.6, -9.55), Color("f0ecd8"))
 	_who("jordan", Vector3(-0.6, 0.25, -2.4), 0.48, 0.0, "idle")
 	_who("mom", Vector3(3.2, 0.05, 3.9), 0.95, PI * 0.8, "talk")
+	_cyl(0.35, 0.3, Vector3(-0.8, 0.25, -1.2), Color("d8c08a"))           # a half-built sand tower
+	_cyl(0.22, 0.25, Vector3(-0.8, 0.5, -1.2), Color("d8c08a"))
+	_box(Vector3(0.3, 0.18, 0.2), Vector3(-1.4, 0.22, -0.7), Color("e84a3a"))   # a red bucket
 	_steps = [["say", ["Mom: See that little boy? He's all by himself. Go say hi.", "Elijah: ...He's got a mad face.", "Mom: Maybe he just needs a friend."]],
 		["go", Vector3(0, 0, -0.2), "Go to the sandbox"],
 		["say", ["Little Jordan: ...That's MY sandbox.", "Little Jordan: ...You got a shovel?"]],
 		["use", Vector3(0.6, 0.6, -1.0), "E  Share your shovel"],
-		["say", ["Little Jordan: ...Mine?", "Elijah: Ours.", "Little Jordan: ...OURS. You're my best friend now. Okay?", "Elijah: Okay.", "(Fourteen years later, he still says it like it's the rules.)"]]]
+		["say", ["Little Jordan: ...Mine?", "Elijah: Ours.", "Little Jordan: ...OURS. You're my best friend now. Okay?", "Elijah: Okay.", "Little Jordan: ...Help me make the castle. It needs a TOWER."]],
+		["use", Vector3(-0.8, 0.6, -1.2), "E  Pat the tower down"],
+		["say", ["Little Jordan: It's the best castle in the WHOLE park.", "Little Jordan: When we grow up we're gonna live in a castle. Both of us. And a dog.", "(Fourteen years later, he still says 'best friend' like it's the rules.)"]]]
 
 
 func _set_shift() -> void:
@@ -461,6 +499,8 @@ func _set_shift() -> void:
 		var st := _box(Vector3(0.03, 0.03, 0.02), Vector3(1.2 + randf() * 1.2, 1.5 + randf() * 0.8, -4.22), Color("ffffff"))
 		st.material_override = _glow(Color("ffffff"), 2.0)
 	_steps = [["say", ["(Age 6. The apartment is dark. The fridge hums. Mom's at her very first night shift at 911.)", "Elijah: ...I can't sleep."]],
+		["use", Vector3(1.8, 1.7, -3.9), "E  Look out the window"],
+		["say", ["(Red and blue lights slide across the ceiling. An ambulance, way down the street, no siren.)", "Elijah: ...Somebody's having a bad night. Mom's helping them. Right now."]],
 		["use", Vector3(-1.0, 1.4, -3.8), "E  Call Mom's number"],
 		["say", ["Mom: Hollowbrook 911, what's your emergency?", "Elijah: ...Mom? It's me. It's too quiet.", "Mom: Baby. ...Okay. Okay. You did the right thing calling. You're safe. The door's locked?", "Elijah: Yeah.", "Mom: Then get in bed, and stay on the line with me. I'll talk until you fall asleep. That's what we do here. We don't hang up."]],
 		["use", Vector3(3.2, 0.8, -1.8), "E  Get in bed, phone on the pillow"],
@@ -512,7 +552,9 @@ func _set_radio() -> void:
 		["use", Vector3(-1.4, 1.1, -2.4), "E  Hand Mina the speaker"],
 		["use", Vector3(-0.6, 1.1, -2.4), "E  Hand Mina the coil"],
 		["use", Vector3(0.6, 1.2, -2.4), "E  Hold the antenna steady"],
-		["say", ["Mina: Solder... THERE. Flip it on.", "RADIO: (static) ...808s... (a beat drops - some kid called Octave, on the college station)", "Mina: We built a RADIO. From JUNK. Elijah. We're geniuses.", "Elijah: You built it. I held stuff.", "Mina: Holding stuff is a job. You're hired. Forever."]]]
+		["say", ["Mina: Solder... THERE. Flip it on.", "RADIO: (static) ...808s... (a beat drops - some kid called Octave, on the college station)", "Mina: Wait - tune it. Slowly."]],
+		["use", Vector3(0.0, 1.15, -2.4), "E  Turn the tuning dial"],
+		["say", ["RADIO: ...weather for Hollowbrook, sunny, high of seventy... (click) ...a cappella gospel hour... (click) ...the beat again.", "Mina: We built a RADIO. From JUNK. Elijah. We're geniuses.", "Elijah: You built it. I held stuff.", "Mina: Holding stuff is a job. You're hired. Forever."]]]
 
 
 func _set_knee() -> void:
@@ -551,7 +593,9 @@ func _set_knee() -> void:
 	_steps = [["say", ["(Age 9. A new bike. A big hill. No brakes. A VERY bad idea.)", "Elijah: OW. Ow ow ow.", "Little Anna: ...Mom. MOM. That boy's bleeding."]],
 		["go", Vector3(2.0, 0.0, -1.8), "Limp over to the porch"],
 		["use", Vector3(2.6, 1.0, -1.8), "E  Show her your knee"],
-		["say", ["Dana: Ooh. That's a good one. Anna, baby, get my kit.", "Dana: This'll sting for one second. Ready? Look at Anna.", "Little Anna: ...Your bike is really cool.", "Elijah: ...Thanks. OW.", "Dana: All done. You get back on that bike tomorrow, okay? Brakes first.", "(Anna didn't talk again for two years. But she waved every time you rode by.)"]]]
+		["say", ["Dana: Okay, tough guy. Plain bandage, or dinosaurs?"]],
+		["use", Vector3(3.2, 1.0, -1.6), "E  Pick the dinosaur bandage. Obviously."],
+		["say", ["Dana: Ooh. That's a good one. Anna, baby, get my kit.", "Dana: This'll sting for one second. Ready? Look at Anna.", "Little Anna: ...Your bike is really cool.", "Elijah: ...Thanks. OW.", "Dana: Dinosaurs. Good choice. Very brave dinosaurs.", "Dana: All done. You get back on that bike tomorrow, okay? Brakes first.", "(Anna didn't talk again for two years. But she waved every time you rode by.)"]]]
 
 
 func _set_lake() -> void:
@@ -592,12 +636,18 @@ func _set_lake() -> void:
 	_sign("LAKE MERRIN - NO SWIMMING", Vector3(-4, 1.5, 2.2), Color("2a4a2a"), 0.007)
 	_box(Vector3(2.4, 0.5, 0.06), Vector3(-4, 1.5, 2.17), Color("f0ecd8"))
 	_box(Vector3(0.1, 1.5, 0.1), Vector3(-4, 0.75, 2.12), Color("6a4a30"))
+	_cyl(0.09, 0.12, Vector3(0.5, 0.26, -8.0), Color("6a8a5a"))       # the bait can
+	_sign("WORMS", Vector3(0.5, 0.27, -7.9), Color("f0f0e0"), 0.002)
 	_steps = [["say", ["Ray: First time fishing? Both of you? ...Your mothers are gonna owe me.", "Little Jordan: Can we catch a SHARK?", "Ray: It's a lake, son."]],
 		["go", Vector3(0, 0.2, -7.5), "Walk to the end of the dock"],
+		["use", Vector3(0.5, 0.6, -8.0), "E  Put a worm on the hook"],
+		["say", ["Little Jordan: EW. EW. It's MOVING. I'm not touching it. I'm not touching it!", "Ray: The worm don't bite, son.", "Little Jordan: You don't KNOW that."]],
 		["use", Vector3(0, 0.9, -8.6), "E  Cast your line"],
 		["say", ["Ray: Now you wait. That's the whole trick. The lake gives you what you need, when it's ready.", "Little Jordan: ...I'm bored.", "Ray: That's the other trick."]],
 		["use", Vector3(0, 0.9, -8.6), "E  Reel it in! It's pulling!"],
-		["say", ["Elijah: I GOT ONE! RAY! I GOT ONE!", "Ray: Look at that. First fish. Hold it up - your mom's gonna want a picture.", "Ray: You ever need somewhere quiet, kid... you know where my camp is."]]]
+		["say", ["Elijah: I GOT ONE! RAY! I GOT ONE!", "Ray: Look at that. First fish. Hold it up - your mom's gonna want a picture."]],
+		["use", Vector3(-0.6, 1.2, -7.2), "E  Smile for Ray's camera"],
+		["say", ["(Click. Years later that picture is still on Ray's camp wall: two little boys, one tiny fish, two huge smiles.)", "Ray: You ever need somewhere quiet, kid... you know where my camp is."]]]
 
 
 ## One glowing shard. Joins the "stash" group so Bella's nose finds it.

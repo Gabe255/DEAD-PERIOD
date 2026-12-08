@@ -28,6 +28,18 @@ const ORDER := ["wall", "door", "window", "floor", "stairs", "roof", "tower", "s
 
 ## Presets: [piece, grid offset (x, z in metres; y for stacking), rotation in quarter turns]
 const PRESETS := {
+	"House": [["floor", Vector3(0, 0, 0), 0], ["floor", Vector3(2, 0, 0), 0], ["floor", Vector3(4, 0, 0), 0],
+		["floor", Vector3(0, 0, 2), 0], ["floor", Vector3(2, 0, 2), 0], ["floor", Vector3(4, 0, 2), 0],
+		["floor", Vector3(0, 0, 4), 0], ["floor", Vector3(2, 0, 4), 0], ["floor", Vector3(4, 0, 4), 0],
+		["wall", Vector3(0, 0, -1), 0], ["window", Vector3(2, 0, -1), 0], ["wall", Vector3(4, 0, -1), 0],
+		["wall", Vector3(0, 0, 5), 0], ["door", Vector3(2, 0, 5), 0], ["window", Vector3(4, 0, 5), 0],
+		["wall", Vector3(-1, 0, 0), 1], ["window", Vector3(-1, 0, 2), 1], ["wall", Vector3(-1, 0, 4), 1],
+		["wall", Vector3(5, 0, 0), 1], ["window", Vector3(5, 0, 2), 1], ["wall", Vector3(5, 0, 4), 1],
+		["roof", Vector3(0, 2.4, 0), 0], ["roof", Vector3(2, 2.4, 0), 0], ["roof", Vector3(4, 2.4, 0), 0],
+		["roof", Vector3(0, 2.4, 2), 0], ["roof", Vector3(2, 2.4, 2), 0], ["roof", Vector3(4, 2.4, 2), 0],
+		["roof", Vector3(0, 2.4, 4), 0], ["roof", Vector3(2, 2.4, 4), 0], ["roof", Vector3(4, 2.4, 4), 0],
+		["bed", Vector3(-0.2, 0, -0.2), 0], ["bed", Vector3(4.2, 0, -0.2), 0], ["crate", Vector3(4.3, 0, 3.6), 0],
+		["crate", Vector3(-0.3, 0, 3.6), 0], ["bench", Vector3(2, 0, 1.2), 0], ["light", Vector3(2, 0, 3.0), 0]],
 	"Small Shelter": [["floor", Vector3(0, 0, 0), 0], ["floor", Vector3(2, 0, 0), 0], ["floor", Vector3(0, 0, 2), 0], ["floor", Vector3(2, 0, 2), 0],
 		["wall", Vector3(0, 0, -1), 0], ["wall", Vector3(2, 0, -1), 0], ["window", Vector3(-1, 0, 0), 1], ["wall", Vector3(-1, 0, 2), 1],
 		["wall", Vector3(3, 0, 0), 1], ["window", Vector3(3, 0, 2), 1], ["door", Vector3(0, 0, 3), 0], ["wall", Vector3(2, 0, 3), 0],

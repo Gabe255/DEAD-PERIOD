@@ -1080,7 +1080,32 @@ func _autosave(delta: float) -> void:
 		_save_t = minf(_save_t, 3.0)
 	_save_t -= delta
 	if _save_t <= 0.0:
-		_save_t = 60.0 if SaveGame.save(self) else 5.0
+		var ok := SaveGame.save(self)
+		_save_t = 60.0 if ok else 5.0
+		if ok:
+			_saved_flash()
+
+
+## A little spinning-disc "Saved" in the corner, so you know autosave did its thing.
+var _save_lbl: Label
+func _saved_flash() -> void:
+	if _save_lbl == null:
+		var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
+		_save_lbl = Label.new()
+		_save_lbl.add_theme_font_size_override("font_size", 18)
+		_save_lbl.add_theme_color_override("font_color", Color("9ee860"))
+		_save_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		_save_lbl.add_theme_constant_override("outline_size", 6)
+		_save_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		_save_lbl.position = Vector2(-150, -96)
+		_save_lbl.anchor_left = 1.0; _save_lbl.anchor_top = 1.0
+		cl.add_child(_save_lbl)
+	_save_lbl.text = "◆ Saved"
+	_save_lbl.modulate.a = 0.0
+	var tw := _save_lbl.create_tween()
+	tw.tween_property(_save_lbl, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(1.6)
+	tw.tween_property(_save_lbl, "modulate:a", 0.0, 0.6)
 
 
 func _process(delta: float) -> void:

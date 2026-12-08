@@ -482,6 +482,7 @@ func _build_ui() -> void:
 	var b_new := _menu_button("NEW GAME", "The whole story, from the last day of school", func(): _skip_story = false; _show_diff())
 	_menu_button("SKIP TO TOWN", "Straight to Main Street - no intro", func(): _skip_story = true; _show_diff())
 	_menu_button("SETTINGS", "Controls, sound, FPS limit, accessibility", func(): _settings.open())
+	_menu_button("TERMS & PRIVACY", "The rules, what's saved on your device, content warnings", func(): _show_terms(false))
 	var gap2 := Control.new(); gap2.custom_minimum_size.y = 26
 	_menu.add_child(gap2)
 	_menu_hint = Label.new()
@@ -513,6 +514,27 @@ func _build_ui() -> void:
 		if i == Game.difficulty:
 			_diff_first = bt
 	_button(_diffbox, "Back", func(): Fade.swap(_diffbox, _menu); Fade.stagger(_menu); (_warn as ColorRect).color = Color(0, 0, 0, 0); b_new.grab_focus())
+	_terms_box = _vbox(cc)
+	_terms_box.visible = false
+	_terms_box.custom_minimum_size.x = 760
+	var th := Label.new(); th.text = "TERMS & PRIVACY"
+	th.add_theme_font_size_override("font_size", 34); th.add_theme_color_override("font_color", Color("9ee860"))
+	_terms_box.add_child(th)
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(760, 380)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_terms_box.add_child(sc)
+	var tl := Label.new(); tl.text = TERMS
+	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tl.custom_minimum_size.x = 730
+	tl.add_theme_font_size_override("font_size", 17); tl.add_theme_color_override("font_color", Color("d8dcc8"))
+	sc.add_child(tl)
+	_terms_ok = _button(_terms_box, "I AGREE", func():
+		Game.settings["terms_ok"] = 1.0
+		Game.save_settings()
+		Fade.swap(_terms_box, _menu); Fade.stagger(_menu)
+		(_warn as ColorRect).color = Color(0, 0, 0, 0)
+		b_new.grab_focus())
+	if Game.setting("terms_ok", 0.0) < 0.5 and not Engine.has_meta("autoplay"):
+		_show_terms.call_deferred(true)
 
 
 var _menu_hint: Label
@@ -568,6 +590,42 @@ func _button(parent: Control, text: String, cb: Callable) -> Button:
 	bt.pressed.connect(cb)
 	parent.add_child(bt)
 	return bt
+
+
+var _terms_box: VBoxContainer
+var _terms_ok: Button
+const TERMS := """By playing DEAD PERIOD you agree to these terms. They're short, promise.
+
+THE GAME IS FICTION
+Hollowbrook, its people, its shops and its brands are all made up. Any resemblance to real people, places or companies is a coincidence.
+
+CONTENT WARNING
+Zombies, guns, blood, scary moments and some mild language. Recommended for ages 13 and up. Parents: the full story is about a kid getting his dog and finding his mom.
+
+FLASHING LIGHTS
+Muzzle flashes, lightning and screen shake can bother people with photosensitive epilepsy. You can turn flashes and shake down in Settings. If you feel dizzy or unwell, stop playing and take a break.
+
+YOUR PRIVACY
+No account. No ads. No tracking. No purchases. Your settings, achievements and saved game are stored only on this device, in your browser. Nothing is sent to us. Clearing your browser data deletes your save.
+
+FAIR USE
+Play it, stream it, make videos about it - go for it. Don't re-upload, sell or claim the game or its art, music or story as your own.
+
+NO WARRANTY
+The game is provided as-is. We work hard to squash bugs, but we can't promise it will run perfectly on every device. We're not responsible for lost saves or anything that happens because of a crash.
+
+CHANGES
+These terms can change when the game updates. If they change in a big way, you'll be asked to agree again.
+
+Thanks for playing. Go get Bella."""
+
+
+func _show_terms(first: bool) -> void:
+	_terms_ok.text = "I AGREE" if first or Game.setting("terms_ok", 0.0) < 0.5 else "BACK"
+	Fade.swap(_menu, _terms_box)
+	Fade.stagger(_terms_box)
+	(_warn as ColorRect).color = Color(0.01, 0.01, 0.02, 0.8)
+	_terms_ok.grab_focus.call_deferred()
 
 
 func _show_diff() -> void:

@@ -56,13 +56,31 @@ func _process(d: float) -> bool:
 			fv._start(id)
 			var tgt: Vector3 = fv.target
 			var kind: String = fv.LIST[id][2]
+			fv._staged = true
+			fv._stage(id, fv._spot(fv.LIST[id][3]))
 			if kind == "fetch":
-				fv._item.on_use.call()
+				if id == "insulin":
+					fv._special.take_hit(9999.0, Vector3.ZERO, null)
+					fv._site_tick(id)
+					var keys = null
+					for e in fv._extras:
+						if e is Usable and e.text.contains("keys"): keys = e
+					keys.on_use.call()
+				if id == "fireworks":
+					fv._lock.on_use.call()
+				var en := true
+				for it in fv._items: en = en and it.enabled
+				var n_items: int = fv._items.size()
+				for it in fv._items.duplicate(): it.on_use.call()
+				print("  ", id, " items=", n_items, " enabled_after_twist=", en)
 			elif kind == "pet":
 				for c in fv._cat.get_children():
 					if c is Usable: c.on_use.call()
 			elif kind == "clear":
 				for e in fv._pack: e.take_hit(9999.0, Vector3.ZERO, null)
+				fv._t = 0.0; fv._process(0.016)
+				print("  gas step=", fv._step, " boss=", fv._special != null)
+				fv._special.take_hit(99999.0, Vector3.ZERO, null)
 				fv._t = 0.0; fv._process(0.016)
 			var giver = null
 			for s in w.get_tree().get_nodes_in_group("survivors"):
@@ -73,6 +91,8 @@ func _process(d: float) -> bool:
 			ok.append("%s:%s->%s tgt=%s giver=%s" % [id, st_before, G.favors.get(id), tgt != Vector3.ZERO, giver != null])
 		for l in ok: print("FAVOR ", l)
 		print("FAVORS done=", fv._done_count(), "/", fv.LIST.size(), " cooked=", G.count("cooked"))
+		w.daynight.f = 0.8
+		_look(Vector3(-3, 0, 4), Vector3(-9, 1.0, 8))
 		step = 4; t = 0
 	elif step == 4 and t > 0.5:
 		# horde night at camp

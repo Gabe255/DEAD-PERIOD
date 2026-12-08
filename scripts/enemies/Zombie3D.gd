@@ -523,13 +523,23 @@ func take_hit(damage: float, knock: Vector3, from: Node = null) -> void:
 	super.take_hit(damage, knock, from)
 
 
+## Where the head is right now (crawlers drag it along the ground in front of them).
+func head_pos() -> Vector3:
+	if crawling:
+		return global_position + facing_vec() * 0.6 + Vector3(0, 0.25, 0)
+	return global_position + Vector3(0, height - 0.2, 0)
+
+
 ## Legs shot out (or a crawler from the start): down on the ground, dragging itself at you. Slow, but low and easy to miss.
 func _start_crawl() -> void:
 	crawling = true
 	height = 0.7
 	_speed = minf(_speed, randf_range(0.8, 1.1))
 	if has_node("Hurtbox"):
-		$Hurtbox.scale = Vector3(1, 0.38, 1)
+		# lying down: a long low box instead of a standing capsule, so shots at the head and back land
+		var hs: CollisionShape3D = $Hurtbox.get_child(0)
+		var bx := BoxShape3D.new(); bx.size = Vector3(1.5, 0.6, 1.5)
+		hs.shape = bx; hs.position = Vector3(0, 0.3, 0)
 	if _mark:
 		_mark.position.y = height + 0.75
 	stagger_time = 0.15
