@@ -3,7 +3,8 @@ extends Node3D
 ## help who you can, get Bella from home on Maple Street, then make it to Ray's camp in the woods.
 ## Around the camp: the highway, two places to search for radio parts, and zombies wandering in.
 
-const SIZE := 260.0
+const SIZE := 420.0
+const MORE := 1.8   # how much more scenery than the old 260 m map (it has ~2.6x the ground)
 const STEP := 2.0
 ## Where the radio parts are: a crashed news van and a ranger shack. A few zombies hang around each.
 const PART_SPOTS := [
@@ -132,7 +133,7 @@ func _ready() -> void:
 	Loot.place(self, Vector3(94.5, height_at(94.5, -28.0) + 0.05, -28.0), "gun:ar")
 	# supply boxes scattered around (more on easy)
 	var placed_boxes := 0
-	while placed_boxes < int(26 * Game.loot_mult()):
+	while placed_boxes < int(26 * MORE * Game.loot_mult()):
 		var bx := randf_range(-SIZE * 0.42, SIZE * 0.42)
 		var bz := randf_range(-SIZE * 0.42, SIZE * 0.42)
 		if Vector2(bx, bz).length() < 12.0 or absf(bz - MAIN.y) < 10.0:
@@ -191,14 +192,20 @@ func _terrain() -> void:
 	for j in n:
 		for i in n:
 			heights[j * n + i] = height_at(-half + i * STEP, -half + j * STEP)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tools := {}   # one mesh per ~70 m square so off-screen ground isn't drawn
+	var cq := int(CHUNK / STEP)
 	var grass_a := Color("3d5a2c")
 	var grass_b := Color("4a6432")
 	var moss := Color("5a6a34")
 	var dirt := Color("5a4632")
 	for j in n - 1:
 		for i in n - 1:
+			var ck := Vector2i(i / cq, j / cq)
+			if not tools.has(ck):
+				var nst := SurfaceTool.new()
+				nst.begin(Mesh.PRIMITIVE_TRIANGLES)
+				tools[ck] = nst
+			var st: SurfaceTool = tools[ck]
 			var quad := []
 			for o in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				var ii: int = i + o.x
@@ -224,15 +231,16 @@ func _terrain() -> void:
 				st.set_normal(nrm)
 				for v in [a, b, c]:
 					st.add_vertex(v)
-	var mesh := st.commit()
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.roughness = 0.95
 	Tex.apply(m, "grass", 0.4)
-	mi.material_override = m
-	add_child(mi)
+	for ck in tools:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (tools[ck] as SurfaceTool).commit()
+		mi.material_override = m
+		mi.set_meta("ground", true)
+		add_child(mi)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	var cs := CollisionShape3D.new()
@@ -254,6 +262,13 @@ func _near_flat(x: float, z: float, pad: float) -> bool:
 	return absf(z - _road_z(x)) < 8.0
 
 
+## [multimesh, index, transform] for Harvest, from a chunked map.
+func _part(map: Array, i: int) -> Array:
+	var mm: MultiMesh = map[i][0]
+	var k: int = map[i][1]
+	return [mm, k, mm.get_instance_transform(k)]
+
+
 func _mm(mesh: Mesh, material: Material, xforms: Array, colors: Array = []) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -271,6 +286,37 @@ func _mm(mesh: Mesh, material: Material, xforms: Array, colors: Array = []) -> M
 	return mm
 
 
+## Same as _mm, but split into ~70 m squares so the camera only draws the squares it can see
+## (one giant multimesh is always drawn whole). Returns, per instance, [its multimesh, its index there].
+const CHUNK := 70.0
+func _mmc(mesh: Mesh, material: Material, xforms: Array, colors: Array = [], far := 190.0) -> Array:
+	var groups := {}
+	for i in xforms.size():
+		var o: Vector3 = (xforms[i] as Transform3D).origin
+		var key := Vector2i(floori(o.x / CHUNK), floori(o.z / CHUNK))
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(i)
+	var map := []
+	map.resize(xforms.size())
+	for key in groups:
+		var idx: Array = groups[key]
+		var xs := []
+		var cs := []
+		for i in idx:
+			xs.append(xforms[i])
+			if not colors.is_empty():
+				cs.append(colors[i])
+		var mm := _mm(mesh, material, xs, cs)
+		var mmi: MultiMeshInstance3D = get_child(get_child_count() - 1)
+		mmi.visibility_range_end = far * (0.8 if Game.low_spec else 1.0)
+		mmi.visibility_range_end_margin = 10.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		for k in idx.size():
+			map[idx[k]] = [mm, k]
+	return map
+
+
 func _props() -> void:
 	var trunk_x := []
 	var crown_x := []
@@ -286,8 +332,8 @@ func _props() -> void:
 	var half := SIZE * 0.5 - 6.0
 	var placed := 0
 	var tries := 0
-	var tree_target := 300 if Game.low_spec else 520
-	while placed < tree_target and tries < 6000:
+	var tree_target := int((300 if Game.low_spec else 520) * MORE)
+	while placed < tree_target and tries < 12000:
 		tries += 1
 		var x := randf_range(-half, half)
 		var z := randf_range(-half, half)
@@ -319,7 +365,7 @@ func _props() -> void:
 		bodies.add_child(cs3)
 		rec["shape"] = cs3
 		placed += 1
-	for i in (350 if Game.low_spec else 700):
+	for i in int((350 if Game.low_spec else 700) * MORE):
 		var x := randf_range(-half, half)
 		var z := randf_range(-half, half)
 		if Vector2(x, z).length() < 8.0:
@@ -332,7 +378,7 @@ func _props() -> void:
 			var fx := x + randf_range(-0.6, 0.6); var fz := z + randf_range(-0.6, 0.6)
 			flower_x.append(Transform3D(Basis().scaled(Vector3.ONE * randf_range(0.7, 1.1)), Vector3(fx, height_at(fx, fz) + 0.18, fz)))
 			flower_c.append([Color("f0e8d0"), Color("f0c840"), Color("b890e0"), Color("e86a5a")][randi() % 4])
-	for i in 160:
+	for i in int(160 * MORE):
 		var x := randf_range(-half, half)
 		var z := randf_range(-half, half)
 		if _near_flat(x, z, 0.0):
@@ -350,7 +396,7 @@ func _props() -> void:
 			rrec["shape"] = rc
 	var bush_x := []
 	var bush_c := []
-	for i in 240:
+	for i in int(240 * MORE):
 		var x := randf_range(-half, half)
 		var z := randf_range(-half, half)
 		if Vector2(x, z).length() < 6.0 or absf(z - _road_z(x)) < 5.0:
@@ -364,34 +410,34 @@ func _props() -> void:
 	var trunk := CylinderMesh.new(); trunk.top_radius = 0.35; trunk.bottom_radius = 0.6; trunk.height = 1.0; trunk.radial_segments = 6; trunk.rings = 1
 	var tm := StandardMaterial3D.new(); tm.albedo_color = Color("5a4634"); tm.roughness = 1.0
 	Tex.apply(tm, "bark", 0.9)
-	var trunk_mm := _mm(trunk, tm, trunk_x)
+	var trunk_mm := _mmc(trunk, tm, trunk_x, [], 200.0)
 	var crown := CylinderMesh.new(); crown.top_radius = 0.0; crown.bottom_radius = 1.0; crown.height = 1.6; crown.radial_segments = 7; crown.rings = 1
 	var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = 0.9
 	cm.rim_enabled = false
 	Tex.apply(cm, "needles", 0.55)
-	var crown_mm := _mm(crown, cm, crown_x, crown_c)
+	var crown_mm := _mmc(crown, cm, crown_x, crown_c, 200.0)
 	var shroom := CylinderMesh.new(); shroom.top_radius = 0.05; shroom.bottom_radius = 0.22; shroom.height = 0.25; shroom.radial_segments = 6; shroom.rings = 1
 	var smat := StandardMaterial3D.new(); smat.vertex_color_use_as_albedo = true
-	_mm(shroom, smat, shroom_x, shroom_c)
+	_mmc(shroom, smat, shroom_x, shroom_c, 60.0)
 	var flower := SphereMesh.new(); flower.radius = 0.07; flower.height = 0.1; flower.radial_segments = 5; flower.rings = 2
 	var fmat := StandardMaterial3D.new(); fmat.vertex_color_use_as_albedo = true; fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mm(flower, fmat, flower_x, flower_c)
+	_mmc(flower, fmat, flower_x, flower_c, 50.0)
 	var rock := SphereMesh.new(); rock.radius = 0.5; rock.height = 1.0; rock.radial_segments = 6; rock.rings = 3
 	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("74726a"); rm.roughness = 1.0
 	Tex.apply(rm, "rock", 0.9)
-	var rock_mm := _mm(rock, rm, rock_x)
+	var rock_mm := _mmc(rock, rm, rock_x, [], 130.0)
 	var bush := SphereMesh.new(); bush.radius = 0.6; bush.height = 1.0; bush.radial_segments = 8; bush.rings = 4
 	var bm2 := StandardMaterial3D.new(); bm2.vertex_color_use_as_albedo = true; bm2.roughness = 0.9
 	bm2.rim_enabled = true; bm2.rim = 0.4
 	Tex.apply(bm2, "needles", 1.2)
-	var bush_mm := _mm(bush, bm2, bush_x, bush_c)
+	var bush_mm := _mmc(bush, bm2, bush_x, bush_c, 90.0)
 	# make them all hittable
 	for t in trees:
 		var hv := Harvest.new()
 		hv.kind = "tree"; hv.item = "wood"; hv.hits = 3; hv.max_hits = 3; hv.radius = t["r"]
-		hv.mm_parts = [[trunk_mm, t["t"], trunk_mm.get_instance_transform(t["t"])]]
+		hv.mm_parts = [_part(trunk_mm, t["t"])]
 		for ci in t["c"]:
-			hv.mm_parts.append([crown_mm, ci, crown_mm.get_instance_transform(ci)])
+			hv.mm_parts.append(_part(crown_mm, ci))
 		hv.blocker = t["shape"]
 		hv.position = t["pos"]
 		add_child(hv)
@@ -400,14 +446,14 @@ func _props() -> void:
 			continue
 		var hv := Harvest.new()
 		hv.kind = "rock"; hv.item = "stone"; hv.hits = 4; hv.max_hits = 4; hv.radius = r["r"]
-		hv.mm_parts = [[rock_mm, r["i"], rock_mm.get_instance_transform(r["i"])]]
+		hv.mm_parts = [_part(rock_mm, r["i"])]
 		hv.blocker = r.get("shape")
 		hv.position = r["pos"]
 		add_child(hv)
 	for bsh in bushes:
 		var hv := Harvest.new()
 		hv.kind = "bush"; hv.item = "fruit" if bsh["fruit"] else "fiber"; hv.hits = 1; hv.max_hits = 1; hv.radius = 0.7
-		hv.mm_parts = [[bush_mm, bsh["i"], bush_mm.get_instance_transform(bsh["i"])]]
+		hv.mm_parts = [_part(bush_mm, bsh["i"])]
 		hv.position = bsh["pos"]
 		add_child(hv)
 		if bsh["fruit"]:   # glowing berries so you can spot fruit bushes
@@ -421,7 +467,7 @@ func _props() -> void:
 				hv.visuals.append(berry)
 				hv.berry_meshes.append(berry)
 	# junk piles (scrap for ammo)
-	for i in 34:
+	for i in int(34 * MORE):
 		var x := randf_range(-half, half)
 		var z := randf_range(-half, half)
 		if _near_flat(x, z, 1.0) or Vector2(x, z).length() < 25.0:

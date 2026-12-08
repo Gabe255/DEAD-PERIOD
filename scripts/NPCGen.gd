@@ -1,0 +1,72 @@
+class_name NPCGen
+## Random people: a body sheet (build x top x hairstyle, 84 of them in assets/sprites/gen) plus a random
+## palette for skin, hair, top, inner shirt, pants and shoes. The sheets store "which part is this pixel"
+## instead of colours; a tiny shader paints them, so one sheet makes endless different people.
+
+const BUILDS := ["slim", "mid", "big"]
+const TOPS := ["tee", "hoodie", "vest", "overalls"]
+const HAIRS := ["short", "bob", "long", "twists", "afro", "bun", "cap"]
+const SKIN := ["f1c8a4", "e0ac84", "c68a5e", "a86e46", "8a5634", "6e4028", "5a3422", "3e2418"]
+const HAIR := ["16100c", "16100c", "2a1c14", "4a3020", "6a4024", "8a5a2a", "c89a5a", "e0c890", "8a8a8a", "d8d8d8", "3a5ab0", "c04080", "a03020"]
+const CLOTH := ["2e3550", "a8382a", "2a7a5a", "6a5a8a", "c8a040", "3a6a9a", "e8e4da", "26262c", "8a4a6a", "4a6a3a", "d07a30", "5a7a8a", "b03a5a", "e0d050"]
+const PANTS := ["3a4a6a", "2a2a30", "5a5a4a", "a6a6aa", "6a5038", "4a6494", "1a1a22", "7a6a50"]
+const SHOES := ["e8e8e8", "1a1a1a", "5a3a20", "c03030", "3a5ab0"]
+const FIRST := ["Sam", "Alex", "Jamie", "Chris", "Pat", "Morgan", "Taylor", "Jordan", "Casey", "Riley", "Drew", "Quinn",
+	"Andre", "Maya", "Luis", "Priya", "Omar", "Grace", "Hank", "Tasha", "Wes", "Nina", "Carlos", "June", "Reggie", "Bea"]
+
+static var _shader: Shader
+
+
+## A random person. Same seed -> same person (so the people you saved look the same after a reload).
+static func look(seed := -1) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	if seed >= 0:
+		r.seed = hash("npc%d" % seed)   # neighbouring seeds would give look-alike people
+	else:
+		r.randomize()
+	var b: String = BUILDS[r.randi() % BUILDS.size()]
+	var pick := func(a: Array) -> String: return a[r.randi() % a.size()]
+	var name: String = FIRST[r.randi() % FIRST.size()]
+	if name == "Jordan":
+		name = "Jo"   # there's only one Jordan
+	return {
+		"sheet": "%s_%s_%s" % [b, TOPS[r.randi() % TOPS.size()], HAIRS[r.randi() % HAIRS.size()]],
+		"h": r.randf_range(1.62, 1.78) + (0.08 if b == "big" else 0.0),
+		"name": name,
+		"pal": {1: pick.call(SKIN), 2: pick.call(HAIR), 3: pick.call(CLOTH), 5: pick.call(CLOTH), 6: pick.call(PANTS), 7: pick.call(SHOES)},
+	}
+
+
+static func material(lk: Dictionary, tex: Texture2D) -> ShaderMaterial:
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D tex : filter_nearest;
+uniform vec3 pal[16];
+uniform bool bill = true;
+void vertex() {
+	if (bill) {   // stand up and face the camera (turning only round Y), keep the rig's squash/stretch
+		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(normalize(cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[2].xyz)), 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(normalize(cross(INV_VIEW_MATRIX[0].xyz, vec3(0.0, 1.0, 0.0))), 0.0), MODEL_MATRIX[3]);
+		MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+		MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+	}
+}
+void fragment() {
+	vec4 t = texture(tex, UV);
+	if (t.a < 0.5) { discard; }
+	int slot = int(round(t.r * 255.0 / 16.0));
+	vec3 c = slot >= 15 ? vec3(t.g * 2.0) : pal[slot] * (t.g * 255.0 / 128.0);
+	ALBEDO = clamp(c, 0.0, 1.0) * COLOR.rgb;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _shader
+	var pal := PackedVector3Array()
+	pal.resize(16)
+	for k in lk["pal"]:
+		var c := Color(str(lk["pal"][k]))
+		pal[int(k)] = Vector3(c.r, c.g, c.b)
+	m.set_shader_parameter("pal", pal)
+	m.set_shader_parameter("tex", tex)
+	return m

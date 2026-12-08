@@ -71,11 +71,24 @@ func build(s: Dictionary) -> void:
 	style = DEFAULT.duplicate()
 	style.merge(s, true)
 	id = s.get("sprite", "elijah")
-	cfg = CHARS[id]
-	var c: Array = _load(id)
+	var c: Array
+	var gen_mat: ShaderMaterial = null
+	if s.has("gen"):   # a generated person (NPCGen): one body sheet, painted by a palette shader
+		var lk: Dictionary = s["gen"]
+		id = "gen"
+		cfg = {"front": true, "h": lk["h"], "anims": GEN_ROWS}
+		var g0: Array = _load_gen(lk["sheet"])
+		var px: float = float(lk["h"]) / g0[1]
+		c = [g0[0], px, g0[2] * px]
+		gen_mat = NPCGen.material(lk, g0[3])
+	else:
+		cfg = CHARS[id]
+		c = _load(id)
 	spr = AnimatedSprite3D.new()
 	spr.sprite_frames = c[0]
 	spr.pixel_size = c[1]
+	if gen_mat:
+		spr.material_override = gen_mat
 	spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -94,6 +107,37 @@ func build(s: Dictionary) -> void:
 		hips.add_child(p)
 		joints[j] = p
 	_play("idle")
+
+
+const GEN_ROWS := {"idle": 5, "walk": 9, "talk": 7, "wave": 6}
+const GEN_FRAMES := {"idle": 4, "walk": 8, "talk": 4, "wave": 4}
+
+
+## [SpriteFrames, drawn height in px, feet offset in px from the frame centre, sheet texture]
+static func _load_gen(sheet: String) -> Array:
+	var key := "gen:" + sheet
+	if _cache.has(key):
+		return _cache[key]
+	var tex: Texture2D = load(DIR + "gen/" + sheet + ".png")
+	var sf := SpriteFrames.new()
+	sf.remove_animation("default")
+	var row := 0
+	for a in GEN_ROWS:
+		sf.add_animation(a)
+		sf.set_animation_speed(a, GEN_ROWS[a])
+		sf.set_animation_loop(a, true)
+		for i in GEN_FRAMES[a]:
+			var at := AtlasTexture.new()
+			at.atlas = tex
+			at.region = Rect2(i * 100, row * 100, 100, 100)
+			sf.add_frame(a, at)
+		row += 1
+	var img: Image = tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var used := img.get_region(Rect2i(0, 0, 100, 100)).get_used_rect()
+	_cache[key] = [sf, maxf(used.size.y, 1.0), used.end.y - 50.0, tex]
+	return _cache[key]
 
 
 static func _load(cid: String) -> Array:
@@ -278,6 +322,8 @@ func _process(delta: float) -> void:
 	if down != _down:
 		_down = down
 		spr.billboard = BaseMaterial3D.BILLBOARD_DISABLED if down else BaseMaterial3D.BILLBOARD_FIXED_Y
+		if spr.material_override is ShaderMaterial:
+			(spr.material_override as ShaderMaterial).set_shader_parameter("bill", not down)
 	# procedural life: bob when walking, breathe, stretch on wind-up, squash + lunge on strikes
 	var bob := absf(sin(_t2 * 11.0)) * 0.07 * mv
 	var breathe := sin(_t2 * 2.2) * 0.012
