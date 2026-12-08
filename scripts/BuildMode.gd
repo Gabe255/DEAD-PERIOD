@@ -328,30 +328,30 @@ class Piece:
 		var s := not ghost
 		match kind:
 			"wall":
-				_b(r, Vector3(2.0, 2.4, 0.2), Vector3(0, 1.2, 0), WOOD, s, "wood")
+				_b(r, Vector3(2.0, 2.4, 0.2), Vector3(0, 1.2, 0), WOOD, s, "planks")
 				for y in [0.5, 1.9]:
 					_b(r, Vector3(2.0, 0.12, 0.24), Vector3(0, y, 0), PLANK, false)
 			"door":
-				_b(r, Vector3(0.55, 2.4, 0.2), Vector3(-0.725, 1.2, 0), WOOD, s, "wood")
-				_b(r, Vector3(0.55, 2.4, 0.2), Vector3(0.725, 1.2, 0), WOOD, s, "wood")
-				_b(r, Vector3(0.9, 0.35, 0.2), Vector3(0, 2.225, 0), WOOD, s, "wood")
+				_b(r, Vector3(0.55, 2.4, 0.2), Vector3(-0.725, 1.2, 0), WOOD, s, "planks")
+				_b(r, Vector3(0.55, 2.4, 0.2), Vector3(0.725, 1.2, 0), WOOD, s, "planks")
+				_b(r, Vector3(0.9, 0.35, 0.2), Vector3(0, 2.225, 0), WOOD, s, "planks")
 			"window":
-				_b(r, Vector3(2.0, 0.9, 0.2), Vector3(0, 0.45, 0), WOOD, s, "wood")
-				_b(r, Vector3(2.0, 0.6, 0.2), Vector3(0, 2.1, 0), WOOD, s, "wood")
-				_b(r, Vector3(0.5, 0.9, 0.2), Vector3(-0.75, 1.35, 0), WOOD, s, "wood")
-				_b(r, Vector3(0.5, 0.9, 0.2), Vector3(0.75, 1.35, 0), WOOD, s, "wood")
+				_b(r, Vector3(2.0, 0.9, 0.2), Vector3(0, 0.45, 0), WOOD, s, "planks")
+				_b(r, Vector3(2.0, 0.6, 0.2), Vector3(0, 2.1, 0), WOOD, s, "planks")
+				_b(r, Vector3(0.5, 0.9, 0.2), Vector3(-0.75, 1.35, 0), WOOD, s, "planks")
+				_b(r, Vector3(0.5, 0.9, 0.2), Vector3(0.75, 1.35, 0), WOOD, s, "planks")
 				_b(r, Vector3(1.0, 0.06, 0.26), Vector3(0, 0.92, 0), PLANK, false)
 			"floor":
-				_b(r, Vector3(2.0, 0.15, 2.0), Vector3(0, 0.075, 0), PLANK, s, "wood")
+				_b(r, Vector3(2.0, 0.15, 2.0), Vector3(0, 0.075, 0), PLANK, s, "planks")
 			"stairs":
 				for k in 6:
-					_b(r, Vector3(1.2, 0.4 * (k + 1), 0.4), Vector3(0, 0.2 * (k + 1), 1.0 - k * 0.4), PLANK, s, "wood")
+					_b(r, Vector3(1.2, 0.4 * (k + 1), 0.4), Vector3(0, 0.2 * (k + 1), 1.0 - k * 0.4), PLANK, s, "planks")
 			"roof":
 				_b(r, Vector3(2.1, 0.12, 2.1), Vector3(0, 0.06, 0), Color("6a5040"), s)
 			"tower":
 				for o in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
 					_b(r, Vector3(0.2, 4.0, 0.2), o + Vector3(0, 2.0, 0), WOOD, s)
-				_b(r, Vector3(2.6, 0.15, 2.6), Vector3(0, 4.0, 0), PLANK, s, "wood")
+				_b(r, Vector3(2.6, 0.15, 2.6), Vector3(0, 4.0, 0), PLANK, s, "planks")
 				for side in [Vector3(0, 4.5, -1.25), Vector3(0, 4.5, 1.25)]:
 					_b(r, Vector3(2.6, 0.9, 0.1), side, WOOD, s)
 				_b(r, Vector3(0.1, 0.9, 2.6), Vector3(1.25, 4.5, 0), WOOD, s)
@@ -381,7 +381,7 @@ class Piece:
 				_b(r, Vector3(0.9, 0.12, 1.85), Vector3(0, 0.41, 0), Color("5a7a9a"), false)
 				_b(r, Vector3(0.6, 0.12, 0.35), Vector3(0, 0.5, -0.7), Color("f0ece0"), false)
 			"crate":
-				_b(r, Vector3(0.9, 0.7, 0.7), Vector3(0, 0.35, 0), PLANK, s, "wood")
+				_b(r, Vector3(0.9, 0.7, 0.7), Vector3(0, 0.35, 0), PLANK, s, "planks")
 				for y in [0.1, 0.6]:
 					_b(r, Vector3(0.94, 0.08, 0.74), Vector3(0, y, 0), WOOD, false)
 			"garden":
@@ -397,7 +397,7 @@ class Piece:
 					l.distance_fade_enabled = true; l.distance_fade_begin = 40.0; l.distance_fade_length = 10.0
 					r.add_child(l)
 			"bench":
-				_b(r, Vector3(1.8, 0.9, 0.8), Vector3(0, 0.45, 0), WOOD, s, "wood")
+				_b(r, Vector3(1.8, 0.9, 0.8), Vector3(0, 0.45, 0), WOOD, s, "planks")
 				_b(r, Vector3(1.9, 0.08, 0.9), Vector3(0, 0.94, 0), PLANK, false)
 				_b(r, Vector3(0.25, 0.2, 0.25), Vector3(0.6, 1.08, 0), Color("4a4e54"), false)
 				_b(r, Vector3(1.6, 0.9, 0.05), Vector3(0, 1.5, -0.42), Color("b89868"), false)
