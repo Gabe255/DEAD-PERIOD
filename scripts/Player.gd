@@ -776,9 +776,10 @@ func _find_focus() -> void:
 	var look := -cam.global_basis.z if cam else facing_vec()
 	var best := INF
 	for n in get_tree().get_nodes_in_group("interact"):
-		var to: Vector3 = n.global_position - eye
+		var at: Vector3 = n.focus_point() if n.has_method("focus_point") else n.global_position
+		var to: Vector3 = at - eye
 		var d := to.length()
-		if d > 3.0 or (n.global_position.distance_to(global_position) > 2.8 and d > 2.4):
+		if d > 3.0 or (at.distance_to(global_position) > 2.8 and d > 2.4):
 			continue
 		var dot := look.dot(to / maxf(d, 0.01))
 		var score := d + (1.0 - dot) * 2.2

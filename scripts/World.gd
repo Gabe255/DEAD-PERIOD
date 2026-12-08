@@ -1188,8 +1188,8 @@ func _downtown() -> void:
 	_wreck(Vector2(46, MAIN.y - 1), 1.9, Color("3a3a40"), -0.06)
 	var tyler_car := _wreck(Vector2(14, MAIN.y), 0.15, Color("8a6a20"), 0.0, true)
 	# survivors: inside the bakery and the pharmacy (zombies at the door), behind the mart counter, on a car
-	_survivor("rosa", bakery.to_global(Vector3(0.6, 0.15, -1.3)))
-	_survivor("okafor", pharm.to_global(Vector3(-0.6, 0.15, -1.3)))
+	_survivor("rosa", bakery.to_global(Vector3(1.2, 0.15, -1.0)))     # in the aisle (the shelves run front to back at x -2.0 and 0.4)
+	_survivor("okafor", pharm.to_global(Vector3(-0.8, 0.15, -1.0)))
 	_survivor("dev", mart.to_global(Vector3(2.6, 0.15, 0.1)))
 	_survivor("tyler", tyler_car.to_global(Vector3(0, 0, 0.2)), 1.66)
 	var ins: Vector3 = mart.to_global(Vector3(-1.0, 0, 0.6))

@@ -96,11 +96,29 @@ func _ready() -> void:
 	rig._play("idle")
 
 
+## Where the player aims to talk to them: their chest, even when they're up on a car roof.
+func focus_point() -> Vector3:
+	return global_position + Vector3(0, perch + 1.0, 0)
+
+
+## Zombies close enough to keep them scared. One stuck behind a wall or inside a house doesn't count
+## unless it's right next to them (otherwise you could never clear it and they'd never come down).
 func _danger() -> int:
 	var n := 0
+	var me := focus_point()
+	var space := get_world_3d().direct_space_state
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if not e.dead and e.global_position.distance_to(global_position) < float(info["r"]):
-			n += 1
+		if e.dead:
+			continue
+		var dist: float = e.global_position.distance_to(global_position)
+		if dist >= float(info["r"]):
+			continue
+		if dist > 4.0:
+			var q := PhysicsRayQueryParameters3D.create(e.global_position + Vector3(0, 1.0, 0), me, 1)
+			q.exclude = [e.get_rid()] if e is CollisionObject3D else []
+			if not space.intersect_ray(q).is_empty():
+				continue   # walled off: can't get to them
+		n += 1
 	return n
 
 
@@ -148,6 +166,7 @@ func _saved() -> void:
 	Game.saved.append(id)
 	Game.toast.emit("%s is heading for Ray's camp   (+%s)" % [info["name"], ", ".join(info["give"].keys().map(func(k): return "%d %s" % [info["give"][k], Game.ITEM_NAMES.get(k, k)]))])
 	Sfx.play("clear", global_position, -6.0)
+	_exit_path()
 	if perch > 0.0:
 		var tw := rig.create_tween()
 		tw.tween_property(rig, "position:y", 0.0, 0.35)
@@ -170,6 +189,15 @@ func _process(delta: float) -> void:
 		"leaving":
 			_leave_t += delta
 			rig._play("walk")
+			if not _path.is_empty():   # out the door first
+				var wp: Vector3 = _path[0]
+				var tw := Vector3(wp.x - global_position.x, 0, wp.z - global_position.z)
+				if tw.length() < 0.35:
+					_path.pop_front()
+				else:
+					global_position += tw.normalized() * minf(2.6 * delta, tw.length())
+					look_at(global_position + tw, Vector3.UP)
+				return
 			var to := Vector3(-global_position.x, 0, -global_position.z)   # camp is at the origin
 			if to.length() > 1.0:
 				var dl := _steer(to.normalized())
@@ -298,6 +326,27 @@ func _face_to(at: Vector3) -> void:
 
 
 ## Walk around walls, tents and fences instead of through them: try straight, then angled off to each side.
+## Inside a shop or house: walk to the front door and out onto the street before heading for camp.
+var _path: Array = []
+func _exit_path() -> void:
+	var best: Node3D = null
+	var bd := 8.0
+	for h in get_tree().get_nodes_in_group("houses"):
+		var dd: float = h.global_position.distance_to(global_position)
+		if dd < bd:
+			var lp: Vector3 = h.to_local(global_position)
+			if absf(lp.x) < h.W * 0.5 and absf(lp.z) < h.D * 0.5:   # actually inside it
+				best = h; bd = dd
+	if best == null:
+		return
+	if not best.broken and best.has_method("open_door"):
+		best.open_door()
+	var hz: float = best.D * 0.5
+	var lp0: Vector3 = best.to_local(global_position)
+	_path = [best.to_global(Vector3(lp0.x, 0, hz - 0.9)),      # straight up their aisle
+		best.to_global(Vector3(best.dx, 0, hz - 0.9)), best.to_global(Vector3(best.dx, 0, hz + 2.4))]
+
+
 func _steer(d: Vector3) -> Vector3:
 	for ang in [0.0, 0.6, -0.6, 1.2, -1.2]:
 		var t := d.rotated(Vector3.UP, ang)

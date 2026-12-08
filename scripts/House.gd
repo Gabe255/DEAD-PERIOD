@@ -100,7 +100,11 @@ func _ready() -> void:
 	elif home:
 		var inside := Node3D.new(); inside.position.y = 0.15; add_child(inside)
 		for wall in [[Vector3(0.02, WALL_H, D - 0.4), Vector3(-hx + 0.11, 0, 0)], [Vector3(0.02, WALL_H, D - 0.4), Vector3(hx - 0.11, 0, 0)],
-				[Vector3(W - 0.4, WALL_H, 0.02), Vector3(0, 0, -hz + 0.11)], [Vector3(W - 0.4, WALL_H, 0.02), Vector3(0, 0, hz - 0.11)]]:
+				[Vector3(W - 0.4, WALL_H, 0.02), Vector3(0, 0, -hz + 0.11)],
+				# the front wall: left and right of the doorway, and above it (the door has to show from inside)
+				[Vector3(hx - 0.2 + dx - 0.7, WALL_H, 0.02), Vector3((-hx + 0.2 + dx - 0.7) * 0.5, 0, hz - 0.11)],
+				[Vector3(hx - 0.2 - dx - 0.7, WALL_H, 0.02), Vector3((hx - 0.2 + dx + 0.7) * 0.5, 0, hz - 0.11)],
+				[Vector3(1.4, WALL_H - 2.2, 0.02), Vector3(dx, (2.35 + (WALL_H - 2.2) * 0.5) - (WALL_H * 0.5 - 0.15), hz - 0.11)]]:
 			_piece(null, wall[0], wall[1] + Vector3(0, WALL_H * 0.5 - 0.15, 0), Color("d8c8a8"))   # painted inside
 		HomeSet.build(inside, true)
 		var l := OmniLight3D.new(); l.position = Vector3(0, 2.6, 0); l.light_color = Color("ffe8c8")
