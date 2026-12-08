@@ -10,6 +10,7 @@ const TRACKS := {
 	"chase": ["res://assets/music/chase.ogg", -7.0],
 	"camp": ["res://assets/music/camp.ogg", -10.0],
 	"arcade": ["res://assets/music/arcade_a.ogg", -11.0],
+	"dream": ["res://assets/music/dream.ogg", -8.0],
 }
 const OCTAVE := ["res://assets/music/octave_808_weather.ogg", "res://assets/music/octave_northside.ogg", "res://assets/music/octave_overdrive.ogg"]
 

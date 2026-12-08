@@ -39,6 +39,7 @@ var _back := Vector3.ZERO
 var _back_yaw := 0.0
 var _tint: CanvasLayer
 var _hidden: Array = []
+var _vm: Node
 
 
 func build() -> void:
@@ -95,7 +96,16 @@ func start(id: String) -> void:
 	_box(Vector3(60, 0.4, 60), Vector3(0, -0.2, 0), Color("6a8a4a"), true)       # ground
 	var lt := OmniLight3D.new(); lt.position = Vector3(0, 8, 0); lt.omni_range = 30.0; lt.light_energy = 1.6; lt.light_color = Color("ffe0b0")
 	_set.add_child(lt)
+	_dream_sky()
 	call("_set_" + id)
+	if w.banter and w.banter.get("_queue") != null:
+		w.banter._queue.clear()
+	for c in w.get_children():   # no gun in a memory: you're a kid
+		if c.get_script() and String(c.get_script().resource_path).ends_with("Viewmodel.gd"):
+			c.visible = false
+			_vm = c
+	if w.get("music"):
+		w.music.override = "dream"
 	p.global_position = FB + Vector3(0, 0.4, 6)
 	p.yaw = 0.0
 	# warm, hazy tint over everything
@@ -119,6 +129,10 @@ func _end() -> void:
 	var rows: Array = [["Reward", m["reward"]], ["Memories", "%d / %d" % [done.size(), LIST.size()]]]
 	active = ""
 	_goal = Vector3.INF
+	if w.get("music"):
+		w.music.override = ""
+	if _vm:
+		_vm.visible = true
 	_set.queue_free()
 	_tint.queue_free()
 	for h in _hidden:
@@ -200,99 +214,364 @@ func _sign(t: String, pos: Vector3, c := Color("2a2a2a"), px := 0.01) -> void:
 	_set.add_child(l)
 
 
+## A warm gradient dome around the set (hides the real world and its fog) and golden motes drifting in the air.
+func _dream_sky() -> void:
+	var dome := MeshInstance3D.new()
+	var sp := SphereMesh.new(); sp.radius = 40.0; sp.height = 80.0; sp.radial_segments = 24; sp.rings = 12
+	dome.mesh = sp
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.set_color(0, Color("ffd9a8")); gr.set_color(1, Color("f2b8c6"))
+	gr.add_point(0.45, Color("ffe8c8"))
+	gr.add_point(0.62, Color("bcd4f0"))
+	gt.gradient = gr; gt.fill_from = Vector2(0, 1); gt.fill_to = Vector2(0, 0); gt.width = 4; gt.height = 64
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.cull_mode = BaseMaterial3D.CULL_FRONT
+	dm.albedo_texture = gt
+	dm.set("disable_fog", true)
+	dome.material_override = dm
+	dome.position = Vector3(0, 0, -2)
+	_set.add_child(dome)
+	# a few soft cloud puffs on the horizon
+	var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cm.albedo_color = Color(1, 0.97, 0.92, 0.7); cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.set("disable_fog", true)
+	for i in 9:
+		var a := -PI * 0.9 + i * PI * 0.2 + randf_range(-0.1, 0.1)
+		var c := MeshInstance3D.new(); var cs := SphereMesh.new(); cs.radius = randf_range(3.0, 5.5); cs.height = cs.radius * 1.1
+		c.mesh = cs; c.material_override = cm
+		c.position = Vector3(cos(a) * 34.0, randf_range(9, 16), sin(a) * 34.0 - 2.0); c.scale = Vector3(2.2, 0.55, 1.0)
+		c.rotation.y = -a
+		_set.add_child(c)
+	# golden dust motes
+	var pt := CPUParticles3D.new()
+	pt.amount = 70; pt.lifetime = 7.0; pt.preprocess = 7.0
+	pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; pt.emission_box_extents = Vector3(10, 2.5, 10)
+	pt.direction = Vector3(0, 1, 0); pt.spread = 180.0; pt.initial_velocity_min = 0.05; pt.initial_velocity_max = 0.2
+	pt.gravity = Vector3(0, 0.03, 0)
+	pt.scale_amount_min = 0.5; pt.scale_amount_max = 1.2
+	var pm := SphereMesh.new(); pm.radius = 0.025; pm.height = 0.05; pm.radial_segments = 6; pm.rings = 3
+	pt.mesh = pm
+	var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.albedo_color = Color("fff0b8")
+	pt.material_override = mm
+	pt.position = Vector3(0, 1.8, 0)
+	_set.add_child(pt)
+
+
+func _cyl(r: float, h: float, pos: Vector3, c: Color, top := -1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
+	cm.top_radius = r if top < 0.0 else top; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 10
+	mi.mesh = cm; mi.material_override = Tex.mat(c); mi.position = pos
+	_set.add_child(mi)
+	return mi
+
+
+func _tree(pos: Vector3, h := 5.0, leafy := true) -> void:
+	_cyl(0.18, h * 0.5, pos + Vector3(0, h * 0.25, 0), Color("5a4030"))
+	if leafy:   # round, soft, summery
+		for k in 3:
+			var b := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = h * (0.32 - k * 0.05); s.height = s.radius * 1.8
+			b.mesh = s; b.material_override = Tex.mat([Color("5a9a48"), Color("6aaa50"), Color("7ab858")][k])
+			b.position = pos + Vector3(randf_range(-0.3, 0.3), h * (0.55 + k * 0.14), randf_range(-0.3, 0.3))
+			_set.add_child(b)
+	else:       # pine
+		for k in 3:
+			_cyl(h * (0.28 - k * 0.07), h * 0.32, pos + Vector3(0, h * (0.42 + k * 0.18), 0), Color("3a6a40").lightened(k * 0.06), 0.0)
+
+
+func _tufts(n: int, cx: float, cz: float, rx: float, rz: float, c := Color("7aa858")) -> void:
+	for i in n:
+		var t := _box(Vector3(0.06, randf_range(0.12, 0.3), 0.06), Vector3(cx + randf_range(-rx, rx), 0.08, cz + randf_range(-rz, rz)), c.lightened(randf() * 0.15))
+		t.rotation = Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.3, 0.3))
+	for i in n / 6:   # little flowers
+		var f := _box(Vector3(0.07, 0.07, 0.07), Vector3(cx + randf_range(-rx, rx), 0.16, cz + randf_range(-rz, rz)),
+			[Color("f8e070"), Color("f0f0f0"), Color("e88aa8"), Color("a88ae8")][randi() % 4])
+		f.material_override = _glow(f.material_override.albedo_color, 0.3)
+
+
+func _window(pos: Vector3, size: Vector2, sky: Color, rot := 0.0) -> void:
+	var fr := _box(Vector3(size.x + 0.12, size.y + 0.12, 0.08), pos, Color("f0ece0")); fr.rotation.y = rot
+	var gl := _box(Vector3(size.x, size.y, 0.1), pos, sky); gl.rotation.y = rot
+	gl.material_override = _glow(sky, 0.9)
+	var bar := _box(Vector3(0.05, size.y, 0.12), pos, Color("f0ece0")); bar.rotation.y = rot
+	var bar2 := _box(Vector3(size.x, 0.05, 0.12), pos, Color("f0ece0")); bar2.rotation.y = rot
+
+
 func _set_bella() -> void:
-	_box(Vector3(14, 0.05, 6), Vector3(0, 0.03, -2), Color("c8c0b0"))
-	_box(Vector3(14, 3.2, 0.3), Vector3(0, 1.6, -5.2), Color("d8d0c0"), true)
-	_sign("HOLLOWBROOK ANIMAL SHELTER\nADOPT LOVE", Vector3(0, 2.6, -5.0), Color("3a6a9a"))
+	# the shelter: tiled floor, warm walls, kennel row on the left, the front desk on the right
+	_box(Vector3(14, 0.05, 12), Vector3(0, 0.03, 0), Color("d8ccb4"))
+	for i in 14:
+		_box(Vector3(0.02, 0.055, 12), Vector3(-7 + i, 0.03, 0), Color("c4b89e"))
+	_box(Vector3(14, 3.4, 0.3), Vector3(0, 1.7, -5.6), Color("e8d8b8"), true)
+	_box(Vector3(0.3, 3.4, 12), Vector3(-7, 1.7, 0), Color("e8d8b8"), true)
+	_box(Vector3(0.3, 3.4, 12), Vector3(7, 1.7, 0), Color("e8d8b8"), true)
+	_box(Vector3(14, 0.9, 0.32), Vector3(0, 0.45, -5.58), Color("8ab0c8"))               # painted wainscot
+	_box(Vector3(14.6, 0.2, 12.6), Vector3(0, 3.5, 0), Color("f4ece0"))
+	for x in [-4.0, 0.0, 4.0]:
+		var lamp := _box(Vector3(1.2, 0.08, 0.3), Vector3(x, 3.35, -1.0), Color("fff4d8")); lamp.material_override = _glow(Color("fff4d8"), 1.5)
+	_sign("HOLLOWBROOK ANIMAL SHELTER", Vector3(0, 2.9, -5.42), Color("3a6a9a"))
+	_sign("ADOPT  ♥  LOVE  ♥  REPEAT", Vector3(0, 2.45, -5.42), Color("c85a5a"), 0.007)
+	_window(Vector3(-6.82, 2.0, 1.5), Vector2(1.6, 1.1), Color("fff0c8"), PI * 0.5)
+	_window(Vector3(6.82, 2.0, -1.5), Vector2(1.6, 1.1), Color("fff0c8"), PI * 0.5)
+	# kennels: bars, a name card, a blanket and bowl each
+	var names := ["MAX", "DAISY", "BUSTER", "?", "LUNA"]
 	for k in 5:
 		var x := -6.0 + k * 3.0
-		for side in [-1.4, 1.4]:
-			_box(Vector3(0.06, 1.4, 2.4), Vector3(x + side, 0.7, -3.8), Color("a8b0b8"), true)
-		_box(Vector3(2.6, 1.3, 0.04), Vector3(x, 0.65, -2.6), Color("9aa4ae"))     # wire front (see-through-ish)
-		_box(Vector3(1.0, 0.1, 0.8), Vector3(x, 0.08, -4.2), [Color("c84a3a"), Color("3a7ac8"), Color("e8c040")][k % 3])
-	var pup := _who("bella", Vector3(3.0, 0.05, -3.4), 0.55, 0.0, "idle")
+		for side in [-1.45, 1.45]:
+			_box(Vector3(0.08, 1.5, 2.4), Vector3(x + side, 0.75, -4.2), Color("a8b0b8"), true)
+		for b in 9:
+			_box(Vector3(0.03, 1.4, 0.03), Vector3(x - 1.2 + b * 0.3, 0.7, -3.0), Color("8a949e"))
+		_box(Vector3(2.9, 0.05, 0.05), Vector3(x, 1.4, -3.0), Color("8a949e"))
+		_box(Vector3(2.9, 0.05, 0.05), Vector3(x, 0.05, -3.0), Color("8a949e"))
+		_box(Vector3(1.2, 0.08, 0.9), Vector3(x - 0.3, 0.08, -4.6), [Color("c84a3a"), Color("3a7ac8"), Color("e8c040"), Color("8ac8a0"), Color("c88ad8")][k])
+		_cyl(0.14, 0.08, Vector3(x + 0.8, 0.06, -3.6), Color("c0c4c8"))
+		_sign(names[k], Vector3(x, 1.65, -2.96), Color("2a2a2a"), 0.005)
+		_box(Vector3(0.6, 0.3, 0.02), Vector3(x, 1.65, -2.98), Color("f8f4e8"))
+		if k != 3 and randf() < 0.8:
+			_box(Vector3(0.5, 0.25, 0.25), Vector3(x - 0.3, 0.25, -4.5), [Color("4a3a30"), Color("d8c8a8"), Color("2a2a2a"), Color("a86a3a")][k % 4])   # a sleeping dog
+	var pup := _who("bella", Vector3(3.0, 0.05, -3.6), 0.55, 0.0, "idle")
 	pup.set_meta("pup", true)
+	# front desk, leashes on hooks, a corkboard of adopted dogs, treats jar
+	_box(Vector3(2.6, 1.0, 0.8), Vector3(4.6, 0.5, 2.5), Color("8a6a4a"), true)
+	_box(Vector3(2.8, 0.06, 1.0), Vector3(4.6, 1.03, 2.5), Color("c8a878"))
+	_cyl(0.12, 0.25, Vector3(4.0, 1.18, 2.4), Color("e8f0f0"))
+	_box(Vector3(0.3, 0.25, 0.03), Vector3(5.2, 1.18, 2.3), Color("2a2a2a"))
+	_box(Vector3(0.04, 1.2, 1.8), Vector3(6.82, 1.6, 2.5), Color("b8945a"))
+	for i in 8:
+		_box(Vector3(0.05, 0.22, 0.18), Vector3(6.78, 1.3 + (i / 4) * 0.5, 1.85 + (i % 4) * 0.42), [Color("f0e8d8"), Color("e8d0b0"), Color("d8e8f0")][i % 3])
+	for i in 4:
+		_box(Vector3(0.04, 0.9, 0.04), Vector3(-6.82, 1.4, 2.0 + i * 0.4), [Color("c84a3a"), Color("3a7ac8"), Color("3aa86a"), Color("e8a030")][i])
 	_who("mom", Vector3(-1.5, 0.05, 4.0), 0.95, PI * 0.8, "talk")
 	_steps = [["say", ["Mom: One dog, Elijah. ONE. Pick carefully. This is a forever thing.", "Elijah: Forever forever?", "Mom: Forever forever."]],
 		["go", Vector3(0, 0, -1.6), "Walk down the row of kennels"],
-		["say", ["(Most of the dogs are asleep. One little brown one is already at the wire, tail going like crazy.)"]],
-		["use", Vector3(3.0, 0.8, -2.2), "E  Kneel down by the little one"],
+		["say", ["(Most of the dogs are asleep. One little brown one with no name card is already at the bars, tail going like crazy.)"]],
+		["use", Vector3(3.0, 0.8, -2.6), "E  Kneel down by the little one"],
 		["say", ["Bella: *tiny bark* *licks your whole hand*", "Mom: ...Oh, she picked YOU, baby.", "Elijah: Her name's Bella. She looks like a Bella.", "Mom: Forever forever?", "Elijah: Forever forever."]]]
 
 
 func _set_jordan() -> void:
-	_box(Vector3(5, 0.25, 5), Vector3(0, 0.12, -2), Color("e8d4a0"))
+	# a summer afternoon at the park: sandbox, swings, a slide, trees, a bench with juice boxes
+	_tufts(90, 0, -1, 14, 10)
+	_box(Vector3(5, 0.25, 5), Vector3(0, 0.12, -2), Color("ecd8a4"))
 	for side in [-2.6, 2.6]:
 		_box(Vector3(0.2, 0.4, 5.4), Vector3(side, 0.2, -2), Color("8a6a4a"), true)
-	_box(Vector3(0.5, 0.3, 0.4), Vector3(1.0, 0.35, -2.5), Color("e84a3a"))     # bucket
-	_box(Vector3(2.2, 2.5, 0.2), Vector3(-6, 1.25, -4), Color("e8b040"), true)   # slide
-	_box(Vector3(0.6, 0.1, 3.0), Vector3(-6, 1.0, -2.4), Color("e84a3a"))
-	_sign("PINECREST PARK", Vector3(0, 2.6, -6.0), Color("2a5a2a"))
+		_box(Vector3(5.4, 0.4, 0.2), Vector3(0, 0.2, -2 + side), Color("8a6a4a"), true)
+	_box(Vector3(0.5, 0.35, 0.45), Vector3(1.1, 0.4, -2.6), Color("e84a3a"))         # bucket
+	_box(Vector3(0.6, 0.1, 0.6), Vector3(-1.2, 0.3, -1.2), Color("e8c040"))          # sand castle mould
+	for k in 3:
+		_box(Vector3(0.3, 0.25 + k * 0.08, 0.3), Vector3(-0.2 + k * 0.4, 0.38, -3.0), Color("d8c494"))   # a lumpy castle
+	_box(Vector3(0.1, 0.06, 0.45), Vector3(0.6, 0.3, -1.0), Color("3a7ac8"))          # the shovel
+	# swings
+	for x in [-6.5, -3.5]:
+		_box(Vector3(0.14, 2.6, 0.14), Vector3(x, 1.3, -6.0), Color("c84a3a"))
+	_box(Vector3(3.2, 0.14, 0.14), Vector3(-5.0, 2.6, -6.0), Color("c84a3a"))
+	for sx in [-5.6, -4.4]:
+		for o in [-0.2, 0.2]:
+			_box(Vector3(0.02, 1.9, 0.02), Vector3(sx + o, 1.6, -6.0), Color("8a8a8a"))
+		_box(Vector3(0.5, 0.05, 0.25), Vector3(sx, 0.65, -6.0), Color("2a2a2a"))
+	# slide
+	_box(Vector3(1.2, 0.1, 1.2), Vector3(5.5, 1.6, -6), Color("e8b040"))
+	for o in [Vector3(-0.5, 0, -0.5), Vector3(0.5, 0, -0.5), Vector3(-0.5, 0, 0.5), Vector3(0.5, 0, 0.5)]:
+		_box(Vector3(0.1, 1.6, 0.1), Vector3(5.5, 0.8, -6) + o, Color("3a7ac8"))
+	var sl := _box(Vector3(0.8, 0.06, 3.0), Vector3(5.5, 0.85, -3.7), Color("e84a3a")); sl.rotation.x = -0.52
+	for k in 5:
+		_box(Vector3(0.7, 0.05, 0.06), Vector3(5.5, 0.3 + k * 0.3, -6.75), Color("8a8a8a"))
+	# bench + juice boxes + Mom's bag
+	_box(Vector3(2.0, 0.08, 0.5), Vector3(3.5, 0.5, 3.2), Color("8a6a4a"), true)
+	_box(Vector3(2.0, 0.5, 0.08), Vector3(3.5, 0.85, 3.45), Color("8a6a4a"))
+	_box(Vector3(0.1, 0.16, 0.07), Vector3(3.0, 0.62, 3.2), Color("e8a030"))
+	_box(Vector3(0.1, 0.16, 0.07), Vector3(3.2, 0.62, 3.15), Color("8ac040"))
+	_box(Vector3(0.5, 0.35, 0.2), Vector3(4.1, 0.72, 3.25), Color("c85a8a"))
+	for p in [Vector3(-9, 0, -9), Vector3(8, 0, -10), Vector3(11, 0, -2), Vector3(-11, 0, 0), Vector3(-8, 0, 7), Vector3(9, 0, 7)]:
+		_tree(p, randf_range(4.5, 6.5))
+	_box(Vector3(30, 0.06, 1.6), Vector3(0, 0.03, 6.0), Color("c8bca4"))             # path
+	_sign("PINECREST PARK", Vector3(0, 2.6, -9.5), Color("2a5a2a"))
+	_box(Vector3(4.0, 0.9, 0.1), Vector3(0, 2.6, -9.55), Color("f0ecd8"))
 	_who("jordan", Vector3(-0.6, 0.25, -2.4), 0.48, 0.0, "idle")
-	_who("mom", Vector3(3.5, 0.05, 4.0), 0.95, PI * 0.8, "talk")
+	_who("mom", Vector3(3.2, 0.05, 3.9), 0.95, PI * 0.8, "talk")
 	_steps = [["say", ["Mom: See that little boy? He's all by himself. Go say hi.", "Elijah: ...He's got a mad face.", "Mom: Maybe he just needs a friend."]],
 		["go", Vector3(0, 0, -0.2), "Go to the sandbox"],
 		["say", ["Little Jordan: ...That's MY sandbox.", "Little Jordan: ...You got a shovel?"]],
-		["use", Vector3(-0.3, 0.6, -1.6), "E  Share your shovel"],
+		["use", Vector3(0.6, 0.6, -1.0), "E  Share your shovel"],
 		["say", ["Little Jordan: ...Mine?", "Elijah: Ours.", "Little Jordan: ...OURS. You're my best friend now. Okay?", "Elijah: Okay.", "(Fourteen years later, he still says it like it's the rules.)"]]]
 
 
 func _set_shift() -> void:
-	_box(Vector3(8, 0.05, 6), Vector3(0, 0.03, -1), Color("8a6a4a"))
-	_box(Vector3(8, 3, 0.2), Vector3(0, 1.5, -4), Color("c8c0a0"), true)
-	_box(Vector3(3, 0.9, 0.7), Vector3(-2, 0.45, -3.4), Color("6a5a48"), true)    # counter
-	var ph := _box(Vector3(0.2, 0.08, 0.3), Vector3(-1.5, 0.95, -3.4), Color("e8e8e0"))
-	ph.material_override = _glow(Color("e8e8e0"), 0.6)
-	_box(Vector3(1.6, 0.5, 2.2), Vector3(2.5, 0.25, -2), Color("3a5a8a"), true)    # little bed
-	_box(Vector3(0.5, 0.2, 0.7), Vector3(2.5, 0.6, -2.8), Color("f0f0e8"))
-	_box(Vector3(1.4, 1.0, 0.06), Vector3(0, 1.8, -3.88), Color("1a2a4a"))       # window, night
-	_box(Vector3(0.12, 0.12, 0.02), Vector3(0.3, 2.1, -3.84), Color("f0f0d0"))
-	_sign("MOM'S NUMBER\n(for emergencies only!!)", Vector3(-1.5, 1.6, -3.85), Color("c84a3a"), 0.004)
-	_steps = [["say", ["(Age 6. The apartment is dark. The fridge hums. Mom's at her first night shift at 911.)", "Elijah: ...I can't sleep."]],
-		["use", Vector3(-1.5, 1.0, -3.0), "E  Call Mom's number"],
+	# the old apartment at night: kitchen, the phone on the wall, a little bed in the corner, the moon outside
+	_box(Vector3(9, 0.05, 8), Vector3(0, 0.03, -0.5), Color("8a6a4a"))
+	for i in 18:
+		_box(Vector3(0.02, 0.055, 8), Vector3(-4.5 + i * 0.5, 0.03, -0.5), Color("7a5a3e"))
+	_box(Vector3(9, 3, 0.2), Vector3(0, 1.5, -4.4), Color("c8b898"), true)
+	_box(Vector3(0.2, 3, 8), Vector3(-4.5, 1.5, -0.5), Color("c8b898"), true)
+	_box(Vector3(0.2, 3, 8), Vector3(4.5, 1.5, -0.5), Color("b8a888"), true)
+	_box(Vector3(9.4, 0.2, 8.4), Vector3(0, 3.1, -0.5), Color("e8e0d0"))
+	# kitchen run: counter, sink, cabinets, fridge with drawings
+	_box(Vector3(4.0, 0.9, 0.7), Vector3(-2.2, 0.45, -3.9), Color("6a5a48"), true)
+	_box(Vector3(4.1, 0.06, 0.75), Vector3(-2.2, 0.93, -3.9), Color("d8d0c0"))
+	_box(Vector3(0.6, 0.06, 0.4), Vector3(-3.0, 0.94, -3.9), Color("a8b0b8"))
+	_box(Vector3(4.0, 0.8, 0.4), Vector3(-2.2, 2.2, -4.1), Color("7a6a58"))
+	_box(Vector3(0.9, 2.0, 0.8), Vector3(-4.0, 1.0, -2.6), Color("e8e8e4"), true)
+	for i in 4:
+		_box(Vector3(0.02, 0.22, 0.18), Vector3(-3.54, 1.2 + (i % 2) * 0.3, -2.8 + (i / 2) * 0.3), [Color("f0e070"), Color("a0d0f0"), Color("f0a0a0"), Color("b0f0b0")][i])
+	var ph := _box(Vector3(0.2, 0.35, 0.1), Vector3(-1.0, 1.5, -4.28), Color("e8e8e0"))
+	ph.material_override = _glow(Color("f0f0e8"), 0.4)
+	_box(Vector3(0.02, 0.5, 0.02), Vector3(-1.1, 1.15, -4.25), Color("2a2a2a"))        # the cord
+	_sign("MOM'S NUMBER\n(for emergencies only!!)", Vector3(-1.0, 1.95, -4.27), Color("c84a3a"), 0.004)
+	_box(Vector3(0.6, 0.35, 0.02), Vector3(-1.0, 1.95, -4.29), Color("fff8c0"))
+	# table, chairs, a cereal bowl left out
+	_box(Vector3(1.2, 0.06, 0.9), Vector3(0.5, 0.75, -1.5), Color("a8845a"), true)
+	_box(Vector3(0.08, 0.72, 0.08), Vector3(0.5, 0.36, -1.5), Color("8a6a4a"))
+	for o in [-0.8, 0.8]:
+		_box(Vector3(0.45, 0.45, 0.45), Vector3(0.5 + o, 0.23, -1.5), Color("8a6a4a"))
+	_cyl(0.1, 0.06, Vector3(0.3, 0.81, -1.4), Color("e8e0d0"))
+	_box(Vector3(0.2, 0.28, 0.08), Vector3(0.75, 0.92, -1.7), Color("e8b040"))
+	# the little bed: dino blanket, a plush, a nightlight
+	_box(Vector3(1.4, 0.4, 2.2), Vector3(3.2, 0.2, -2.6), Color("5a4a3a"), true)
+	_box(Vector3(1.3, 0.12, 2.0), Vector3(3.2, 0.46, -2.6), Color("4a8a5a"))
+	_box(Vector3(0.6, 0.15, 0.4), Vector3(3.2, 0.55, -3.4), Color("f0f0e8"))
+	_box(Vector3(0.25, 0.3, 0.2), Vector3(3.5, 0.65, -3.2), Color("a87a5a"))
+	var nl := _box(Vector3(0.12, 0.12, 0.05), Vector3(4.38, 0.4, -1.4), Color("90c0ff")); nl.material_override = _glow(Color("90c0ff"), 3.0)
+	var nlt := OmniLight3D.new(); nlt.position = Vector3(4.1, 0.5, -1.4); nlt.omni_range = 3.0; nlt.light_color = Color("90b8ff"); nlt.light_energy = 0.8
+	_set.add_child(nlt)
+	# window: night sky, a big moon
+	_window(Vector3(1.8, 1.9, -4.28), Vector2(1.6, 1.2), Color("1a2a5a"))
+	var moon := _cyl(0.18, 0.02, Vector3(2.2, 2.15, -4.22), Color("f8f4d8")); moon.rotation.x = PI * 0.5
+	moon.material_override = _glow(Color("f8f4d8"), 2.0)
+	for i in 6:
+		var st := _box(Vector3(0.03, 0.03, 0.02), Vector3(1.2 + randf() * 1.2, 1.5 + randf() * 0.8, -4.22), Color("ffffff"))
+		st.material_override = _glow(Color("ffffff"), 2.0)
+	_steps = [["say", ["(Age 6. The apartment is dark. The fridge hums. Mom's at her very first night shift at 911.)", "Elijah: ...I can't sleep."]],
+		["use", Vector3(-1.0, 1.4, -3.8), "E  Call Mom's number"],
 		["say", ["Mom: Hollowbrook 911, what's your emergency?", "Elijah: ...Mom? It's me. It's too quiet.", "Mom: Baby. ...Okay. Okay. You did the right thing calling. You're safe. The door's locked?", "Elijah: Yeah.", "Mom: Then get in bed, and stay on the line with me. I'll talk until you fall asleep. That's what we do here. We don't hang up."]],
-		["use", Vector3(2.5, 0.8, -1.5), "E  Get in bed, phone on the pillow"],
-		["say", ["Mom: ...and then Bella - no, we don't have a dog yet - and then the dog says...", "(You never heard the end of that story. You were asleep before she finished.)"]]]
+		["use", Vector3(3.2, 0.8, -1.8), "E  Get in bed, phone on the pillow"],
+		["say", ["Mom: ...and then the dog - no, we don't have a dog yet, baby - and then the dog says...", "(You never heard the end of that story. You were asleep before she finished.)"]]]
 
 
 func _set_radio() -> void:
-	_box(Vector3(10, 0.05, 7), Vector3(0, 0.03, -1), Color("9a9a90"))
-	_box(Vector3(10, 3, 0.2), Vector3(0, 1.5, -4.4), Color("b8b0a0"), true)
-	_box(Vector3(4, 0.9, 1.2), Vector3(0, 0.45, -3), Color("6a5038"), true)
-	_sign("SHOP 104 - SAFETY GLASSES ON!", Vector3(0, 2.5, -4.25), Color("c84a3a"))
-	_box(Vector3(0.6, 0.3, 0.4), Vector3(0, 1.05, -3), Color("4a4a50"))           # radio case
+	# shop class: workbenches, a pegboard of tools, lockers, junk bins, posters, sawdust
+	_box(Vector3(12, 0.05, 9), Vector3(0, 0.03, -1), Color("8e8c84"))
+	_box(Vector3(12, 3.4, 0.2), Vector3(0, 1.7, -5.4), Color("c8c0a8"), true)
+	_box(Vector3(0.2, 3.4, 9), Vector3(-6, 1.7, -1), Color("b8b098"), true)
+	_box(Vector3(0.2, 3.4, 9), Vector3(6, 1.7, -1), Color("b8b098"), true)
+	_box(Vector3(12.4, 0.2, 9.4), Vector3(0, 3.5, -1), Color("e8e4d8"))
+	for x in [-3.0, 0.0, 3.0]:
+		var lamp := _box(Vector3(1.6, 0.08, 0.3), Vector3(x, 3.3, -2.0), Color("f4fff8")); lamp.material_override = _glow(Color("f4fff8"), 1.4)
+	_sign("SHOP 104 - SAFETY GLASSES ON!", Vector3(0, 2.9, -5.28), Color("c84a3a"))
+	_box(Vector3(5.0, 0.5, 0.02), Vector3(0, 2.9, -5.29), Color("f8e070"))
+	# pegboard + tools
+	_box(Vector3(3.6, 1.4, 0.05), Vector3(-2.0, 1.9, -5.27), Color("b89868"))
+	for i in 10:
+		_box(Vector3(0.08, randf_range(0.25, 0.5), 0.04), Vector3(-3.6 + i * 0.36, 1.9 + randf_range(-0.3, 0.3), -5.22), [Color("c84a3a"), Color("8a8e94"), Color("e8a030"), Color("2a2a2e")][i % 4])
+	# the main bench, a vise, a soldering iron, a junk drawer spilled out
+	_box(Vector3(4.2, 0.9, 1.3), Vector3(0, 0.45, -3.1), Color("6a5038"), true)
+	_box(Vector3(4.3, 0.08, 1.4), Vector3(0, 0.94, -3.1), Color("8a6a48"))
+	_box(Vector3(0.3, 0.25, 0.3), Vector3(1.8, 1.1, -3.4), Color("3a4a5a"))
+	_box(Vector3(0.4, 0.04, 0.04), Vector3(0.8, 1.0, -2.8), Color("c8c8c8"))
+	_box(Vector3(0.6, 0.3, 0.4), Vector3(0, 1.13, -3.1), Color("4a4a50"))                # radio case
+	var dial := _cyl(0.06, 0.03, Vector3(0.18, 1.18, -2.88), Color("e8e0d0")); dial.rotation.x = PI * 0.5
+	for i in 12:
+		_box(Vector3(randf_range(0.04, 0.12), 0.03, randf_range(0.04, 0.12)), Vector3(randf_range(-1.8, -0.8), 0.99, randf_range(-3.6, -2.6)),
+			[Color("2a8a4a"), Color("c8a040"), Color("8a8e94"), Color("c84a3a"), Color("2a2a2e")][randi() % 5])
+	_box(Vector3(0.12, 0.18, 0.08), Vector3(-1.4, 1.06, -2.6), Color("2a2a2e"))          # speaker
+	_box(Vector3(0.1, 0.1, 0.1), Vector3(-0.6, 1.03, -2.6), Color("c87a3a"))             # coil
+	_box(Vector3(0.02, 0.6, 0.02), Vector3(0.6, 1.28, -2.6), Color("c8c8d0"))            # antenna
+	# side benches, stools, lockers, a bin of scrap, sawdust
+	for x in [-4.4, 4.4]:
+		_box(Vector3(1.4, 0.9, 3.0), Vector3(x, 0.45, 0.5), Color("6a5038"), true)
+		for k in 2:
+			_cyl(0.2, 0.65, Vector3(x * 0.78, 0.33, -0.2 + k * 1.4), Color("2a2a2e"))
+	for i in 5:
+		_box(Vector3(0.6, 1.9, 0.5), Vector3(-5.6, 0.95, -4.0 + i * 0.62), Color("4a6a8a"), true)
+		_box(Vector3(0.02, 0.15, 0.3), Vector3(-5.28, 1.5, -4.0 + i * 0.62), Color("2a3a4a"))
+	_box(Vector3(0.8, 0.7, 0.6), Vector3(5.3, 0.35, -4.4), Color("3a6a3a"), true)
+	for i in 14:
+		_box(Vector3(0.06, 0.003, 0.06), Vector3(randf_range(-2, 2), 0.06, randf_range(-2.5, -1.5)), Color("d8c090"))
+	_window(Vector3(5.88, 2.0, -1.5), Vector2(2.2, 1.2), Color("bcdcf0"), PI * 0.5)
 	_who("mina", Vector3(1.6, 0.05, -1.9), 0.85, PI * 0.85, "talk")
 	_steps = [["say", ["Mina: Okay, new guy. Mr. Hale says we have to build a radio from a kit. I don't do kits.", "Mina: We're building it from the junk drawer. Hand me stuff when I say."]],
-		["use", Vector3(-1.4, 1.0, -2.6), "E  Hand Mina the speaker"],
-		["use", Vector3(-0.6, 1.0, -2.6), "E  Hand Mina the coil"],
-		["use", Vector3(0.6, 1.0, -2.6), "E  Hold the antenna steady"],
-		["say", ["Mina: Solder... THERE. Flip it on.", "RADIO: (static) ...808s... (a beat drops - this kid called Octave, on the college station)", "Mina: We built a RADIO. From JUNK. Elijah. We're geniuses.", "Elijah: You built it. I held stuff.", "Mina: Holding stuff is a job. You're hired. Forever."]]]
+		["use", Vector3(-1.4, 1.1, -2.4), "E  Hand Mina the speaker"],
+		["use", Vector3(-0.6, 1.1, -2.4), "E  Hand Mina the coil"],
+		["use", Vector3(0.6, 1.2, -2.4), "E  Hold the antenna steady"],
+		["say", ["Mina: Solder... THERE. Flip it on.", "RADIO: (static) ...808s... (a beat drops - some kid called Octave, on the college station)", "Mina: We built a RADIO. From JUNK. Elijah. We're geniuses.", "Elijah: You built it. I held stuff.", "Mina: Holding stuff is a job. You're hired. Forever."]]]
 
 
 func _set_knee() -> void:
-	_box(Vector3(3, 0.08, 14), Vector3(0, 0.04, -2), Color("b0aca4"))           # sidewalk
-	var bike := _box(Vector3(1.5, 0.5, 0.1), Vector3(-0.6, 0.25, 0.5), Color("3a8ac8"))
-	bike.rotation.z = 1.4
-	_box(Vector3(5, 3, 4), Vector3(4.5, 1.5, -5), Color("b8ac90"), true)          # Anna's house
-	_box(Vector3(1.2, 2, 0.1), Vector3(3.0, 1.0, -2.95), Color("6a3a2a"))
-	_box(Vector3(2.4, 0.3, 1.4), Vector3(3.0, 0.15, -2.2), Color("8a8a84"), true)  # porch step
-	_who("civ", Vector3(3.0, 0.3, -2.0), 0.95, PI, "idle")
-	_who("anna", Vector3(1.9, 0.3, -2.3), 0.62, PI * 0.9, "idle")
+	# a quiet street at golden hour: a row of houses, lawns, a mailbox, the hill you shouldn't have ridden down
+	_tufts(60, -4.5, -2, 2.2, 8)
+	_tufts(60, 6.5, -2, 3.0, 8)
+	_box(Vector3(3, 0.08, 20), Vector3(0, 0.04, -2), Color("b8b4ac"))                    # sidewalk
+	for i in 10:
+		_box(Vector3(3.02, 0.085, 0.03), Vector3(0, 0.04, -11 + i * 2.0), Color("9a968e"))
+	_box(Vector3(6, 0.04, 20), Vector3(-4.5, 0.02, -2), Color("4a4a4e"))                 # road
+	for i in 6:
+		_box(Vector3(0.15, 0.045, 1.2), Vector3(-4.5, 0.025, -10 + i * 3.4), Color("e8d870"))
+	var bike := _box(Vector3(1.5, 0.5, 0.08), Vector3(-0.6, 0.12, 0.8), Color("3a8ac8"))
+	bike.rotation.x = -1.4
+	for o in [-0.6, 0.6]:
+		var wh := _cyl(0.32, 0.06, Vector3(-0.6 + o, 0.08, 0.8), Color("1a1a1a")); wh.rotation.x = 0.0
+	_box(Vector3(0.08, 0.3, 0.5), Vector3(-1.2, 0.12, 0.8), Color("e8e8e8"))              # handlebar streamers
+	# Anna's house + porch, and the neighbours
+	for hz in [-9.0, -2.0, 5.0]:
+		var c: Color = [Color("b8ac90"), Color("a8c0c8"), Color("d8b0a0")][int(hz + 9) / 7 % 3]
+		_box(Vector3(5, 3, 5), Vector3(6.5, 1.5, hz - 1), c, true)
+		var roof := _box(Vector3(5.6, 0.25, 5.6), Vector3(6.5, 3.1, hz - 1), Color("6a4a3a")); roof.rotation.x = 0.0
+		_cyl(3.9, 1.3, Vector3(6.5, 3.85, hz - 1), Color("6a4a3a"), 0.0).scale = Vector3(1, 1, 0.75)
+		_window(Vector3(3.98, 1.7, hz - 2.4), Vector2(1.0, 0.8), Color("ffe0a0"), PI * 0.5)
+	_box(Vector3(0.1, 2, 1.1), Vector3(3.98, 1.0, -2.2), Color("6a3a2a"))
+	_box(Vector3(1.6, 0.3, 2.4), Vector3(3.2, 0.15, -2.2), Color("8a8a84"), true)
+	_box(Vector3(0.12, 1.1, 0.12), Vector3(1.8, 0.55, 1.2), Color("5a5a60"))                # mailbox
+	_box(Vector3(0.25, 0.25, 0.45), Vector3(1.8, 1.15, 1.2), Color("3a5a8a"))
+	for i in 8:
+		_box(Vector3(0.06, 0.8, 0.06), Vector3(3.2, 0.4, 2.0 + i * 0.5), Color("f0ece0"))
+	_box(Vector3(0.05, 0.08, 4.0), Vector3(3.2, 0.7, 3.75), Color("f0ece0"))
+	for p in [Vector3(9.5, 0, -12), Vector3(10, 0, 3), Vector3(-9, 0, -6), Vector3(-9.5, 0, 4)]:
+		_tree(p, randf_range(5, 6.5))
+	_who("civ", Vector3(3.2, 0.3, -1.8), 0.95, -PI * 0.5, "idle")
+	_who("anna", Vector3(3.0, 0.3, -3.0), 0.62, -PI * 0.6, "idle")
 	_steps = [["say", ["(Age 9. A new bike. A big hill. No brakes. A VERY bad idea.)", "Elijah: OW. Ow ow ow.", "Little Anna: ...Mom. MOM. That boy's bleeding."]],
-		["go", Vector3(3.0, 0.3, -0.8), "Limp over to the porch"],
-		["use", Vector3(3.0, 1.0, -1.4), "E  Show her your knee"],
+		["go", Vector3(2.0, 0.0, -1.8), "Limp over to the porch"],
+		["use", Vector3(2.6, 1.0, -1.8), "E  Show her your knee"],
 		["say", ["Dana: Ooh. That's a good one. Anna, baby, get my kit.", "Dana: This'll sting for one second. Ready? Look at Anna.", "Little Anna: ...Your bike is really cool.", "Elijah: ...Thanks. OW.", "Dana: All done. You get back on that bike tomorrow, okay? Brakes first.", "(Anna didn't talk again for two years. But she waved every time you rode by.)"]]]
 
 
 func _set_lake() -> void:
-	var water := _box(Vector3(40, 0.1, 30), Vector3(0, -0.15, -18), Color("3a6a8a"))
-	water.material_override = _glow(Color("3a6a9a"), 0.25)
-	_box(Vector3(2, 0.2, 10), Vector3(0, 0.1, -4), Color("8a6a4a"), true)           # dock
-	for k in 4:
-		_box(Vector3(0.2, 1.2, 0.2), Vector3(0.9 * (1 if k % 2 else -1), -0.4, -1 - (k / 2) * 5.0), Color("5a4a38"))
+	# Lake Merrin at sunset: the dock, cattails, pines on the far shore, Ray's tackle box and old truck
+	_tufts(50, -6, 5, 6, 2.5)
+	_tufts(50, 6, 5, 6, 2.5)
+	var water := _box(Vector3(60, 0.1, 34), Vector3(0, -0.15, -18), Color("4a7aa8"))
+	water.material_override = _glow(Color("6a8ab8"), 0.35)
+	for i in 14:   # sun sparkle on the water
+		var sp := _box(Vector3(randf_range(0.6, 2.0), 0.02, 0.08), Vector3(randf_range(-4, 4), -0.08, -10 - i * 1.4), Color("fff0c0"))
+		sp.material_override = _glow(Color("fff0c0"), 2.0)
+	var sun := _cyl(3.0, 0.1, Vector3(0, 6, -36), Color("ffd890")); sun.rotation.x = PI * 0.5
+	sun.material_override = _glow(Color("ffd890"), 2.5)
+	_box(Vector3(60, 0.3, 4), Vector3(0, 0.05, 1.5), Color("7a9a5a"))                     # near shore
+	_box(Vector3(2, 0.2, 11), Vector3(0, 0.1, -4.5), Color("8a6a4a"), true)               # dock
+	for i in 22:
+		_box(Vector3(2.02, 0.21, 0.03), Vector3(0, 0.1, 0.9 - i * 0.5), Color("6a4a30"))
+	for k in 6:
+		_box(Vector3(0.2, 1.4, 0.2), Vector3(0.9 * (1 if k % 2 else -1), -0.4, -0.5 - (k / 2) * 4.5), Color("5a4a38"))
+	for i in 16:   # cattails
+		var x := randf_range(-9, -2) if i % 2 else randf_range(2, 9)
+		_box(Vector3(0.03, 1.1, 0.03), Vector3(x, 0.4, randf_range(-1.5, 0.2)), Color("6a8a4a"))
+		_box(Vector3(0.07, 0.22, 0.07), Vector3(x, 0.95, randf_range(-1.5, 0.2)), Color("6a4a30"))
+	for i in 9:   # the far shore
+		_tree(Vector3(-24 + i * 6 + randf_range(-1, 1), 0, -34), randf_range(6, 9), false)
+	_box(Vector3(60, 0.6, 3), Vector3(0, 0.0, -34), Color("4a6a3a"))
+	# Ray's spot: tackle box, cooler, a folding chair, the old pickup by the trees
+	_box(Vector3(0.5, 0.25, 0.3), Vector3(-0.5, 0.32, -7.2), Color("3a6a3a"))
+	_box(Vector3(0.6, 0.4, 0.4), Vector3(0.5, 0.4, -6.4), Color("e8e8e8"))
+	_box(Vector3(0.5, 0.04, 0.5), Vector3(-0.5, 0.55, -6.0), Color("3a5a8a"))
+	_box(Vector3(2.2, 1.0, 4.4), Vector3(-6.5, 0.8, 3.5), Color("8a3a2a"), true)
+	_box(Vector3(2.0, 0.8, 1.8), Vector3(-6.5, 1.6, 2.6), Color("8a3a2a"))
+	_box(Vector3(1.9, 0.5, 0.04), Vector3(-6.5, 1.7, 1.68), Color("2a3440"))
+	for o in [Vector3(-1.1, 0, 1.8), Vector3(1.1, 0, 1.8), Vector3(-1.1, 0, -1.6), Vector3(1.1, 0, -1.6)]:
+		var wh := _cyl(0.4, 0.3, Vector3(-6.5, 0.4, 3.5) + o, Color("1a1a1a")); wh.rotation.z = PI * 0.5
 	_who("ray", Vector3(-0.5, 0.2, -6.0), 0.95, PI * 0.5, "idle")
 	_who("jordan", Vector3(0.6, 0.2, -1.2), 0.75, PI, "idle")
-	_sign("LAKE MERRIN - NO SWIMMING", Vector3(-5, 1.5, 2), Color("2a4a2a"))
+	_sign("LAKE MERRIN - NO SWIMMING", Vector3(-4, 1.5, 2.2), Color("2a4a2a"), 0.007)
+	_box(Vector3(2.4, 0.5, 0.06), Vector3(-4, 1.5, 2.17), Color("f0ecd8"))
+	_box(Vector3(0.1, 1.5, 0.1), Vector3(-4, 0.75, 2.12), Color("6a4a30"))
 	_steps = [["say", ["Ray: First time fishing? Both of you? ...Your mothers are gonna owe me.", "Little Jordan: Can we catch a SHARK?", "Ray: It's a lake, son."]],
 		["go", Vector3(0, 0.2, -7.5), "Walk to the end of the dock"],
 		["use", Vector3(0, 0.9, -8.6), "E  Cast your line"],
