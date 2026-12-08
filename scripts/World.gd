@@ -28,6 +28,7 @@ var music: MusicDirector
 var story: Story2
 var memories: Memories
 var build: BuildMode
+var arcade: Arcade
 var weather: Node
 var horde: Node
 var env: Environment
@@ -73,6 +74,7 @@ func _ready() -> void:
 	Outskirts.flatten(self)
 	Landmarks.flatten(self)
 	Story2.flatten(self)
+	_flatten.append([Arcade.AT, 10.0, _raw_height(MAIN.x, MAIN.y) * 0.4])
 	_environment()
 	_terrain()
 	_props()
@@ -113,6 +115,10 @@ func _ready() -> void:
 	build = BuildMode.new()
 	build.w = self
 	add_child(build)
+	arcade = Arcade.new()
+	arcade.w = self
+	add_child(arcade)
+	arcade.build()
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
