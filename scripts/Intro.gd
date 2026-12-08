@@ -85,7 +85,7 @@ func _ready() -> void:
 	_menu_set()
 	_build_ui()
 	_music = AudioStreamPlayer.new()
-	_music.stream = load("res://assets/music/title_theme.wav")
+	_music.stream = MusicDirector.stream("res://assets/music/title_theme.wav")   # loops
 	_music.bus = "Music"
 	add_child(_music)
 	_music.play()
@@ -704,7 +704,14 @@ func _process(delta: float) -> void:
 			"end": _end()
 
 
+var _woke := false
+
 func _input(e: InputEvent) -> void:
+	# browsers keep sound muted until the first tap / click / key: start the title music over right then
+	if not _woke and (e is InputEventScreenTouch or e is InputEventMouseButton or e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed():
+		_woke = true
+		if _music and _t < 0.0:     # still on the title menu
+			_music.play()
 	if _t < 0.0:
 		return   # the heads-up screen uses taps and buttons normally
 	var key := ""

@@ -27,10 +27,22 @@ func stealthy() -> bool:
 
 
 ## Bella barks: loud enough that idle zombies close by turn to look.
+var _last_bark := ""
+const BARKS := ["bark", "bark1", "bark2", "bark3", "bark4", "bark5"]
+
+## A different bark each time (never the same one twice in a row).
+func bark_name() -> String:
+	var n: String = BARKS[randi() % BARKS.size()]
+	while n == _last_bark:
+		n = BARKS[randi() % BARKS.size()]
+	_last_bark = n
+	return n
+
+
 func _bark(vol: float) -> void:
 	if stealthy():
 		return
-	Sfx.play("bark" if randf() < 0.6 else "bark1", global_position, vol)
+	Sfx.play(bark_name(), global_position, vol)
 	for z in get_tree().get_nodes_in_group("enemies"):
 		if z.has_method("hear") and z.get("ai") == "idle" and z.global_position.distance_to(global_position) < 11.0:
 			z.hear(global_position, 0.3)
@@ -137,8 +149,8 @@ func _physics_process(delta: float) -> void:
 		var dp := player.global_position - global_position
 		_spr._play("bark" if dp.length() < 14.0 and fmod(_t, 2.0) < 0.4 else "lie")
 		if dp.length() < 14.0 and _bark_cd <= 0.0:
-			_bark_cd = 2.0
-			Sfx.play("bark", global_position, 0.0)
+			_bark_cd = randf_range(3.0, 5.0)
+			Sfx.play(bark_name(), global_position, 0.0)
 		return
 	if eat_at != Vector3.INF:
 		var goal := eat_at if eat_via == Vector3.INF else eat_via
@@ -199,7 +211,7 @@ func _physics_process(delta: float) -> void:
 			_bite_cd = 0.75
 			_bite_t = 0.35
 			target.take_hit(5.0 if not target.small else 8.0, d.normalized() * 2.5 + Vector3(0, 1, 0), self)
-			Sfx.play("bark", global_position, -2.0)
+			Sfx.play(bark_name(), global_position, -2.0)
 		if player.global_position.distance_to(global_position) > 18.0 and _sic_t <= 0.0:
 			target = null
 	else:
@@ -271,7 +283,7 @@ func _moment() -> String:
 		_moment_id = pool[randi() % pool.size()]
 		_moment_until = _t + (1.2 if _moment_id == "bark" else randf_range(4.0, 8.0))
 		if _moment_id == "bark":
-			Sfx.play("bark", global_position, -8.0)
+			Sfx.play(bark_name(), global_position, -8.0)
 	return _moment_id
 
 
@@ -324,10 +336,10 @@ func _sic() -> void:
 	if t:
 		target = t
 		_sic_t = 6.0
-		Sfx.play("bark", global_position, 4.0)
+		Sfx.play(bark_name(), global_position, 4.0)
 		Game.toast.emit("Bella - get 'em!")
 	else:
-		Sfx.play("bark", global_position, 2.0)
+		Sfx.play(bark_name(), global_position, 2.0)
 
 
 # ---- sniffing out loot ----------------------------------------------------------------------
@@ -397,7 +409,7 @@ func _sniffing(delta: float) -> bool:
 		else:
 			_spr.position.y = 0.0
 			_spr._play("bark")
-			Sfx.play("bark", global_position, 0.0)
+			Sfx.play(bark_name(), global_position, 0.0)
 			_sniff_goal.reveal()
 			Game.stat("sniffed", 1)
 			Game.toast.emit("Bella found something!")

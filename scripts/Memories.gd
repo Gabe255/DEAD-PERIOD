@@ -113,6 +113,9 @@ func start(id: String) -> void:
 	var cr := ColorRect.new(); cr.set_anchors_preset(Control.PRESET_FULL_RECT); cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
 	sh.code = "shader_type canvas_item; uniform sampler2D s : hint_screen_texture; void fragment(){ vec3 c = texture(s, SCREEN_UV).rgb; float l = dot(c, vec3(0.3,0.59,0.11)); vec3 sep = vec3(l*1.08+0.04, l*0.92+0.02, l*0.72); c = mix(c, sep, 0.55); float v = distance(SCREEN_UV, vec2(0.5)); c *= 1.0 - smoothstep(0.35, 0.8, v) * 0.55; c += vec3(0.05,0.03,0.0); COLOR = vec4(c, 1.0); }"
+	if Game.low_spec:
+		# phones / tablets: no full-screen copy every frame (heavy on mobile browsers) - a warm haze + vignette instead
+		sh.code = "shader_type canvas_item; void fragment(){ float v = distance(UV, vec2(0.5)); float a = 0.16 + smoothstep(0.35, 0.8, v) * 0.45; COLOR = vec4(mix(vec3(0.55,0.38,0.18), vec3(0.08,0.05,0.02), smoothstep(0.35, 0.8, v)), a); }"
 	var sm := ShaderMaterial.new(); sm.shader = sh; cr.material = sm
 	_tint.add_child(cr)
 	var m := _mem(id)

@@ -61,7 +61,9 @@ func setup(k: String) -> Zombie3D:
 
 
 func _build() -> void:
-	if kind in ["walker", "runner", "crawler"] and Game.settings.get("zgen", 1.0) > 0.5:
+	if has_meta("look"):
+		use_gen(get_meta("look"))    # a specific person (the driver who was buckled in)
+	elif kind in ["walker", "runner", "crawler"] and Game.settings.get("zgen", 1.0) > 0.5:
 		use_gen(NPCGen.zombie_look(-1, kind == "runner"))   # a different person from town every time
 	else:
 		use_sprite("z_" + SPRITE.get(kind, kind))

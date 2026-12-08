@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 		_t = 0.0
 		Sfx.ui("dash", -10.0)
 	_t += delta
-	var total := (1.9 if _cur.has("icon") else HOLD + 0.9 + 0.3 * maxi(int(_cur.get("stars", -1)), 0))
+	var total := (1.9 if _cur.has("icon") else (2.6 if _cur.get("small", false) else HOLD + 0.9 + 0.3 * maxi(int(_cur.get("stars", -1)), 0)))
 	if _t < 0.35:
 		_slide = ease(_t / 0.35, 0.25)         # fast in, soft landing
 	elif _t > total:
@@ -56,6 +56,9 @@ func _draw() -> void:
 		return
 	if _cur.has("icon"):
 		_draw_icon()
+		return
+	if _cur.get("small", false):
+		_draw_small()
 		return
 	var vs := get_viewport_rect().size
 	var sc := clampf(vs.y / 720.0, 0.75, 1.4)
@@ -103,6 +106,24 @@ func _draw() -> void:
 
 
 ## Emblem only: a big icon (ghost face, eye, burst) pops in on the right side, holds, then drifts up and fades.
+## A slim banner under the compass (achievements): one line, out of the way.
+func _draw_small() -> void:
+	var vs := get_viewport_rect().size
+	var sc := clampf(vs.y / 720.0, 0.7, 1.2)
+	var accent: Color = _cur.get("accent", Color("ffc83a"))
+	var txt := "%s  ·  %s" % [String(_cur.get("title", "")), String(_cur.get("sub", ""))]
+	var fs := int(15 * sc)
+	var tw := _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w := tw + 58.0 * sc
+	var h := 30.0 * sc
+	var y := 44.0 * sc - (1.0 - _slide) * 60.0 * sc
+	var x := (vs.x - w) * 0.5
+	draw_rect(Rect2(x, y, w, h), Color(0.04, 0.03, 0.07, 0.82 * _slide))
+	draw_rect(Rect2(x, y + h - 2.0 * sc, w, 2.0 * sc), Color(accent, _slide))
+	draw_circle(Vector2(x + 16.0 * sc, y + h * 0.5), 6.0 * sc, Color(accent, _slide))    # medal
+	draw_string(_font, Vector2(x + 32.0 * sc, y + h * 0.5 + fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, _slide))
+
+
 func _draw_icon() -> void:
 	var vs := get_viewport_rect().size
 	var sc := clampf(vs.y / 720.0, 0.75, 1.4)

@@ -25,6 +25,7 @@ var _alarm_p: AudioStreamPlayer3D
 var _lights: Array = []     # headlight + taillight materials
 var _cabin: Array = []      # Grabs on the seats
 var _driver: SpriteRig      # the one still buckled in
+var _driver_look := {}      # the same person climbs out when the door opens
 var _bang_t := 0.0
 var _call_t := 0.0
 var _t := 0.0
@@ -180,7 +181,8 @@ func _stock() -> void:
 	if randf() < zombie_chance:
 		_driver = SpriteRig.new()
 		add_child(_driver)
-		_driver.build({"sprite": "z_walker"})
+		_driver_look = NPCGen.zombie_look(-1, false) if Game.settings.get("zgen", 1.0) > 0.5 else {}
+		_driver.build({"sprite": "gen", "gen": _driver_look} if not _driver_look.is_empty() else {"sprite": "z_walker"})
 		_driver.position = Vector3(-0.45, 0.25, 0.0)
 		_driver.rotation.y = PI      # facing forward, like he's still driving
 		_driver._play("idle")
@@ -271,7 +273,12 @@ func _lunge(driver_side: bool) -> void:
 	_driver = null
 	var w := get_tree().current_scene
 	if w and w.has_method("_spawn_at"):
-		var z: Enemy3D = w._spawn_at("walker", Vector2(at.x, at.z))
+		var z := Zombie3D.new()
+		z.variety = false      # the driver stays the plain walker you saw buckled in
+		z.setup("walker")
+		if not _driver_look.is_empty():
+			z.set_meta("look", _driver_look)
+		w.add_child(z)
 		z.global_position = at
 		z.set_ai("chase")
 		Sfx.play("groan%d" % (randi() % 3), at, 2.0)

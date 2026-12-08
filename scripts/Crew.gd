@@ -40,6 +40,8 @@ var _tag: Label3D
 
 
 var _stuck_t := 0.0
+var _prog_t := 0.0        # how long we've wanted to move without actually getting anywhere
+var _prog_at := Vector3.ZERO
 var focus_target: Node3D        # "take that one out" order
 var job := "follow"             # follow / guard (a post on the camp fence) / scavenge (out on a supply run)
 var _job_t := 0.0
@@ -338,6 +340,20 @@ func _physics_process(delta: float) -> void:
 		_stuck_t = 0.0
 		velocity.y = 6.5
 	move_and_slide()
+	# really stuck (wedged behind a fence, a car, a house corner): after a few seconds of trying and
+	# not getting anywhere, catch up to a clear spot near Elijah instead of running into the wall forever
+	if recruited and not down and speed > 1.5 and target == null and not busy_task() and not Game.crew_hold and job != "guard":
+		_prog_t += delta
+		if _prog_t > 3.5:
+			var moved := Vector2(global_position.x - _prog_at.x, global_position.z - _prog_at.z).length()
+			if moved < 1.5 and Vector2(dp.x, dp.z).length() > 4.0:
+				global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 2.0)
+				velocity = Vector3.ZERO
+			_prog_t = 0.0
+			_prog_at = global_position
+	else:
+		_prog_t = 0.0
+		_prog_at = global_position
 	if global_position.y < -30.0:
 		global_position = Sight.safe_spot(player, player.global_position, player.global_position - player.facing_vec() * 1.5)
 	# animation

@@ -212,8 +212,37 @@ class ArcadeGame extends CanvasLayer:
 			_stars.append(Vector3(randf(), randf(), randf_range(0.2, 1.0)))
 		Sfx.ui("ui_ok", -4.0)
 
+	# touch: hold the left / right side of the screen to move, tap the middle-bottom to fire (Space Raiders
+	# auto-fires anyway), tap a side in Neon Rally to switch lanes, X in the top corner quits
+	var _touches := {}       # finger index -> x position (0..1)
+	var _tap_lane := 0
+	var _quit_req := false
+
+	func _input(e: InputEvent) -> void:
+		var vs := get_viewport().get_visible_rect().size
+		if e is InputEventScreenTouch:
+			var p: Vector2 = e.position
+			if e.pressed:
+				if p.x > vs.x - 110.0 and p.y < 110.0:
+					_quit_req = true
+				else:
+					_touches[e.index] = p.x / vs.x
+					if p.x / vs.x < 0.4: _tap_lane -= 1
+					elif p.x / vs.x > 0.6: _tap_lane += 1
+			else:
+				_touches.erase(e.index)
+			get_viewport().set_input_as_handled()
+		elif e is InputEventScreenDrag:
+			_touches[e.index] = e.position.x / vs.x
+			get_viewport().set_input_as_handled()
+		elif e is InputEventMouseButton and e.pressed and e.position.x > vs.x - 110.0 and e.position.y < 110.0:
+			_quit_req = true
+
 	func _input_x() -> float:
 		var v := Input.get_axis("move_left", "move_right")
+		for k in _touches:
+			if _touches[k] < 0.4: v -= 1.0
+			elif _touches[k] > 0.6: v += 1.0
 		if Input.is_action_pressed("cam_left"): v -= 1.0
 		if Input.is_action_pressed("cam_right"): v += 1.0
 		return clampf(v, -1.0, 1.0)
@@ -223,10 +252,11 @@ class ArcadeGame extends CanvasLayer:
 		_c.queue_redraw()
 		if _over >= 0.0:
 			_over += delta
-			if _over > 2.5 or (_over > 0.6 and (Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_cancel"))):
+			if _over > 2.5 or _quit_req or (_over > 0.6 and (Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_cancel"))):
 				_quit()
 			return
-		if Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("pause"):
+		if Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("pause") or _quit_req:
+			_quit_req = false
 			_lives = 0; _over = 0.0
 			return
 		for s in _stars:
@@ -237,6 +267,7 @@ class ArcadeGame extends CanvasLayer:
 			_rally(delta)
 
 	func _raiders(delta: float) -> void:
+		_tap_lane = 0
 		_x = clampf(_x + _input_x() * delta * 0.9, 0.05, 0.95)
 		_cd -= delta
 		var touch_fire := Game.input_mode == "touch" and _t > 0.4
@@ -277,8 +308,9 @@ class ArcadeGame extends CanvasLayer:
 			_lane -= 1
 		if (Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("cam_right")) and _lane < 2:
 			_lane += 1
-		if Game.input_mode == "touch" and absf(ix) > 0.5 and _cd <= 0.0:   # touch stick: nudge a lane
-			_lane = clampi(_lane + int(signf(ix)), 0, 2); _cd = 0.25
+		if _tap_lane != 0:   # touch: each tap on a side moves one lane
+			_lane = clampi(_lane + _tap_lane, 0, 2)
+		_tap_lane = 0
 		_cd -= delta
 		_x = lerpf(_x, 0.3 + _lane * 0.2, 1.0 - exp(-14.0 * delta))
 		_speed += delta * 0.012
@@ -346,6 +378,12 @@ class ArcadeGame extends CanvasLayer:
 				var fp: Vector2 = P.call(Vector2(f.x, f.y))
 				_c.draw_rect(Rect2(fp + Vector2(-3, -4) * px, Vector2(6, 8) * px), Color("ffd040"))
 				_c.draw_rect(Rect2(fp + Vector2(-2, 2) * px, Vector2(4, 1) * px), Color("ff3030"))
+		var vs2 := _c.get_viewport_rect().size
+		_c.draw_rect(Rect2(vs2.x - 96.0, 16.0, 80.0, 80.0), Color(1, 1, 1, 0.12))
+		_c.draw_string(_font, Vector2(vs2.x - 96.0, 72.0), "X", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 44, Color(1, 1, 1, 0.8))
+		if Game.input_mode == "touch":
+			_c.draw_string(_font, Vector2(30.0, vs2.y * 0.5), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 64, Color(1, 1, 1, 0.25))
+			_c.draw_string(_font, Vector2(vs2.x - 90.0, vs2.y * 0.5), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 64, Color(1, 1, 1, 0.25))
 		_c.draw_string(_font, r.position + Vector2(12, 32), "%06d" % _score, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffffff"))
 		_c.draw_string(_font, r.position + Vector2(0, 32), game, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color(1, 1, 1, 0.55))
 		_c.draw_string(_font, r.position + Vector2(0, 32), "♥".repeat(maxi(_lives, 0)), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 22, Color("ff4060"))

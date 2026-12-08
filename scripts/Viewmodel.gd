@@ -389,17 +389,28 @@ func _paint() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var c := vs * 0.5
 	var sup: bool = player.gun != "shotgun" and int(Game.supp.get(player.gun, 0)) > 0
-	if sup and gun_rect.visible:   # the suppressor: a dark tube on the end of the barrel
-		var a2 := _muzzle - _mdir * _msc * 2.0
-		var b2 := _muzzle + _mdir * _msc * 20.0
-		_draw.draw_line(a2, b2, Color("18181c"), _msc * 8.0)
-		_draw.draw_circle(b2, _msc * 4.0, Color("18181c"))
-		_draw.draw_line(a2 + _mdir.orthogonal() * _msc * 2.0, b2 + _mdir.orthogonal() * _msc * 2.0, Color("4a4a54"), _msc * 1.5)
-		for r in 3:
-			var p2 := a2 + _mdir * _msc * (5.0 + r * 5.0)
-			_draw.draw_line(p2 - _mdir.orthogonal() * _msc * 4.0, p2 + _mdir.orthogonal() * _msc * 4.0, Color("2c2c32"), _msc * 1.2)
+	var can_len := 13.0
+	if sup and gun_rect.visible:   # the suppressor: a matte can with a highlight, grip rings and a bore at the tip
+		var ctr := vs * 0.5
+		# never let it reach into the crosshair: cut it short if the tip would come within 70 px of the centre
+		var tip0 := _muzzle + _mdir * _msc * can_len
+		if tip0.distance_to(ctr) < 70.0:
+			can_len = maxf(4.0, can_len - (70.0 - tip0.distance_to(ctr)) / maxf(_msc, 0.01))
+		var o := _mdir.orthogonal()
+		var a2 := _muzzle - _mdir * _msc * 1.5
+		var b2 := _muzzle + _mdir * _msc * can_len
+		var wdt := _msc * 6.5
+		_draw.draw_line(a2, b2, Color("1c1d21"), wdt)                                   # body
+		_draw.draw_line(a2 + o * wdt * 0.28, b2 + o * wdt * 0.28, Color("2f3138"), wdt * 0.22)   # soft side
+		_draw.draw_line(a2 + o * wdt * 0.36, b2 + o * wdt * 0.36, Color("5a5e68"), _msc * 0.9)  # shine
+		for r in 4:   # grip rings near the back
+			var p2 := a2 + _mdir * _msc * (1.5 + r * 1.6)
+			_draw.draw_line(p2 - o * wdt * 0.5, p2 + o * wdt * 0.5, Color("101114"), _msc * 0.7)
+		_draw.draw_line(b2 - _mdir * _msc * 1.2 - o * wdt * 0.5, b2 - _mdir * _msc * 1.2 + o * wdt * 0.5, Color("3a3d45"), _msc * 1.6)  # end cap
+		_draw.draw_circle(b2, wdt * 0.5, Color("26282e"))
+		_draw.draw_circle(b2, wdt * 0.2, Color("050506"))                              # bore
 	if _flash > 0.0 and gun_rect.visible and Game.setting("flash", 1.0) > 0.05:
-		var muzzle := _muzzle + (_mdir * _msc * 20.0 if sup else Vector2.ZERO)
+		var muzzle := _muzzle + (_mdir * _msc * can_len if sup else Vector2.ZERO)
 		var fa := Game.setting("flash", 1.0) * (0.25 if sup else 1.0)
 		_draw.draw_circle(muzzle, 46.0, Color(1.0, 0.85, 0.4, 0.55 * fa))
 		_draw.draw_circle(muzzle, 22.0, Color(1.0, 1.0, 0.85, 0.9 * fa))
