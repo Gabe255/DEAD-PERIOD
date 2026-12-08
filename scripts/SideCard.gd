@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 		_t = 0.0
 		Sfx.ui("dash", -10.0)
 	_t += delta
-	var total := HOLD + 0.9 + 0.3 * maxi(int(_cur.get("stars", -1)), 0)
+	var total := (1.9 if _cur.has("icon") else HOLD + 0.9 + 0.3 * maxi(int(_cur.get("stars", -1)), 0))
 	if _t < 0.35:
 		_slide = ease(_t / 0.35, 0.25)         # fast in, soft landing
 	elif _t > total:
@@ -53,6 +53,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _cur.is_empty():
+		return
+	if _cur.has("icon"):
+		_draw_icon()
 		return
 	var vs := get_viewport_rect().size
 	var sc := clampf(vs.y / 720.0, 0.75, 1.4)
@@ -97,6 +100,75 @@ func _draw() -> void:
 		draw_string(_font, Vector2(hx, ry), String(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * sc), Color(1, 1, 1, 0.6 * fade))
 		draw_string(_font, Vector2(hx, ry), String(rows[i][1]), HORIZONTAL_ALIGNMENT_RIGHT, w - hx - 18.0 * sc, int(15 * sc), Color(1, 1, 1, fade))
 	draw_set_transform(Vector2.ZERO)
+
+
+## Emblem only: a big icon (ghost face, eye, burst) pops in on the right side, holds, then drifts up and fades.
+func _draw_icon() -> void:
+	var vs := get_viewport_rect().size
+	var sc := clampf(vs.y / 720.0, 0.75, 1.4)
+	var accent: Color = _cur.get("accent", Color.WHITE)
+	var total := 1.9
+	var a := clampf(_t / 0.15, 0.0, 1.0) * (1.0 - clampf((_t - total) / 0.32, 0.0, 1.0))
+	var pop := 1.0 + 0.45 * maxf(0.0, 1.0 - _t / 0.22)          # starts big, snaps to size
+	var lift := maxf(0.0, _t - total) * 60.0 * sc
+	var c := Vector2(vs.x - 120.0 * sc, vs.y * 0.42 - lift)
+	var r := 46.0 * sc * pop
+	var col := Color(accent, a)
+	var dark := Color(0.04, 0.03, 0.08, a * 0.9)
+	draw_circle(c, r * 1.25, Color(accent, a * 0.12))         # soft halo
+	match String(_cur["icon"]):
+		"ghost":
+			var pts := PackedVector2Array()
+			for i in 17:                                       # dome
+				var ang := PI + i * PI / 16.0
+				pts.append(c + Vector2(cos(ang) * r * 0.8, sin(ang) * r * 0.8 - r * 0.1))
+			for i in 7:                                        # wavy hem
+				var x := c.x + r * 0.8 - i * (r * 1.6 / 6.0)
+				pts.append(Vector2(x, c.y + r * (0.85 if i % 2 == 0 else 0.6)))
+			draw_colored_polygon(pts, col)
+			for ex in [-0.3, 0.3]:                             # hollow eyes
+				_oval(c + Vector2(ex * r, -r * 0.15), Vector2(r * 0.13, r * 0.2), dark)
+			_oval(c + Vector2(0, r * 0.25), Vector2(r * 0.1, r * 0.13), dark)   # "ooo" mouth
+		"eye_closed":
+			var arc := PackedVector2Array()
+			for i in 13:
+				var ang := i * PI / 12.0
+				arc.append(c + Vector2(cos(ang) * r * 0.85, sin(ang) * r * 0.45))
+			draw_polyline(arc, col, 6.0 * sc, true)
+			for i in 5:
+				var ang := 0.35 + i * (PI - 0.7) / 4.0
+				var p0 := c + Vector2(cos(ang) * r * 0.85, sin(ang) * r * 0.45)
+				draw_line(p0, p0 + Vector2(cos(ang), sin(ang)) * r * 0.25, col, 4.0 * sc)
+		"eye":
+			var top := PackedVector2Array(); var bot := PackedVector2Array()
+			for i in 13:
+				var x := -1.0 + i / 6.0
+				top.append(c + Vector2(x * r * 0.9, -(1.0 - x * x) * r * 0.5))
+				bot.append(c + Vector2(x * r * 0.9, (1.0 - x * x) * r * 0.5))
+			bot.reverse()
+			draw_colored_polygon(top + bot, col)
+			draw_circle(c, r * 0.3, dark)
+			draw_circle(c + Vector2(r * 0.09, -r * 0.09), r * 0.08, col)
+		"burst":
+			var pts := PackedVector2Array()
+			for i in 24:
+				var ang := i * TAU / 24.0
+				pts.append(c + Vector2(cos(ang), sin(ang)) * r * (1.0 if i % 2 == 0 else 0.55))
+			draw_colored_polygon(pts, col)
+			draw_string(_font_b, c + Vector2(-r * 0.32, r * 0.25), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 0.9), dark)
+	var word := String(_cur.get("title", ""))
+	var fs := int(34 * sc)
+	var tw := _font_b.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string_outline(_font_b, Vector2(c.x - tw * 0.5, c.y + r * 1.0 + 40.0 * sc), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(8 * sc), Color(0, 0, 0, a * 0.7))
+	draw_string(_font_b, Vector2(c.x - tw * 0.5, c.y + r * 1.0 + 40.0 * sc), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+func _oval(c: Vector2, rad: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 16:
+		var ang := i * TAU / 16.0
+		pts.append(c + Vector2(cos(ang) * rad.x, sin(ang) * rad.y))
+	draw_colored_polygon(pts, col)
 
 
 func _star(c: Vector2, r: float, col: Color) -> void:

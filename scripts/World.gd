@@ -1297,12 +1297,8 @@ func _raid_tick(h: Node) -> void:
 				g = "SEEN"; why = "something spotted you"
 			elif int(r.get("found", 0)) > 0 or int(r.get("kills", 0)) > 0:
 				g = "QUIET"; why = "clean, but you left a trace"
-			var took := int(Game.stats.get("looted", 0)) - int(r["loot0"])
-			Game.card.emit({"head": "House cleared" + ((" - " + str(_raid_h.get("street_name"))) if _raid_h.get("street_name") else ""),
-				"title": g, "sub": why.capitalize() + ".",
-				"stars": {"GHOST": 3, "QUIET": 2, "SEEN": 1, "LOUD": 0}[g],
-				"accent": {"GHOST": Color("8ae8ff"), "QUIET": Color("9ee860"), "SEEN": Color("ffc83a"), "LOUD": Color("ff5a4a")}[g],
-				"rows": [["Time", "%d:%02d" % [int(secs) / 60, int(secs) % 60]], ["Items taken", str(took)], ["Zombies dropped", str(int(r.get("kills", 0)))]]})
+			Game.card.emit({"icon": {"GHOST": "ghost", "QUIET": "eye_closed", "SEEN": "eye", "LOUD": "burst"}[g], "title": g,
+				"accent": {"GHOST": Color("e8f4ff"), "QUIET": Color("9ee860"), "SEEN": Color("ffc83a"), "LOUD": Color("ff5a4a")}[g]})
 			if g == "GHOST":
 				Game.stat("ghost_houses", 1)
 			var best: String = _raid_h.get_meta("grade", "")
