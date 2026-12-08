@@ -416,7 +416,8 @@ func _choose_target() -> void:
 		target = focus_target
 		return
 	focus_target = null
-	var sneaky := Game.style < -0.35 or Game.guts > 0.0
+	# sneaking: you're crouched, or you've been playing quiet. Nobody opens fire on the ones that haven't noticed us.
+	var sneaky: bool = Game.style < -0.35 or Game.guts > 0.0 or bool(player.get("crouched"))
 	if target and is_instance_valid(target) and not target.dead \
 			and target.global_position.distance_to(hold_pos if job == "guard" else player.global_position) < (24.0 if job == "guard" else 16.0) and Sight.sees(self, target) \
 			and not (sneaky and not target.get("ai") in ["chase", "windup", "swing", "scream"]):
@@ -435,8 +436,8 @@ func _choose_target() -> void:
 		var d: float = e.global_position.distance_to(range_from)
 		if d > reach * (1.35 if Game.style > 0.35 else 1.0) or not Sight.sees(self, e):
 			continue   # can't shoot what she can't see
-		if sneaky and not e.get("ai") in ["chase", "windup", "swing", "scream"] and d > 3.0:
-			continue   # you're sneaking: leave the ones that haven't noticed us
+		if sneaky and not e.get("ai") in ["chase", "windup", "swing", "scream"]:
+			continue   # you're sneaking: leave the ones that haven't noticed us, even close up
 		var score := d + (5.0 if taken.has(e) else 0.0)
 		if score < best:
 			best = score
