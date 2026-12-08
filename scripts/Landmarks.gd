@@ -42,18 +42,19 @@ static func _school(w: Node) -> void:
 	w.add_child(b)
 	var y: float = w.height_at(SCHOOL.x, SCHOOL.z)
 	b.global_position = Vector3(SCHOOL.x, y, SCHOOL.z)
+	b.add_to_group("map_bld"); b.set_meta("foot", Vector2(40, 44)); b.set_meta("label", "SCHOOL")
 	var H := 4.5; var GH := 7.5
 	# floors
 	b.box(Vector3(40, 0.15, 44), Vector3(0, 0.075, 0), TILE, true)
 	b.box(Vector3(29.6, 0.02, 19.6), Vector3(-5, 0.16, 12), Color("c8924a"), false, "planks")    # gym floor
 	b.box(Vector3(13.6, 0.02, 19.6), Vector3(-13, 0.16, -12), Color("c8c0a8"))                  # cafeteria tile
 	# outside walls
-	b.wall(Vector2(20, -22), Vector2(20, 22), H, BRICK, [[0.0, 3.2, 2.9]], "siding", 0.3)           # front, main doors
-	b.wall(Vector2(-20, -22), Vector2(-20, 2), H, BRICK, [], "siding", 0.3)
-	b.wall(Vector2(-20, 2), Vector2(-20, 22), GH, BRICK, [], "siding", 0.3)
-	b.wall(Vector2(-20, -22), Vector2(20, -22), H, BRICK, [], "siding", 0.3)
-	b.wall(Vector2(-20, 22), Vector2(10, 22), GH, BRICK, [], "siding", 0.3)
-	b.wall(Vector2(10, 22), Vector2(20, 22), H, BRICK, [], "siding", 0.3)
+	b.wall(Vector2(20, -22), Vector2(20, 22), H, BRICK, [[0.0, 3.2, 2.9]], "brick", 0.3)           # front, main doors
+	b.wall(Vector2(-20, -22), Vector2(-20, 2), H, BRICK, [], "brick", 0.3)
+	b.wall(Vector2(-20, 2), Vector2(-20, 22), GH, BRICK, [], "brick", 0.3)
+	b.wall(Vector2(-20, -22), Vector2(20, -22), H, BRICK, [], "brick", 0.3)
+	b.wall(Vector2(-20, 22), Vector2(10, 22), GH, BRICK, [], "brick", 0.3)
+	b.wall(Vector2(10, 22), Vector2(20, 22), H, BRICK, [], "brick", 0.3)
 	# inside walls
 	b.wall(Vector2(-20, -2), Vector2(20, -2), H, PAINT, [[14.0, 1.6, 2.3], [1.0, 1.6, 2.3], [-13.0, 3.0, 2.6]], "", 0.15)
 	b.wall(Vector2(-20, 2), Vector2(10, 2), H, PAINT, [[-5.0, 3.0, 2.6]], "", 0.15)
@@ -391,6 +392,7 @@ static func _dispatch(w: Node) -> void:
 	var y: float = w.height_at(DISPATCH.x, DISPATCH.y)
 	b.global_position = Vector3(DISPATCH.x, y, DISPATCH.y)
 	b.rotation.y = PI      # local +x (the front) faces -x in the world, toward Maple Street
+	b.add_to_group("map_bld"); b.set_meta("foot", Vector2(24, 18)); b.set_meta("label", "POLICE / 911")
 	var H := 4.2
 	var CONC := Color("b8b4a8")
 	b.box(Vector3(24, 0.15, 18), Vector3(0, 0.075, 0), Color("8a8e94"), true)
@@ -398,7 +400,7 @@ static func _dispatch(w: Node) -> void:
 	b.wall(Vector2(12, -9), Vector2(12, 9), H, CONC, [[-5.0, 1.8, 2.4]], "rock", 0.3)  # front + door
 	b.wall(Vector2(-12, -9), Vector2(-12, 9), H, CONC, [], "rock", 0.3)
 	b.wall(Vector2(-12, -9), Vector2(12, -9), H, CONC, [], "rock", 0.3)
-	b.wall(Vector2(-12, 9), Vector2(12, 9), H, CONC, [], "rock", 0.3)
+	b.wall(Vector2(-12, 9), Vector2(12, 9), H, CONC, [[9.5, 1.3, 2.3]], "rock", 0.3)   # door through to the police side
 	b.wall(Vector2(7, -9), Vector2(7, 9), H, Color("c8c4b8"), [[-3.0, 1.3, 2.3], [5.0, 1.3, 2.3]], "", 0.15)
 	b.wall(Vector2(7, 1), Vector2(12, 1), H, Color("c8c4b8"), [], "", 0.15)
 	b.wall(Vector2(-6, -9), Vector2(-6, 9), H, Color("c8c4b8"), [[-4.0, 1.3, 2.3], [4.0, 1.3, 2.3]], "", 0.15)
@@ -406,7 +408,7 @@ static func _dispatch(w: Node) -> void:
 	b.box(Vector3(24.6, 0.3, 18.6), Vector3(0, H + 0.15, 0), Color("4a4a4e"), true)
 	b.box(Vector3(23.4, 0.05, 17.4), Vector3(0, H - 0.03, 0), Color("e0e0dc"))
 	# outside: sign, narrow windows, the radio tower, a generator, a fence, cars that never left
-	b.label("HOLLOWBROOK COUNTY\n911 DISPATCH", Vector3(12.2, 3.2, 2.5), PI * 0.5, 0.012, Color("f0f0f0"), Color("1a2a5a"), 64)
+	b.label("HOLLOWBROOK POLICE\n& 911 DISPATCH", Vector3(12.2, 3.2, 2.5), PI * 0.5, 0.012, Color("f0f0f0"), Color("1a2a5a"), 64)
 	for z in [-7.5, 1.0, 4.0, 7.0]:
 		b.d(Vector3(0.08, 0.6, 1.6), Vector3(12.16, 2.4, z), Color("2a3448"))
 	b.d(Vector3(2.4, 0.3, 2.6), Vector3(13.4, 0.15, -5.0), Color("9a9890"))
@@ -486,6 +488,7 @@ static func _dispatch(w: Node) -> void:
 	b.on(fd, Vector3(0.04, 1.8, 0.8), Vector3(0, 0.9, 0.4), Color("e8e8e8"))
 	b.stash("fridge", fd, "swing", -1.6, Vector3(10.4, 1.0, 2.2), b, [Vector3(11.5, 1.37, 2.2), Vector3(11.5, 0.82, 2.3)], 2, [["water", 1], ["fruit", 1]], "fridge")
 	b.label("WHO TOOK MY YOGURT", Vector3(11.08, 1.6, 2.2), -PI * 0.5, 0.003, Color("1a1a1a"), Color(0, 0, 0, 0), 48)
+	_police_wing(w, b, H, CONC)
 	# supervisor's office: a gun locker
 	b.d(Vector3(1.4, 0.75, 0.7), Vector3(-9, 0.52, -6), Color("6a4a30"), true)
 	b.hollow(Vector3(0.5, 1.8, 0.8), Vector3(-11.6, 1.05, -2.0), Vector3(1, 0, 0), Color("3a3e44"), [-0.05], Color("2a2e34"))
@@ -552,3 +555,65 @@ static func _road(w: Node, a: Vector2, b: Vector2) -> void:
 		mi.material_override = rm
 		w.add_child(mi)
 		mi.global_position = Vector3(p.x, w.height_at(p.x, p.y) + 0.03, p.y)
+
+
+## The police side of the building (local z 9..19): its own front door, the booking desk, three holding
+## cells (one still has somebody in it), and the armory cage with a locker that might not be empty.
+static func _police_wing(w: Node, b: Bld, H: float, CONC: Color) -> void:
+	var PAINT := Color("c8c8bc")
+	var foot := Node3D.new(); foot.position = Vector3(5, 0, 14); b.add_child(foot)
+	foot.add_to_group("map_bld"); foot.set_meta("foot", Vector2(14, 10))
+	b.box(Vector3(14, 0.15, 10), Vector3(5, 0.075, 14), Color("8e887a"), true)
+	b.wall(Vector2(12, 9), Vector2(12, 19), H, CONC, [[14.5, 1.8, 2.4]], "rock", 0.3)    # front + door
+	b.wall(Vector2(-2, 9), Vector2(-2, 19), H, CONC, [], "rock", 0.3)
+	b.wall(Vector2(-2, 19), Vector2(12, 19), H, CONC, [], "rock", 0.3)
+	b.box(Vector3(14.6, 0.3, 10.6), Vector3(5, H + 0.15, 14), Color("4a4a4e"), true)
+	b.box(Vector3(13.4, 0.05, 9.4), Vector3(5, H - 0.03, 14), Color("e0e0dc"))
+	b.label("HOLLOWBROOK POLICE", Vector3(12.2, 3.3, 14.5), PI * 0.5, 0.009, Color("f0f0f0"), Color("1a2a5a"), 64)
+	b.d(Vector3(0.1, 0.5, 2.2), Vector3(12.2, 2.75, 14.5), Color("1a2a5a"))
+	b.light(Vector3(5, 3.6, 14), 0.6, 9.0, Color("e8f0ff"))
+	# booking desk with a radio and a stack of reports
+	b.d(Vector3(0.7, 1.1, 3.2), Vector3(8.4, 0.7, 12.0), Color("4a3a2e"), true)
+	b.d(Vector3(0.8, 0.05, 3.3), Vector3(8.4, 1.27, 12.0), Color("2a2a2e"))
+	b.d(Vector3(0.3, 0.18, 0.2), Vector3(8.4, 1.38, 11.0), Color("1a1a1a"))
+	b.glow(Vector3(0.02, 0.05, 0.08), Vector3(8.56, 1.4, 11.0), Color("40ff60"), 1.0)
+	b.d(Vector3(0.3, 0.12, 0.24), Vector3(8.4, 1.36, 12.6), Color("e8e4d8"))
+	b.label("BOOKING", Vector3(8.78, 0.9, 12.0), PI * 0.5, 0.004, Color("e0d8c0"), Color(0, 0, 0, 0), 48)
+	b.d(Vector3(0.5, 0.5, 0.5), Vector3(7.5, 0.4, 12.4), Color("2a2a30"), false, 0.4)
+	# holding cells along the back: bars you can see through but not get past
+	var cells := [10.65, 14.0, 17.35]
+	for zc in [12.33, 15.66]:
+		b.wall(Vector2(-2, zc), Vector2(1.5, zc), 2.6, Color("9a9a96"), [], "", 0.12)
+	for zb in range(0, 40):
+		var z := 9.15 + zb * 0.25
+		b.d(Vector3(0.05, 2.6, 0.05), Vector3(1.5, 1.45, z), Color("3a3c40"))
+	b.d(Vector3(0.08, 0.08, 9.8), Vector3(1.5, 2.7, 14), Color("3a3c40"))
+	b.d(Vector3(0.08, 0.08, 9.8), Vector3(1.5, 0.25, 14), Color("3a3c40"))
+	b.d(Vector3(0.08, 1.1, 9.8), Vector3(1.5, 3.4, 14), PAINT)
+	b.solid(Vector3(0.12, 2.6, 9.8), Vector3(1.5, 1.45, 14))
+	for i in cells.size():
+		var cz: float = cells[i]
+		b.d(Vector3(0.55, 0.45, 2.2), Vector3(-1.6, 0.38, cz), Color("8a8a86"), true)    # bench
+		b.d(Vector3(0.4, 0.45, 0.4), Vector3(-1.6, 0.38, cz + 1.25), Color("d8dcdc"))   # toilet
+		b.label("CELL %d" % (i + 1), Vector3(1.56, 2.9, cz), PI * 0.5, 0.004, Color("f0f0e8"), Color(0, 0, 0, 0), 48)
+	b.d(Vector3(0.9, 0.02, 0.6), Vector3(-0.5, 0.16, 10.8), Color("c8c0a8"))             # a blanket on the floor of cell 1
+	var lost: Vector3 = b.to_global(Vector3(-0.4, 0.3, 14.0))
+	var zl = w._spawn_at("walker", Vector2(lost.x, lost.z))
+	if zl:
+		zl.global_position = lost
+	# the armory cage in the corner, and its locker
+	for zc in range(16, 20):
+		b.d(Vector3(0.05, 2.4, 0.05), Vector3(9.0, 1.35, zc - 0.1), Color("8a8e92"))
+	b.d(Vector3(0.04, 2.2, 2.6), Vector3(9.0, 1.3, 17.6), Color(0.55, 0.57, 0.6, 1.0))
+	b.solid(Vector3(0.1, 2.4, 2.4), Vector3(9.0, 1.35, 17.8))
+	b.label("ARMORY - AUTHORIZED ONLY", Vector3(8.94, 2.7, 17.6), -PI * 0.5, 0.0035, Color("c83a2a"), Color(0, 0, 0, 0), 48)
+	b.hollow(Vector3(0.8, 1.8, 0.5), Vector3(11.0, 1.05, 18.6), Vector3(0, 0, -1), Color("3a3e44"), [-0.05, 0.5], Color("2a2e34"))
+	var al := b.part(Vector3(10.6, 0.15, 18.33), 0.0)
+	b.on(al, Vector3(0.8, 1.8, 0.04), Vector3(0.4, 0.9, 0), Color("4a4e54"))
+	b.stash("armory locker", al, "swing", -1.6, Vector3(11.0, 1.0, 17.6), b, [Vector3(11.0, 1.03, 18.6), Vector3(11.0, 0.21, 18.6), Vector3(11.0, 1.58, 18.6)], 3, [["rifle", 12], ["shells", 6], ["ammo", 18], ["bandage", 2]], "drawer")
+	# a sergeant's desk and a corkboard of missing people
+	b.d(Vector3(1.4, 0.75, 0.7), Vector3(5.0, 0.52, 18.2), Color("6a4a30"), true)
+	b.d(Vector3(2.6, 1.4, 0.05), Vector3(5.0, 2.1, 18.95), Color("b08a5a"))
+	for k in 9:
+		b.d(Vector3(0.22, 0.28, 0.02), Vector3(4.0 + (k % 3) * 0.95 + randf_range(-0.1, 0.1), 2.5 - (k / 3) * 0.42, 18.92), Color("ece6d8"))
+	b.label("MISSING", Vector3(5.0, 2.95, 18.9), PI, 0.005, Color("2a2a2a"), Color(0, 0, 0, 0), 48)

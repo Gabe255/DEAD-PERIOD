@@ -158,12 +158,7 @@ func _store_shelf(body: StaticBody3D, c: Vector2, length: float, dep: float, h: 
 
 static var _trim_mat: StandardMaterial3D
 static func _trim_material() -> StandardMaterial3D:
-	if _trim_mat == null:
-		_trim_mat = StandardMaterial3D.new()
-		_trim_mat.vertex_color_use_as_albedo = true
-		_trim_mat.vertex_color_is_srgb = true
-		_trim_mat.roughness = 0.9
-	return _trim_mat
+	return Tex.vc_mat()
 
 
 ## Outside detail: window frames and sills, a door frame, a chimney, a mailbox, a porch light, gutters.

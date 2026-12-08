@@ -26,6 +26,7 @@ var _craft: PanelContainer
 var _craft_list: VBoxContainer
 var _craft_t := 0.0
 var _crew_lbl: Label
+var _map: Minimap
 var _was_captured := false
 var _started_pad := false
 
@@ -66,6 +67,9 @@ func _ready() -> void:
 	_crew_lbl.offset_left = -280.0; _crew_lbl.offset_right = -24.0
 	_crew_lbl.offset_top = 24.0; _crew_lbl.offset_bottom = 220.0
 	_crew_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_map = Minimap.new()
+	_map.anchor_left = 1.0; _map.anchor_right = 1.0
+	add_child(_map)
 	_build_dialogue()
 	_build_craft()
 	_overlay = ColorRect.new()
@@ -115,6 +119,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_place_map()
 	_overlay.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Engine.has_meta("autoplay") \
 		and not Game.busy and Game.input_mode == "kb" and not _started_pad and (player == null or player.visible)
 	_hint.text = {"kb": HINT_KB, "pad": HINT_PAD, "touch": HINT_TOUCH}[Game.input_mode]
@@ -252,6 +257,21 @@ func _draw_hud() -> void:
 				var dir: Vector2 = Vector2(cos(ang), sin(ang))
 				_bars.draw_line(p + dir * r, p + dir * (r + 10.0), Color("ff6ad5"), 3.0)
 			_bars.draw_arc(p, r, 0, TAU, 24, Color(1, 0.4, 0.8, 0.6), 2.0)
+
+
+## The minimap sits in the top-right corner; the crew list moves to its left.
+func _place_map() -> void:
+	if _map == null:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var m := clampf(vs.y * 0.28, 110.0, 190.0)
+	_map.offset_left = -m - 16.0; _map.offset_right = -16.0
+	_map.offset_top = 16.0; _map.offset_bottom = 16.0 + m
+	_crew_lbl.offset_right = -m - 30.0; _crew_lbl.offset_left = -m - 300.0
+	_map.visible = player != null and not Game.calm and not Game.cutscene and Game.setting("minimap", 1.0) > 0.5
+	_map.player = player
+	if _map.visible and not _map._scanned and get_tree().current_scene:
+		_map.scan(get_tree().current_scene)
 
 
 ## Compass strip across the top: N / E / S / W, your goal (green), camp (orange), and anything chasing you (red).

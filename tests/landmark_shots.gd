@@ -40,7 +40,9 @@ func _process(d: float) -> bool:
 			[d9, "d911_out", Vector3(30, 8, -14), Vector3(0, 2, 0)],
 			[d9, "d911_floor", Vector3(6, 2.2, -7), Vector3(-5, 1.0, 3)],
 			[d9, "d911_break", Vector3(8, 1.7, 7), Vector3(11.5, 1.0, 2.2)],
-			[d9, "d911_gun", Vector3(-8.5, 1.6, -2), Vector3(-11.6, 0.8, -2.0)]]
+			[d9, "d911_gun", Vector3(-8.5, 1.6, -2), Vector3(-11.6, 0.8, -2.0)],
+			[d9, "police_cells", Vector3(7.5, 1.7, 11.0), Vector3(1.5, 1.2, 16.0)],
+			[d9, "police_out", Vector3(24, 4, 20), Vector3(10, 1.5, 12)]]
 		step = 2; t = 0
 	elif step == 2:
 		if shots.is_empty():

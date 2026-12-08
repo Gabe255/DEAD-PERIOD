@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
 		_snd.stop()
 	# darker sky + thicker fog (applied on top of the day/night blend, which runs first)
 	if env:
-		env.fog_density = 0.0045 + 0.012 * rain + 0.035 * fog
+		env.fog_density = 0.0035 + 0.012 * rain + 0.035 * fog
 		env.ambient_light_energy *= 1.0 - 0.3 * rain
 		env.fog_light_color = env.fog_light_color.lerp(Color("8a929a"), maxf(rain * 0.5, fog * 0.7))
 	if sun:

@@ -1,5 +1,5 @@
 class_name Tex
-## Retro pixel detail textures (near-white, so they're tinted by each material's own colour).
+## Detail textures (near-white, so they're tinted by each material's own colour).
 ## world = true: mapped by world position (no stretching on scaled props); scale = tiles per metre.
 
 static var _cache := {}
@@ -13,7 +13,7 @@ static func get_tex(n: String) -> Texture2D:
 
 static func apply(m: StandardMaterial3D, n: String, scale := 0.5, world := true) -> StandardMaterial3D:
 	m.albedo_texture = get_tex(n)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if world:
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
@@ -37,6 +37,8 @@ static func mat(c: Color, n := "", scale := 1.0, rough := 0.95) -> StandardMater
 		m.roughness = rough
 		if n != "":
 			apply(m, n, scale)
+		else:
+			apply(m, "grain", 1.2)    # plain surfaces still get a little texture
 		_mats[k] = m
 	return _mats[k]
 
@@ -48,3 +50,16 @@ static func box(size: Vector3) -> BoxMesh:
 		b.size = size
 		_boxes[k] = b
 	return _boxes[k]
+
+
+## The shared look for merged vertex-colour meshes (furniture, trim): colour from the mesh, a fine grain on top.
+static func vc_mat(rough := 0.9) -> StandardMaterial3D:
+	var k := "vc|%s" % rough
+	if not _mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.roughness = rough
+		apply(m, "grain", 1.2)
+		_mats[k] = m
+	return _mats[k]

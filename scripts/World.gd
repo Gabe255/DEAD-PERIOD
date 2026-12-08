@@ -150,6 +150,9 @@ func _ready() -> void:
 		var tut: Node = load("res://scripts/Tutorial.gd").new()
 		tut.world = self; tut.player = player; tut.box = start_box
 		add_child(tut)
+	Trails.build(self)
+	Minimap.take_area_labels(self)
+	var grass := Grass.new(); grass.world = self; add_child(grass)
 	print("perf: culled ", Perf.cull(self), " meshes by distance")
 	Game.loading(false)
 	daynight.dawn.connect(func(d: int):
@@ -267,6 +270,35 @@ func _near_flat(x: float, z: float, pad: float) -> bool:
 
 
 ## [multimesh, index, transform] for Harvest, from a chunked map.
+## One layer of a pine tree: a cone whose skirt is cut into drooping branch tips, with a hollow
+## underside. Vertex colours are shading only (dark under the branches, light at the top); each
+## tree's own green comes from the MultiMesh colour. Same size as the old plain cone (r 1, h 1.6).
+func _pine_tier() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 14
+	var top := Vector3(0, 0.8, 0)
+	var under := Vector3(0, -0.72, 0)
+	var ring: Array = []
+	for i in segs:
+		var a := i * TAU / segs
+		var tip := i % 2 == 0
+		var r := 1.08 if tip else 0.78
+		var y := -0.86 if tip else -0.62
+		ring.append(Vector3(cos(a) * r, y, sin(a) * r))
+	var add := func(v: Vector3, c: float) -> void:
+		st.set_color(Color(c, c, c))
+		st.add_vertex(v)
+	for i in segs:
+		var a: Vector3 = ring[i]; var b: Vector3 = ring[(i + 1) % segs]
+		var ca := 0.85 if i % 2 == 0 else 0.72
+		var cb := 0.85 if (i + 1) % 2 == 0 else 0.72
+		add.call(top, 0.8); add.call(b, cb); add.call(a, ca)          # outside
+		add.call(under, 0.45); add.call(a, ca * 0.7); add.call(b, cb * 0.7)   # underside
+	st.generate_normals()
+	return st.commit()
+
+
 func _part(map: Array, i: int) -> Array:
 	var mm: MultiMesh = map[i][0]
 	var k: int = map[i][1]
@@ -412,10 +444,10 @@ func _props() -> void:
 		bush_x.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(bs * 1.3, bs * 0.8, bs * 1.3)), Vector3(x, y + bs * 0.3, z)))
 		bush_c.append(Color("2e5a26").lerp(Color("44602a"), randf()) if not fruit else Color("3a5a24"))
 	var trunk := CylinderMesh.new(); trunk.top_radius = 0.35; trunk.bottom_radius = 0.6; trunk.height = 1.0; trunk.radial_segments = 6; trunk.rings = 1
-	var tm := StandardMaterial3D.new(); tm.albedo_color = Color("5a4634"); tm.roughness = 1.0
+	var tm := StandardMaterial3D.new(); tm.albedo_color = Color("4a3a2a"); tm.roughness = 1.0
 	Tex.apply(tm, "bark", 0.9)
 	var trunk_mm := _mmc(trunk, tm, trunk_x, [], 200.0)
-	var crown := CylinderMesh.new(); crown.top_radius = 0.0; crown.bottom_radius = 1.0; crown.height = 1.6; crown.radial_segments = 7; crown.rings = 1
+	var crown := _pine_tier()
 	var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = 0.9
 	cm.rim_enabled = false
 	Tex.apply(cm, "needles", 0.55)
@@ -888,11 +920,16 @@ func _environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.9
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.9
 	env.fog_enabled = true
 	env.fog_light_color = Color("b8c8d4")
-	env.fog_density = 0.0045
+	env.fog_density = 0.0035
 	env.fog_sky_affect = 0.25
+	# a richer, less washed-out picture: a bit more contrast and colour
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.12
 	env.glow_enabled = not Game.low_spec
 	env.glow_intensity = 0.9
 	env.glow_bloom = 0.1
@@ -904,8 +941,11 @@ func _environment() -> void:
 	sun.light_color = Color("fff0d8")
 	sun.light_energy = 1.3
 	sun.rotation = Vector3(-0.35, 2.4, 0)
-	sun.shadow_enabled = not Game.low_spec
-	sun.directional_shadow_max_distance = 60.0
+	sun.shadow_enabled = Game.shadows_on()
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Game.low_spec else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 28.0 if Game.low_spec else 60.0   # phones: short, cheap shadows
+	if Game.low_spec:
+		RenderingServer.directional_shadow_atlas_set_size(1024, true)
 	add_child(sun)
 
 

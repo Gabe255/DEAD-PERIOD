@@ -38,7 +38,8 @@ var low_spec := false     # phones: lighter graphics
 var recruited := {}
 var difficulty := 1        # 0 easy, 1 normal, 2 hard
 var settings := {"sens": 1.0, "shake": 1.0, "aim_assist": 1.0, "invert_y": 0.0, "toggle_aim": 0.0,
-	"sub_size": 1.0, "music": 0.7, "sfx": 1.0, "flash": 1.0, "seen_warning": 0.0, "tutorial": 1.0, "fps": 60.0}
+	"sub_size": 1.0, "music": 0.7, "sfx": 1.0, "flash": 1.0, "seen_warning": 0.0, "tutorial": 1.0, "fps": 60.0,
+	"minimap": 1.0, "shadows": 1.0, "shadows_lo": 1.0}
 const SETTINGS_PATH := "user://settings.cfg"
 signal crafted(id: String)
 var _hitstop_until := 0
@@ -453,12 +454,19 @@ func apply_fps() -> void:
 	Engine.max_fps = int(setting("fps", 60.0))
 
 
+## Sun shadows (phones get short, cheap ones; they can be switched off in settings if it lags).
+func shadows_on() -> bool:
+	return setting("shadows_lo" if low_spec else "shadows", 1.0) > 0.5
+
+
 func load_settings() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SETTINGS_PATH) == OK:
 		for k in settings:
 			settings[k] = cf.get_value("s", k, settings[k])
 		difficulty = cf.get_value("s", "difficulty", 1)
+	if low_spec and not cf.has_section_key("s", "minimap"):   # new players, or settings saved before this update
+		settings["fps"] = 45.0    # phones / tablets: a steady 45 with shadows beats a shaky 60
 	apply_fps()
 	apply_audio()
 

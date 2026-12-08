@@ -168,10 +168,7 @@ func on(p: Node3D, size: Vector3, pos: Vector3, c: Color) -> MeshInstance3D:
 ## Merge all the small stuff into one mesh.
 func finish() -> void:
 	if _mat == null:
-		_mat = StandardMaterial3D.new()
-		_mat.vertex_color_use_as_albedo = true
-		_mat.vertex_color_is_srgb = true
-		_mat.roughness = 0.9
+		_mat = Tex.vc_mat()
 	MeshBake.bake(deco, _mat)
 	for c in deco.get_children():
 		if c is GeometryInstance3D:

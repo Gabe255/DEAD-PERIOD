@@ -18,8 +18,8 @@ var sun: DirectionalLight3D
 var _phase := "day"
 
 const LOOK := {
-	"day": {"top": Color("4a78b0"), "hor": Color("cfe0ea"), "fog": Color("b8c8d4"), "sun": Color("fff0d8"), "e": 1.3, "amb": 0.9},
-	"dusk": {"top": Color("4a4a7a"), "hor": Color("f0a070"), "fog": Color("c89a88"), "sun": Color("ffb070"), "e": 0.9, "amb": 0.7},
+	"day": {"top": Color("4a78b0"), "hor": Color("cfe0ea"), "fog": Color("b8c8d4"), "sun": Color("fff0d8"), "e": 1.55, "amb": 0.62},
+	"dusk": {"top": Color("4a4a7a"), "hor": Color("f0a070"), "fog": Color("c89a88"), "sun": Color("ffb070"), "e": 1.0, "amb": 0.5},
 	"night": {"top": Color("16203a"), "hor": Color("3a4a6e"), "fog": Color("2c3650"), "sun": Color("a8b8ff"), "e": 0.45, "amb": 0.55},
 }
 
