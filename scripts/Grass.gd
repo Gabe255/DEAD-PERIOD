@@ -138,3 +138,13 @@ func _on_trail(x: float, z: float) -> bool:
 			if q.distance_to(Geometry2D.get_closest_point_to_segment(q, l[i], l[i + 1])) < 1.6:
 				return true
 	return false
+
+
+## Graphics setting changed: new radius/density, regrow every chunk.
+func requality() -> void:
+	radius = float(Game.gq("grass_r")); per_chunk = int(Game.gq("grass_n"))
+	if _mat:
+		_mat.set_shader_parameter("fade_end", radius - 2.0)
+	for k in _chunks.keys():
+		_chunks[k].queue_free()
+	_chunks.clear(); _queue.clear()

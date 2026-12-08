@@ -24,6 +24,7 @@ var quest := -3           # -3 get home, -2 find Bella, -1 get to camp, 0 talk t
 var kills := 0
 var banter: Node
 var daynight: Node
+var music: MusicDirector
 var weather: Node
 var horde: Node
 var env: Environment
@@ -82,13 +83,9 @@ func _ready() -> void:
 	add_child(load("res://scripts/Viewmodel.gd").new())
 	banter = load("res://scripts/Banter.gd").new()
 	add_child(banter)
-	var music := AudioStreamPlayer.new()
-	music.stream = load("res://assets/music/perimeter_day.wav")
-	music.bus = "Music"
-	music.volume_db = -8.0
+	music = MusicDirector.new()
+	music.world = self
 	add_child(music)
-	music.finished.connect(music.play)
-	music.play()
 	add_child(load("res://scripts/PauseMenu.gd").new())
 	add_child(load("res://scripts/Backpack.gd").new())
 	add_child(load("res://scripts/TouchControls.gd").new())
@@ -787,6 +784,24 @@ func _camp() -> void:
 		lg.position = p + Vector3(0, y + 0.22, 0)
 		lg.rotation = Vector3(0, randf() * TAU, PI / 2)
 		add_child(lg)
+	# Ray's beat-up boombox on a crate, playing Octave's tape
+	var crate := MeshInstance3D.new(); crate.mesh = Tex.box(Vector3(0.6, 0.45, 0.6))
+	crate.material_override = Tex.mat(Color("6a5038")); crate.position = Vector3(3.4, y + 0.225, 2.6)
+	add_child(crate)
+	var bb := Node3D.new(); bb.position = Vector3(3.4, y + 0.45, 2.6); bb.rotation.y = -2.2
+	add_child(bb)
+	var body := MeshInstance3D.new(); body.mesh = Tex.box(Vector3(0.5, 0.24, 0.14)); body.position.y = 0.12
+	body.material_override = Tex.mat(Color("22232a")); bb.add_child(body)
+	for sx in [-0.14, 0.14]:
+		var cone := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.075; cm.bottom_radius = 0.075; cm.height = 0.02
+		cone.mesh = cm; cone.rotation.x = PI / 2; cone.position = Vector3(sx, 0.12, 0.071)
+		cone.material_override = Tex.mat(Color("101014")); bb.add_child(cone)
+	var handle := MeshInstance3D.new(); handle.mesh = Tex.box(Vector3(0.36, 0.03, 0.03)); handle.position.y = 0.29
+	handle.material_override = Tex.mat(Color("8a8a90")); bb.add_child(handle)
+	var led := MeshInstance3D.new(); led.mesh = Tex.box(Vector3(0.06, 0.03, 0.01)); led.position = Vector3(0, 0.2, 0.071)
+	var lm2 := StandardMaterial3D.new(); lm2.albedo_color = Color("ff6a3a"); lm2.emission_enabled = true; lm2.emission = Color("ff6a3a"); lm2.emission_energy_multiplier = 2.0
+	led.material_override = lm2; bb.add_child(led)
+	MusicDirector.octave_speaker(bb, Vector3(0, 0.15, 0), -9.0, 1)
 	var sign := Label3D.new()
 	sign.text = "RAY'S CAMP"
 	sign.font_size = 64; sign.outline_size = 14

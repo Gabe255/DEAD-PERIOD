@@ -303,8 +303,9 @@ func _hotwire() -> void:
 		Sfx.play("engine_start", global_position, 2.0)
 		for m in _lights:
 			m.emission_energy_multiplier = 2.2
-		var rp := AudioStreamPlayer3D.new(); rp.stream = Sfx.looped("radio_static"); rp.volume_db = -10.0
+		var rp := AudioStreamPlayer3D.new(); rp.stream = Sfx.looped("radio_static"); rp.volume_db = -20.0
 		add_child(rp); rp.position = Vector3(0, 1, -0.6); rp.play()
+		MusicDirector.octave_speaker(self, Vector3(0, 1, -0.6), -8.0)     # the station still plays Octave on loop
 		Game.stat("hotwired", 1)
 		if b:
 			b.say("Mina", "And... she LIVES. Don't ask where I learned that.")
