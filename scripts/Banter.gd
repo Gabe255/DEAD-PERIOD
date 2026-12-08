@@ -116,6 +116,9 @@ func _ready() -> void:
 func say(who: String, text: String) -> void:
 	if Game.tutorial:
 		return   # the tutorial is talking: nobody interrupts
+	var cs := get_tree().current_scene if is_inside_tree() else null
+	if cs and cs.get("memories") and cs.memories.active != "":
+		return   # inside a flashback: the present stays quiet
 	_queue.append([who, text])
 
 
