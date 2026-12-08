@@ -54,6 +54,15 @@ const PEOPLE := {
 			"Lou: Take these - firecrackers. Fourth of July leftovers. Those things LOVE the noise.",
 			"Jordan: Grandpa, go to Ray's camp. In the woods. Please don't stop for snacks."],
 		"camp": "Lou: I make 'em myself now. Firecrackers. Don't ask what's in 'em. Works, don't it?"},
+	# family - they come into the story (Story2), not off the street
+	"ava": {"name": "Ava", "sprite": "ava", "r": 6.0, "give": {}, "help": ["..."], "lines": [],
+		"camp": "Ava: Bella's my best friend now. Don't tell Jordan. ...Actually you can tell him."},
+	"ben": {"name": "Ben", "sprite": "ben", "r": 6.0, "give": {}, "help": ["..."], "lines": [],
+		"camp": "Ben: I'm four. And a HALF. Jordan says I'm the bravest one. Are you brave?"},
+	"mom": {"name": "Mom", "sprite": "mom", "r": 6.0, "give": {}, "help": ["..."], "lines": [],
+		"camp": "Mom: Eat something. Drink some water. ...And come here. One more hug. I'm allowed."},
+	"dana": {"name": "Dana", "sprite": "civ", "r": 6.0, "give": {}, "help": ["..."], "lines": [],
+		"camp": "Dana: I'm Anna's mom. Twelve years an ER nurse. Anybody hurt - you send them to me first."},
 }
 
 ## People the generator made up (NPCGen): random look, random name, generic lines. Stored in Game.npcs.

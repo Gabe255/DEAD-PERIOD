@@ -47,7 +47,7 @@ var _hitstop_until := 0
 
 const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "berries": "Berries", "wood": "Wood", "fiber": "Cloth",
 	"stone": "Stone", "meat": "Raw meat", "cooked": "Cooked meat", "bandage": "Bandage",
-	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo",
+	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo", "badge": "Hospital badge",
 	"firecracker": "Firecrackers", "smoke": "Smoke can"}
 const THROWABLES := ["bottle", "rock", "firecracker", "smoke"]
 var npcs := {}   # generated survivors (NPCGen): id -> their info, so camp can rebuild them

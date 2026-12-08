@@ -13,6 +13,7 @@ const LOOK := {   # kind -> [size, color, shape]
 	"firecracker": [Vector3(0.04, 0.14, 0.04), Color("d83a2a"), "can"], "smoke": [Vector3(0.07, 0.16, 0.07), Color("8a8e90"), "can"],
 	"bottle": [Vector3(0.06, 0.26, 0.06), Color("3a7a4a"), "can"], "rock": [Vector3(0.11, 0.08, 0.1), Color("7a7468"), "box"],
 	"photo": [Vector3(0.03, 0.26, 0.2), Color("e8e0d0"), "box"],
+	"badge": [Vector3(0.09, 0.012, 0.06), Color("3a7ac8"), "box"],
 }
 const TABLE := [["ammo", 4, 9], ["ammo", 4, 9], ["shells", 2, 4], ["rifle", 6, 12], ["fruit", 1, 1], ["fruit", 1, 1],
 	["water", 1, 1], ["water", 1, 1], ["bandage", 1, 1], ["scrap", 1, 3], ["fiber", 1, 2], ["berries", 2, 4],

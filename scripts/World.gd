@@ -25,6 +25,7 @@ var kills := 0
 var banter: Node
 var daynight: Node
 var music: MusicDirector
+var story: Story2
 var weather: Node
 var horde: Node
 var env: Environment
@@ -69,6 +70,7 @@ func _ready() -> void:
 		_flatten.append([Vector2(hx, STREET.y + 12.0), 8.0, sh])
 	Outskirts.flatten(self)
 	Landmarks.flatten(self)
+	Story2.flatten(self)
 	_environment()
 	_terrain()
 	_props()
@@ -98,6 +100,10 @@ func _ready() -> void:
 	_downtown()
 	Outskirts.build(self)
 	Landmarks.build(self)
+	story = Story2.new()
+	story.w = self
+	add_child(story)
+	story.build()
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
@@ -1022,6 +1028,8 @@ func _rain_barrel(at: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_story_tick()
+	if quest >= 6 and player and story:
+		story.tick(delta)
 	_camp_work(delta)
 	_env_t -= delta
 	if _env_t <= 0.0 and player:
@@ -1355,7 +1363,9 @@ func ray_talk() -> Array:
 				"Ray: Inside the fence you're safe - they won't come in. Out there, aim for the head."], func(): _check_parts()]
 		3:
 			return [["Ray: That's them! Hold on..."], func(): _finish()]
-	return [["Ray: Rescue's coming. We hold this camp till then. You did good, kid."], func(): pass]
+	if quest >= 6 and quest <= 9:
+		return [["Ray: Go find your mom, kid. We'll keep the fire going and the little ones fed."], func(): pass]
+	return [["Ray: We hold this camp till it's time to go. You did good, kid."], func(): pass]
 
 
 func _set_quest(q: int) -> void:
@@ -1372,13 +1382,7 @@ func _check_parts() -> void:
 
 func _finish() -> void:
 	Game.inventory["part"] = Game.count("part") - 2
-	quest = 4
-	Game.toast.emit("The radio crackles: \"...Route 9 is overrun... convoy can't reach you yet... stay put, we'll call...\"")
-	Sfx.play("clear", player.global_position)
-	var b = banter
-	if b:
-		b.say("Ray", "Guess we're not going anywhere. Let's make this place a home.")
-		b.say("Elijah", "Then we build. Walls, beds, food - the works.")
+	story.radio_fixed()
 
 
 var rescue_day := -1
@@ -1410,8 +1414,8 @@ func objective() -> String:
 			var where := ("  -  nearest part " + _point_to(best.global_position)) if best else ""
 			return "Radio parts: %d / 2%s" % [mini(Game.count("part"), 2), where]
 		3: return "Bring the parts to Ray  -  " + _point_to(Vector3(CREW_SPOTS["ray"].x, 0, CREW_SPOTS["ray"].y))
-	if quest == 4:
-		return "Build up the camp and survive - the convoy will call"
+	if quest >= 4 and story:
+		return story.objective()
 	return "Rescued"
 
 

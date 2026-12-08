@@ -479,6 +479,9 @@ static func _dispatch(w: Node) -> void:
 			hud.dialogue(lines, func(): pass)
 		Game.journal_note("Found Mom's note at 911 dispatch. She's alive. She went to the hospital with a rescue crew.")
 		Game.stat("mom_note", 1)
+		var st = b.get_tree().current_scene.get("story")
+		if st:
+			st.call_deferred("mom_note_read")
 	# break room
 	b.d(Vector3(1.2, 0.05, 1.2), Vector3(9.5, 0.9, 5.0), Color("c8b898"), true)
 	b.d(Vector3(0.6, 0.9, 0.6), Vector3(11.4, 0.6, 8.4), Color("2a2a2e"), true)          # coffee + microwave counter

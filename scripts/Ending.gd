@@ -3,6 +3,8 @@ extends Node
 ## You can keep playing afterwards or go back to the title screen.
 
 var world: Node
+var at := Vector3.ZERO      # where the convoy meets you (camp, or the Route 9 bridge)
+var story := false        # the full story ending: the bridge, the family, the epilogue
 var _trucks: Array[Node3D] = []
 var _t := 0.0
 var _ui: CanvasLayer
@@ -11,16 +13,17 @@ var _done := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var camp := Vector3(0, 0, 0)
+	var camp := at
+	var dir := 1.0 if story else -1.0      # the bridge convoy comes from the east
 	for i in 2:
 		var tr := _truck()
 		world.add_child(tr)
-		var start := camp + Vector3(-70.0 - i * 9.0, 0, 16.0 + i * 1.5)
+		var start := camp + Vector3(dir * (70.0 + i * 9.0), 0, (16.0 if not story else 1.5) + i * (1.5 if not story else -3.0))
 		tr.global_position = Vector3(start.x, world.height_at(start.x, start.z) + 0.1, start.z)
-		tr.rotation.y = -PI / 2
-		tr.set_meta("goal", Vector3(-20.0 - i * 9.0, 0, 16.0 + i * 1.5))
+		tr.rotation.y = dir * PI / 2
+		tr.set_meta("goal", camp + Vector3(dir * (20.0 + i * 9.0), 0, (16.0 if not story else 1.5) + i * (1.5 if not story else -3.0)))
 		_trucks.append(tr)
-	Game.toast.emit("Engines. Headlights through the trees... THE CONVOY IS HERE!")
+	Game.toast.emit("Engines. Headlights through the trees... THE CONVOY IS HERE!" if not story else "The gate swings up. Engines. Headlights across the bridge... THE CONVOY!")
 	# the dead clear out when the soldiers roll in
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.global_position.distance_to(camp) < 45.0 and e.has_method("take_hit"):
@@ -84,7 +87,11 @@ func _process(delta: float) -> void:
 			tr.global_position = p
 	if _t > 4.0 and _t - delta <= 4.0:
 		var b = world.get("banter")
-		if b:
+		if b and story:
+			b.say("Mom", "Elijah. Look. They came. They actually came.")
+			b.say("Ava", "Is that a TANK?! Ben, it's a tank!")
+			b.say("Elijah", "We made it. All of us. Bella, we MADE it!")
+		elif b:
 			b.say("Ray", "Well I'll be. They actually came.")
 			b.say("Elijah", "We made it. Bella, we MADE it!")
 			if Game.recruited.has("mina"):
@@ -111,9 +118,14 @@ func _end_card() -> void:
 	v.add_theme_constant_override("separation", 14)
 	cc.add_child(v)
 	var day: int = world.daynight.day if world.get("daynight") else 0
-	for row in [["YOU SURVIVED", 64, Color("e84a3a")], ["DEAD PERIOD", 30, Color("f0e0d0")],
+	var rows := [["YOU SURVIVED", 64, Color("e84a3a")], ["DEAD PERIOD", 30, Color("f0e0d0")],
 			["Days survived: %d" % day, 24, Color("d0d0d0")],
-			["The convoy got you out of Hollowbrook.\nBut Jordan, Anna and his little sister never made it to the camp...\n\nTO BE CONTINUED", 22, Color("c8c0b0")]]:
+			["The convoy got you out of Hollowbrook.\nBut Jordan, Anna and his little sister never made it to the camp...\n\nTO BE CONTINUED", 22, Color("c8c0b0")]]
+	if story:
+		rows = [["YOU MADE IT", 64, Color("e84a3a")], ["DEAD PERIOD", 30, Color("f0e0d0")],
+			["Days survived: %d   ·   Survivors saved: %d" % [day, Game.saved.size()], 24, Color("d0d0d0")],
+			["Mom rode up front with you and Bella the whole way. She never let go of your hand.\nJordan fell asleep with Ava and Ben on his shoulders.\nAnna and her mom didn't stop talking for three hours.\nRay looked back at Hollowbrook once. Then he didn't look back again.\n\nSix weeks later, at the shelter, Octave's new tape came on the radio.\nMina turned it up.\n\nTHE END", 20, Color("c8c0b0")]]
+	for row in rows:
 		var l := Label.new()
 		l.text = row[0]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
