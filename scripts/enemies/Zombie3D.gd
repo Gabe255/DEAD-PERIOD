@@ -424,6 +424,15 @@ func _think(delta: float) -> void:
 				alert = 0.6
 				_remember(_heard)
 				set_ai("search")
+			elif _player_safe() and horde:
+				# raid: walk up to the fence and pound on it till it breaks (CampLife counts the damage)
+				var rim: Vector2 = CAMP + (me - CAMP).normalized() * (SAFE_R + 1.6)
+				var to_rim := rim - me
+				if to_rim.length() > 0.5:
+					move_dir(Vector3(to_rim.x, 0, to_rim.y).normalized(), _speed, 12.0, delta)
+				else:
+					move_dir(Vector3.ZERO, 0, 10.0, delta)
+					face_player(delta, 6.0)
 			elif _player_safe():
 				# stop at the fence line; walk back out if already inside
 				if me.distance_to(CAMP) < SAFE_R + 3.0:

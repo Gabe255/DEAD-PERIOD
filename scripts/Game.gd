@@ -46,7 +46,7 @@ const SKILLS := {
 }
 const XP_FOR := {"kills": 4, "takedowns": 10, "ghost_houses": 40, "memories": 60, "fragments": 8, "kids_found": 80, "mom_found": 120,
 	"mom_note": 40, "sniffed": 4, "built": 2, "hotwired": 15, "photos": 15, "notes": 5, "cars": 3, "opened": 1, "looted": 1, "guts": 10,
-	"hid": 3, "breakers": 5, "alarms": 5, "drivers": 10, "days": 30}
+	"hid": 3, "breakers": 5, "favors": 50, "alarms": 5, "drivers": 10, "days": 30}
 var xp := 0
 var lvl := 0
 var sp := 0               # skill points to spend

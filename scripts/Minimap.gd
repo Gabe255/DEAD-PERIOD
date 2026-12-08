@@ -196,6 +196,9 @@ func _draw() -> void:
 	var gp = w3.get("goal_pos") if w3 else null
 	if gp != null and gp != Vector3.INF:
 		dot.call(gp, Color("9ee860"), 4.5, true)
+	var fv = w3.get("favors") if w3 else null
+	if fv and fv.target != Vector3.INF:
+		dot.call(fv.target, Color("c89aff"), 4.0, true)
 	for s2 in get_tree().get_nodes_in_group("crew"):
 		if s2 is Node3D:
 			dot.call(s2.global_position, Color("60c8ff"), 3.0, false)

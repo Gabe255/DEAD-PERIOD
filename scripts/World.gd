@@ -29,6 +29,8 @@ var story: Story2
 var memories: Memories
 var build: BuildMode
 var arcade: Arcade
+var camp: CampLife
+var favors: Favors
 var look: Look
 var weather: Node
 var horde: Node
@@ -142,6 +144,8 @@ func _ready() -> void:
 	add_child(horde)
 	_camp_fence()
 	_supply_crate()
+	camp = CampLife.new(); camp.w = self; add_child(camp); camp.build()
+	favors = Favors.new(); favors.w = self; add_child(favors)
 	for k in CREW_SPOTS:
 		var c := Crew.new()
 		c.id = k
@@ -774,6 +778,8 @@ func _camp_work(delta: float) -> void:
 			continue
 		var cap := 8 if j[0] != "scrap" else 20
 		camp_supply[j[0]] = mini(int(camp_supply.get(j[0], 0)) + int(j[1]), cap)
+	if camp:
+		camp.produce(camp_supply)
 	_crate_text()
 
 
@@ -1486,6 +1492,15 @@ func _rescue_check(day: int) -> void:
 func objective() -> String:
 	if memories and memories.active != "":
 		return memories.objective()
+	if camp and camp.raid_on():
+		return camp.raid_text()
+	var fav := favors.objective() if favors else ""
+	if fav != "":
+		return _main_objective() + "\n" + fav
+	return _main_objective()
+
+
+func _main_objective() -> String:
 	match quest:
 		-3:
 			var helped := Game.saved.filter(func(s): return s in ["rosa", "dev", "okafor", "tyler"]).size()

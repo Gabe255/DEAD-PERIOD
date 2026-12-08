@@ -143,6 +143,9 @@ func prompt() -> String:
 func interact(_p: Node) -> void:
 	var hud := get_tree().get_first_node_in_group("hud")
 	if state == "camp":
+		var fv = world.get("favors") if world else null
+		if fv and fv.talk(self):
+			return
 		if hud:
 			if info.has("mood"):
 				var bl = world.get("bella") if world else null
