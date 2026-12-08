@@ -67,6 +67,7 @@ func _ready() -> void:
 		_flatten.append([Vector2(hx, STREET.y - 12.0), 8.0, sh])
 		_flatten.append([Vector2(hx, STREET.y + 12.0), 8.0, sh])
 	Outskirts.flatten(self)
+	Landmarks.flatten(self)
 	_environment()
 	_terrain()
 	_props()
@@ -99,6 +100,7 @@ func _ready() -> void:
 	_maple_street()
 	_downtown()
 	Outskirts.build(self)
+	Landmarks.build(self)
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
@@ -1067,6 +1069,8 @@ func _wreck(at: Vector2, rot: float, col: Color, tilt := 0.0, safe := false) -> 
 
 
 func _survivor(id: String, pos: Vector3, perch := 0.0) -> Survivor:
+	if Game.saved.has(id):
+		return null   # already rescued (loaded game): they live at camp now, not stuck here yelling
 	var sv := Survivor.new()
 	sv.id = id
 	sv.world = self
@@ -1096,34 +1100,7 @@ func _downtown() -> void:
 		walk.material_override = wm
 		walk.position = Vector3(MAIN.x, y + 0.04, MAIN.y + sz)
 		add_child(walk)
-	# Hollowbrook High at the west end, front doors facing down Main Street
-	var sx := -62.0
-	_solid(Vector3(16, 8, 36), Vector3(sx, y + 4, MAIN.y), Color("a8584a"), "siding")
-	_solid(Vector3(8, 11, 12), Vector3(sx + 2, y + 5.5, MAIN.y), Color("b8685a"), "siding")
-	var sg := Label3D.new()
-	sg.text = "HOLLOWBROOK HIGH"
-	sg.font_size = 96; sg.outline_size = 16; sg.pixel_size = 0.02
-	sg.modulate = Color("f0e8d8"); sg.outline_modulate = Color("301010")
-	sg.position = Vector3(sx + 6.05, y + 8.6, MAIN.y)
-	sg.rotation.y = PI * 0.5
-	add_child(sg)
-	for wz in range(-16, 17, 3):
-		if absi(wz) < 3:
-			continue
-		for wy in [2.2, 5.4]:
-			var win := MeshInstance3D.new()
-			var wb2 := BoxMesh.new(); wb2.size = Vector3(0.05, 1.3, 1.6)
-			win.mesh = wb2
-			win.material_override = _glow_mat(Color("e8d8a0") if randf() < 0.3 else Color("3a4658"), 0.4)
-			win.position = Vector3(sx + 8.03, y + wy, MAIN.y + wz)
-			add_child(win)
-	var doors := MeshInstance3D.new()
-	var db := BoxMesh.new(); db.size = Vector3(0.1, 2.6, 3.2)
-	doors.mesh = db
-	var dm := StandardMaterial3D.new(); dm.albedo_color = Color("1a1a20")
-	doors.material_override = dm
-	doors.position = Vector3(sx + 6.05, y + 1.3, MAIN.y)
-	add_child(doors)
+	# Hollowbrook High at the west end (Landmarks: a real building you can walk into)
 	# yellow bus crashed into the flagpole, the school cop's car with the door open
 	var bus := _solid(Vector3(2.6, 2.8, 11), Vector3(-46, y + 1.5, MAIN.y + 7.5), Color("e8b020"), "", 0.25)
 	bus.rotation.z = 0.04

@@ -21,13 +21,36 @@ static var _shader: Shader
 const ZHAIRS := ["short", "long", "afro", "bun", "cap"]
 
 
+## Phones can't hold all 60 zombie bodies in memory at once: each game picks 16 (the colours still make
+## every zombie different). Runners pick from the slim ones in the pool.
+static var _zpool: Array = []
+
+
+static func _pool() -> Array:
+	if _zpool.is_empty():
+		var all: Array = []
+		for b in BUILDS:
+			for t in TOPS:
+				for h in ZHAIRS:
+					all.append("%s_%s_%s" % [b, t, h])
+		all.shuffle()
+		var slim := all.filter(func(n): return n.begins_with("slim"))
+		_zpool = slim.slice(0, 4)
+		for n in all:
+			if _zpool.size() >= 16:
+				break
+			if not _zpool.has(n):
+				_zpool.append(n)
+	return _zpool
+
+
 static func zombie_look(seed := -1, runner := false) -> Dictionary:
 	var lk := look(seed)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("z%d" % seed) if seed >= 0 else randi()
-	var parts: PackedStringArray = (lk["sheet"] as String).split("_")
-	var b: String = "slim" if runner and r.randf() < 0.7 else parts[0]
-	lk["sheet"] = "%s_%s_%s" % [b, parts[1], ZHAIRS[r.randi() % ZHAIRS.size()]]
+	var pool := _pool()
+	var pick: Array = pool.filter(func(n): return n.begins_with("slim")) if runner and r.randf() < 0.7 else pool
+	lk["sheet"] = pick[r.randi() % pick.size()]
 	lk["zombie"] = true
 	lk["h"] = float(lk["h"]) + r.randf_range(-0.04, 0.06)
 	var grey := Color("6a6a62")
@@ -78,10 +101,10 @@ void vertex() {
 	}
 }
 void fragment() {
-	vec4 t = texture(tex, UV);
-	if (t.a < 0.5) { discard; }
+	vec4 t = texture(tex, UV);   // 2-channel sheet: grey = which part (slot x 16, 0 = empty), alpha = shading
 	int slot = int(round(t.r * 255.0 / 16.0));
-	vec3 c = slot >= 15 ? vec3(t.g * 2.0) : pal[slot] * (t.g * 255.0 / 128.0);
+	if (slot == 0) { discard; }
+	vec3 c = slot >= 15 ? vec3(t.a * 2.0) : pal[slot] * (t.a * 255.0 / 128.0);
 	ALBEDO = clamp(c, 0.0, 1.0) * COLOR.rgb;
 }
 """

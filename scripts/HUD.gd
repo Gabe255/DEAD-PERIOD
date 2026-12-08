@@ -237,8 +237,8 @@ func _draw_hud() -> void:
 			var dy := fmod(Time.get_ticks_msec() * 0.03 + i * 7.0, 20.0)
 			_bars.draw_circle(Vector2(bx + i * 9.0, y + 4 + dy), 3.5, Color(0.85, 0.05, 0.08, 1.0 - dy / 20.0))
 		_bars.draw_string(ThemeDB.fallback_font, Vector2(bx + 30, y + 16), "BLEEDING", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.25, 0.25, 0.6 + 0.4 * pulse))
-	_noise_meter()
 	_compass()
+	_noise_meter()
 	# lock-on reticle
 	if player and player.lock_target and is_instance_valid(player.lock_target):
 		var cam := _bars.get_viewport().get_camera_3d()
@@ -254,8 +254,6 @@ func _draw_hud() -> void:
 			_bars.draw_arc(p, r, 0, TAU, 24, Color(1, 0.4, 0.8, 0.6), 2.0)
 
 
-## Stealth readout around the crosshair: sound bars under it (how far you can be heard),
-## and an eye over it that fills as the most suspicious zombie nearby gets closer to spotting you.
 ## Compass strip across the top: N / E / S / W, your goal (green), camp (orange), and anything chasing you (red).
 func _compass() -> void:
 	if player == null or Game.calm or Game.cutscene:
@@ -306,21 +304,23 @@ func _compass() -> void:
 	_bars.draw_line(Vector2(cx, y - 2), Vector2(cx, y + 6), Color(1, 1, 1, 0.9), 2.0)
 
 
+## Stealth readout built into the compass: a thin line UNDER the strip for how loud you are (grows from the
+## middle, green -> red), and a line ALONG THE TOP for how close the nearest zombie is to spotting you
+## (yellow -> red; the whole strip gets a red edge and a little eye when you've been spotted).
 func _noise_meter() -> void:
 	if player == null or Game.calm or Game.cutscene:
 		return
-	var c := _bars.get_viewport_rect().size * 0.5
+	var vs := _bars.get_viewport_rect().size
+	var cx := vs.x * 0.5
+	var w := minf(520.0, vs.x * 0.42)
+	var y := 10.0
 	var lvl := clampf(float(player.noise) / 16.0, 0.0, 1.0)
 	if player.hidden_in:
 		lvl = 0.0
-	var lit := int(ceil(lvl * 5.0))
-	for i in 5:
-		var h := 5.0 + i * 3.0
-		var col := Color(1, 1, 1, 0.18)
-		if i < lit:
-			col = Color("7be05a").lerp(Color("ff4a3a"), i / 4.0)
-			col.a = 0.85
-		_bars.draw_rect(Rect2(c.x - 22 + i * 9, c.y + 44 - h, 6, h), col)
+	_bars.draw_rect(Rect2(cx - w * 0.5, y + 26, w, 3), Color(0, 0, 0, 0.35))
+	if lvl > 0.02:
+		var nc := Color("7be05a").lerp(Color("ff4a3a"), lvl)
+		_bars.draw_rect(Rect2(cx - w * 0.5 * lvl, y + 26, w * lvl, 3), nc)
 	var watch := 0.0
 	var hunted := false
 	for z in get_tree().get_nodes_in_group("enemies"):
@@ -333,20 +333,22 @@ func _noise_meter() -> void:
 	if hunted:
 		watch = 1.0
 	if watch > 0.04:
-		var e := Vector2(c.x, c.y - 40)
 		var col := Color("ffd040").lerp(Color("ff3030"), watch)
+		_bars.draw_rect(Rect2(cx - w * 0.5 * watch, y - 3, w * watch, 3), col)
+		# small eye at the left end of the compass
+		var e := Vector2(cx - w * 0.5 - 16, y + 13)
 		var pts := PackedVector2Array()
 		for i in 13:
 			var t := PI * i / 12.0
-			pts.append(e + Vector2(-cos(t) * 16, -sin(t) * 7))
+			pts.append(e + Vector2(-cos(t) * 10, -sin(t) * 5))
 		for i in range(1, 12):
 			var t := PI * i / 12.0
-			pts.append(e + Vector2(cos(t) * 16, sin(t) * 7))
+			pts.append(e + Vector2(cos(t) * 10, sin(t) * 5))
 		_bars.draw_colored_polygon(pts, Color(0, 0, 0, 0.45))
-		_bars.draw_polyline(pts + PackedVector2Array([pts[0]]), col, 2.0)
-		_bars.draw_circle(e, 2.0 + 4.0 * watch, col)
+		_bars.draw_polyline(pts + PackedVector2Array([pts[0]]), col, 1.5)
+		_bars.draw_circle(e, 1.5 + 2.5 * watch, col)
 		if hunted:
-			_bars.draw_string(ThemeDB.fallback_font, e + Vector2(22, 6), "SPOTTED", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
+			_bars.draw_rect(Rect2(cx - w * 0.5, y, w, 26), Color(1, 0.2, 0.2, 0.9), false, 1.5)
 
 
 # ---- dialogue -------------------------------------------------------------------------------

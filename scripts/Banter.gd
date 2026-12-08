@@ -98,6 +98,7 @@ var _guns := 1
 var _sub: SubtitleBox
 var _sub_t := 0.0
 var _queue: Array = []
+var _cur_who := ""
 var _call_cd := 0.0
 var _seen_runners := {}
 var _was_reloading := false
@@ -116,6 +117,14 @@ func say(who: String, text: String) -> void:
 	if Game.tutorial:
 		return   # the tutorial is talking: nobody interrupts
 	_queue.append([who, text])
+
+
+## Forget anything this person was still going to say (they got rescued: no more yelling for help).
+func drop(who: String) -> void:
+	_queue = _queue.filter(func(l): return l[0] != who)
+	if _sub_t > 0.0 and _cur_who == who:
+		_sub.say("", "")
+		_sub_t = 0.0
 
 
 func react(kind: String) -> void:
@@ -179,6 +188,7 @@ func _process(delta: float) -> void:
 			_sub.say("", "")
 		else:
 			var l: Array = _queue.pop_front()
+			_cur_who = l[0]
 			_sub.say(l[0], l[1])
 			_sub_t = 2.2 + l[1].length() * 0.045
 

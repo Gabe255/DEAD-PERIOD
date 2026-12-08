@@ -770,11 +770,20 @@ func _bandage_now() -> void:
 
 func _find_focus() -> void:
 	focus = null
-	var best := 2.8
+	# what you're looking at wins: distance from your eyes plus a penalty for being off to the side,
+	# so a small thing on a high shelf can be picked out from the stuff around your feet
+	var eye := cam.global_position if cam else global_position + Vector3(0, 1.6, 0)
+	var look := -cam.global_basis.z if cam else facing_vec()
+	var best := INF
 	for n in get_tree().get_nodes_in_group("interact"):
-		var d: float = n.global_position.distance_to(global_position)
-		if d < best and n.prompt() != "":
-			best = d
+		var to: Vector3 = n.global_position - eye
+		var d := to.length()
+		if d > 3.0 or (n.global_position.distance_to(global_position) > 2.8 and d > 2.4):
+			continue
+		var dot := look.dot(to / maxf(d, 0.01))
+		var score := d + (1.0 - dot) * 2.2
+		if score < best and n.prompt() != "":
+			best = score
 			focus = n
 
 

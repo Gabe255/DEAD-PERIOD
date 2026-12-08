@@ -140,11 +140,8 @@ static func _load_gen(sheet: String, zed := false) -> Array:
 			at.region = Rect2(i * 100, row * 100, 100, 100)
 			sf.add_frame(a, at)
 		row += 1
-	var img: Image = tex.get_image()
-	if img.is_compressed():
-		img.decompress()
-	var used := img.get_region(Rect2i(0, 0, 100, 100)).get_used_rect()
-	_cache[key] = [sf, maxf(used.size.y, 1.0), used.end.y - 50.0, tex]
+	var hb: Array = GenSizes.H.get(key, [93, 97])
+	_cache[key] = [sf, float(hb[0]), float(hb[1]) - 50.0, tex]
 	return _cache[key]
 
 

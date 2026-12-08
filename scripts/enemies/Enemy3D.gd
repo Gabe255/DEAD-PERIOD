@@ -258,11 +258,24 @@ func strike(reach: float, r: float, damage: float, knock: float, unblockable := 
 	for h in get_world_3d().direct_space_state.intersect_shape(q, 4):
 		var p: Node = h.collider.get_parent()
 		if p and p.has_method("take_hit"):
+			if not reach_clear(p):
+				return    # a wall, door or car is between us: the swing hits that instead
 			_struck = true
 			var d := to_player(); d.y = 0
 			d = d.normalized() if d.length() > 0.01 else facing_vec()
 			p.take_hit(damage, d * knock + Vector3(0, knock * 0.35, 0), self, unblockable)
 			return
+
+
+## True when nothing solid (walls, doors, cars: layer 1) is between this enemy's chest and `who`'s chest.
+func reach_clear(who: Node) -> bool:
+	if not (who is Node3D):
+		return true
+	var a := global_position + Vector3(0, 1.0, 0)
+	var b: Vector3 = (who as Node3D).global_position + Vector3(0, 1.0, 0)
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 # ---- getting hit ----------------------------------------------------------------------------

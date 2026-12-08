@@ -87,10 +87,7 @@ func _ready() -> void:
 		# a real supermarket: aisles of shelves, checkout counters by the door, a cooler wall at the back
 		var x0 := -hx + 2.0
 		while x0 < hx - 3.0:
-			_piece(body, Vector3(0.7, 1.6, D - 5.0), Vector3(x0, 0.8, -0.8), Color("8a8a90"))
-			for k in 6:   # stuff on the shelves
-				var cc: Color = [Color("c84a3a"), Color("e0c040"), Color("3a7ac0"), Color("40a060"), Color("e88a30")][(k + int(x0)) % 5]
-				_piece(null, Vector3(0.74, 0.22, 0.5), Vector3(x0, 0.45 + (k % 3) * 0.5, -0.8 - D * 0.3 + (k / 3) * D * 0.4), cc)
+			_store_shelf(body, Vector2(x0, -0.8), D - 5.0, 0.8, 1.7, 4, true)
 			x0 += 2.8
 		for k in 2:
 			_piece(body, Vector3(1.6, 1.0, 0.6), Vector3(hx - 2.2 - k * 2.4, 0.5, hz - 1.6), Color("6a5a4a"))
@@ -98,7 +95,7 @@ func _ready() -> void:
 	elif store:
 		# shelves + counter
 		for sx in [-2.0, 0.4]:
-			_piece(body, Vector3(0.6, 1.5, 2.6), Vector3(sx, 0.75, -0.6), Color("8a8a90"))
+			_store_shelf(body, Vector2(sx, -0.6), 2.6, 0.6, 1.5, 2)
 		_piece(body, Vector3(1.8, 1.0, 0.7), Vector3(2.4, 0.5, 1.2), Color("6a5a4a"))
 	elif home:
 		var inside := Node3D.new(); inside.position.y = 0.15; add_child(inside)
@@ -113,6 +110,50 @@ func _ready() -> void:
 	if not store:
 		_trim(hx, hz)
 	_bake_deco()
+
+
+const GOODS := [Color("c84a3a"), Color("e0c040"), Color("3a7ac0"), Color("40a060"), Color("e88a30"), Color("e8e4d8"),
+	Color("8a4ab0"), Color("6a3a2a"), Color("d86a8a"), Color("2a6a6a")]
+
+## A two-sided store shelf unit running along z: metal frame, shelf boards, rows of boxes and cans on both
+## sides (gaps where it's been picked over), and a few real things you can grab off it.
+func _store_shelf(body: StaticBody3D, c: Vector2, length: float, dep: float, h: float, grabs: int, big := false) -> void:
+	var metal := Color("8a8a90")
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new(); sh.size = Vector3(dep, h, length)
+	cs.shape = sh; cs.position = Vector3(c.x, h * 0.5 + 0.15, c.y)
+	body.add_child(cs)
+	_f(Vector3(dep, 0.1, length), Vector3(c.x, 0.05, c.y), metal.darkened(0.35))           # kick plate
+	_f(Vector3(0.04, h, length), Vector3(c.x, h * 0.5, c.y), metal.darkened(0.15))        # back divider
+	for ez in [-length * 0.5, length * 0.5]:
+		_f(Vector3(dep, h, 0.05), Vector3(c.x, h * 0.5, c.y + ez), metal)                    # end uprights
+	var levels: Array = [0.1, 0.5, 0.9, 1.3] if h < 1.6 else [0.1, 0.55, 1.0, 1.45]
+	for ly in levels:
+		_f(Vector3(dep, 0.03, length), Vector3(c.x, ly, c.y), metal.lightened(0.12))
+	_f(Vector3(dep, 0.03, length), Vector3(c.x, h, c.y), metal.lightened(0.12))
+	var wmin := 0.22 if big else 0.12
+	var wmax := 0.45 if big else 0.28
+	for side in [-1.0, 1.0]:
+		for li in levels.size():
+			var ly: float = levels[li]
+			var room: float = (levels[li + 1] if li + 1 < levels.size() else h) - ly - 0.06
+			var z := -length * 0.5 + 0.08
+			while z < length * 0.5 - 0.2:
+				var w := randf_range(wmin, wmax)
+				if randf() < 0.18:     # picked over
+					z += w
+					continue
+				var bh := randf_range(0.4, 0.95) * room
+				var col: Color = GOODS[randi() % GOODS.size()]
+				_f(Vector3(dep * 0.42, bh, w * 0.88), Vector3(c.x + side * dep * 0.26, ly + 0.015 + bh * 0.5, c.y + z + w * 0.5), col)
+				if randf() < 0.5:    # a label band across the front
+					_f(Vector3(0.01, bh * 0.3, w * 0.7), Vector3(c.x + side * (dep * 0.47 + 0.005), ly + 0.015 + bh * 0.55, c.y + z + w * 0.5), col.lightened(0.5))
+				z += w
+	for i in grabs:
+		var side := -1.0 if randf() < 0.5 else 1.0
+		var ly: float = levels[randi() % 3]
+		var g := Grab.make(self, Vector3(c.x + side * dep * 0.36, ly + 0.165, c.y + randf_range(-length * 0.42, length * 0.42)))
+		g.enabled = true
 
 
 static var _trim_mat: StandardMaterial3D
@@ -244,7 +285,7 @@ func stock() -> void:
 	spots.shuffle()
 	var n := (randi() % 2 + (1 if randf() < 0.3 * Game.loot_mult() else 0)) if not home else 0
 	if store:
-		n = 3 if size == Vector2.ZERO else 6
+		n = 1 if size == Vector2.ZERO else 3   # most of a store's stuff is on the shelves now
 	for i in n:
 		Loot.place(get_parent(), to_global(spots[i]), "box")
 	if randf() < 0.45:
@@ -584,7 +625,7 @@ func _interior(body: StaticBody3D) -> void:
 		Grab.make(self, Vector3(0.5 + i * 0.25, 1.09, -hz + 0.5), "bottle", 1).enabled = true
 	# a camp survivor's family photo, framed on the shelf
 	if owner_name != "":
-		var ph := Grab.make(self, Vector3(hx - 0.32, 1.97, 1.6), "photo", 1)
+		var ph := Grab.make(self, Vector3(hx - 0.32, 2.1, 1.6), "photo", 1)
 		ph.enabled = true
 		ph.set_meta("owner", owner_name)
 		_label3d(Vector3(hx - 0.3, 2.3, 1.6), "%s's family" % owner_name)

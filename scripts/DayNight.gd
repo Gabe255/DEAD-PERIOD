@@ -6,7 +6,7 @@ signal dusk(day: int)
 signal night(day: int)
 signal dawn(day: int)
 
-const CYCLE := 540.0          # 9 minutes
+const CYCLE := 1200.0         # 20 minutes
 const DUSK := 0.68
 const NIGHT := 0.76
 const DAWN := 0.96

@@ -427,7 +427,7 @@ func _think(delta: float) -> void:
 					move_dir(Vector3(out.x, 0, out.y), _speed * 0.8, 10.0, delta)
 				else:
 					move_dir(Vector3.ZERO, 0, 10.0, delta)
-			elif dist < (1.7 if kind != "tank" else 2.3) * (0.8 if crawling else 1.0) and _cd <= 0.0 and not Game.busy:
+			elif dist < (1.7 if kind != "tank" else 2.3) * (0.8 if crawling else 1.0) and _cd <= 0.0 and not Game.busy and reach_clear(player):
 				set_ai("windup")
 				if randf() < 0.6:
 					Sfx.play("snarl", global_position, -6.0 if kind != "tank" else 0.0)

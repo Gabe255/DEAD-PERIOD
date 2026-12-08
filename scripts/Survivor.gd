@@ -128,6 +128,10 @@ func interact(_p: Node) -> void:
 		return
 	if state != "trapped" or not _clear:
 		return
+	state = "thanking"    # no more shouting for help while they thank you
+	var bt = world.get("banter") if world else null
+	if bt and bt.has_method("drop"):
+		bt.drop(info["name"])
 	if hud:
 		hud.dialogue(info["lines"], _saved)
 	else:
@@ -136,6 +140,9 @@ func interact(_p: Node) -> void:
 
 func _saved() -> void:
 	state = "leaving"
+	var bt = world.get("banter") if world else null
+	if bt and bt.has_method("drop"):
+		bt.drop(info["name"])
 	for k in info["give"]:
 		Game.inventory[k] = Game.count(k) + int(info["give"][k])
 	Game.saved.append(id)
@@ -157,7 +164,7 @@ func _process(delta: float) -> void:
 			if not _clear and _shout_t <= 0.0 and p and p.global_position.distance_to(global_position) < 34.0:
 				_shout_t = 9.0
 				var b = world.get("banter") if world else null
-				if b:
+				if b and not b._queue.any(func(l): return l[0] == info["name"]):   # don't stack up shouts
 					b.say(info["name"], info["help"][_shout_i % info["help"].size()])
 				_shout_i += 1
 		"leaving":

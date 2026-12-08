@@ -34,6 +34,7 @@ window/stretch/aspect="expand"
 common/physics_ticks_per_second=60
 
 [rendering]
+textures/lossless_compression/force_png=true
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
