@@ -114,6 +114,10 @@ func _ready() -> void:
 	if not store:
 		_trim(hx, hz)
 	_bake_deco()
+	# fewer draw calls: walls, floor, ceiling, solid furniture (in the body) and the windows and roof
+	# bits (on the house) that share a material become one mesh each
+	MeshBake.merge_same(body)
+	MeshBake.merge_same(self, _glow)
 
 
 ## The little things: trim, switches, cushions, the stuff on the counters, the clutter of a life.
@@ -339,6 +343,59 @@ func _make_door(dw: float, hz: float) -> void:
 	dn.set("house", self)
 	dn.position = Vector3(dx, 0.0, hz + 0.9)
 	add_child(dn)
+
+
+# ---- interior culling: the furniture, clutter and loot inside only draw when you could actually see them
+# (you're in the house, or near the front with the door open). Walls hide them otherwise, but they still
+# cost draw calls - this was half of everything drawn in town. Uses the draw distance, not `visible`, so it
+# never fights code that hides or shows things itself.
+var _inner: Array = []
+var _inner_on := true
+var _inner_t := 1.5     # after Perf.cull has given everything its draw distance
+var _inner_ready := false
+
+
+func _collect_inner() -> void:
+	_inner.clear()
+	var hx := W * 0.5 - 0.02; var hz := D * 0.5 - 0.02
+	var inv := global_transform.affine_inverse()
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		var ab: AABB = (inv * gi.global_transform) * gi.get_aabb()
+		if ab.position.x >= -hx and ab.end.x <= hx and ab.position.z >= -hz and ab.end.z <= hz and ab.end.y < WALL_H + 0.2:
+			_inner.append(gi)
+	_inner_ready = true
+
+
+func _process(delta: float) -> void:
+	_inner_t -= delta
+	if _inner_t > 0.0:
+		return
+	_inner_t = 0.25
+	if not _inner_ready:
+		_collect_inner()
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	if p == null:
+		return
+	var lp := to_local(p.global_position)
+	var hx := W * 0.5; var hz := D * 0.5
+	var inside := absf(lp.x) < hx + 1.2 and absf(lp.z) < hz + 1.2
+	var at_door := broken and lp.z > 0.0 and lp.distance_to(Vector3(dx, 0, hz)) < 14.0
+	var on := inside or at_door
+	if on == _inner_on:
+		return
+	_inner_on = on
+	var k := float(Game.gq("draw"))
+	for gi in _inner:
+		if not is_instance_valid(gi):
+			continue
+		if on:
+			var vr: float = gi.get_meta("vr_in", 0.0)
+			gi.visibility_range_end = float(gi.get_meta("vr0")) * k if gi.has_meta("vr0") else vr
+		else:
+			if not gi.has_meta("vr_in"):
+				gi.set_meta("vr_in", gi.visibility_range_end)
+			gi.visibility_range_end = 0.01
 
 
 ## Sit level on a concrete foundation: the floor goes just above the highest ground under the house,

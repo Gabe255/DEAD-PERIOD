@@ -14,6 +14,7 @@ func _process(delta: float) -> bool:
 			if t > 0.2:
 				var g = root.get_node("Game"); g.new_game(); g.settings["tutorial"] = 0.0
 				if OS.get_environment("LOW") != "": g.low_spec = true
+				if OS.get_environment("GFX") != "": g.settings["gfx"] = float(OS.get_environment("GFX"))
 				change_scene_to_file("res://scenes/Main.tscn"); step = 1; t = 0
 		1:
 			if t > 4.0:

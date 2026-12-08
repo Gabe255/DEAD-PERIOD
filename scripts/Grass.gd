@@ -16,8 +16,7 @@ var _queue: Array = []
 
 
 func _ready() -> void:
-	if Game.low_spec:
-		radius = 20.0; per_chunk = 180
+	radius = float(Game.gq("grass_r")); per_chunk = int(Game.gq("grass_n"))
 	_mesh = _clump()
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/grass.gdshader")

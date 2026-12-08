@@ -345,7 +345,8 @@ func _mmc(mesh: Mesh, material: Material, xforms: Array, colors: Array = [], far
 				cs.append(colors[i])
 		var mm := _mm(mesh, material, xs, cs)
 		var mmi: MultiMeshInstance3D = get_child(get_child_count() - 1)
-		mmi.visibility_range_end = far * (0.8 if Game.low_spec else 1.0)
+		mmi.set_meta("vr0", far)
+		mmi.visibility_range_end = far * float(Game.gq("draw"))
 		mmi.visibility_range_end_margin = 10.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		for k in idx.size():
@@ -368,7 +369,7 @@ func _props() -> void:
 	var half := SIZE * 0.5 - 6.0
 	var placed := 0
 	var tries := 0
-	var tree_target := int((300 if Game.low_spec else 520) * MORE)
+	var tree_target := int(520 * float(Game.gq("trees")) * MORE)
 	while placed < tree_target and tries < 12000:
 		tries += 1
 		var x := randf_range(-half, half)
@@ -401,7 +402,7 @@ func _props() -> void:
 		bodies.add_child(cs3)
 		rec["shape"] = cs3
 		placed += 1
-	for i in int((350 if Game.low_spec else 700) * MORE):
+	for i in int(700 * float(Game.gq("trees")) * MORE):
 		var x := randf_range(-half, half)
 		var z := randf_range(-half, half)
 		if Vector2(x, z).length() < 8.0:
@@ -932,7 +933,7 @@ func _environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.12
-	env.glow_enabled = not Game.low_spec
+	env.glow_enabled = bool(Game.gq("glow"))
 	env.glow_intensity = 0.9
 	env.glow_bloom = 0.1
 	self.env = env
@@ -944,11 +945,23 @@ func _environment() -> void:
 	sun.light_energy = 1.3
 	sun.rotation = Vector3(-0.35, 2.4, 0)
 	sun.shadow_enabled = Game.shadows_on()
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Game.low_spec else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 28.0 if Game.low_spec else 60.0   # phones: short, cheap shadows
-	if Game.low_spec:
-		RenderingServer.directional_shadow_atlas_set_size(1024, true)
 	add_child(sun)
+	_apply_gfx()
+	Game.gfx_changed.connect(_apply_gfx)
+
+
+## Graphics quality: shadows, glow, draw distances and grass follow Game.gfx() (changes apply right away).
+func _apply_gfx() -> void:
+	var lvl := Game.gfx()
+	sun.shadow_enabled = Game.shadows_on()
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if lvl < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = maxf(float(Game.gq("shadow_dist")), 10.0)
+	RenderingServer.directional_shadow_atlas_set_size(2048 if lvl == 2 else 1024, true)
+	env.glow_enabled = bool(Game.gq("glow"))
+	if is_inside_tree() and get_child_count() > 0:
+		Perf.rescale(self)
+	for gr in find_children("*", "Grass", false, false):
+		gr.call("requality")
 
 
 # ---- roaming enemies -------------------------------------------------------------------------

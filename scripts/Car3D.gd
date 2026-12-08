@@ -40,27 +40,43 @@ func _ready() -> void:
 	battery = 0.0 if randf() < 0.3 else randf_range(8.0, 26.0)
 	_build()
 	_stock()
+	# the body, cabin and glass that never move: a handful of meshes instead of ~40 (doors and lid merge
+	# inside their own hinges, so they still swing)
+	MeshBake.merge_same(self)
+	for c in get_children():
+		if c is Node3D and not (c is CollisionObject3D) and c.get_script() == null:
+			MeshBake.merge_same(c)
+
+
+## Car paint, trim, glass: one shared material per colour, so the pieces can be merged into a few meshes.
+static var _mats := {}
+static func _mat(c: Color, metal: bool) -> StandardMaterial3D:
+	var k := "%s|%s" % [c.to_html(), metal]
+	if not _mats.has(k):
+		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.55 if metal else 0.95
+		if metal:
+			m.metallic = 0.3
+		if c.a < 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.metallic = 0.6; m.roughness = 0.1
+		_mats[k] = m
+	return _mats[k]
 
 
 func _p(parent: Node3D, s: Vector3, pos: Vector3, c: Color, metal := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new(); b.size = s
-	mi.mesh = b; mi.position = pos
-	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.55 if metal else 0.95
-	if metal:
-		m.metallic = 0.3
-	if c.a < 1.0:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.metallic = 0.6; m.roughness = 0.1
-	mi.material_override = m
+	mi.mesh = Tex.box(s); mi.position = pos
+	mi.material_override = _mat(c, metal)
 	parent.add_child(mi)
 	return mi
 
 
 func _light(pos: Vector3, c: Color) -> void:
 	var mi := _p(self, Vector3(0.32, 0.12, 0.05), pos, c, false)
-	var m: StandardMaterial3D = mi.material_override
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.95   # its own: it lights up
 	m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = 0.0
+	mi.material_override = m
+	mi.set_meta("keep", true)
 	_lights.append(m)
 
 

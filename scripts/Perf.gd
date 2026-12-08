@@ -16,7 +16,7 @@ static func cull(root: Node) -> int:
 			var lt := node as Light3D
 			if not lt.distance_fade_enabled:
 				lt.distance_fade_enabled = true
-				lt.distance_fade_begin = 22.0 if Game.low_spec else 40.0
+				lt.distance_fade_begin = float(Game.gq("lights"))
 				lt.distance_fade_length = 6.0
 			if Game.low_spec:
 				lt.shadow_enabled = false
@@ -43,8 +43,8 @@ static func cull(root: Node) -> int:
 		elif size < 10.0:
 			far = 110.0
 		if far > 0.0:
-			if Game.low_spec:
-				far *= 0.8
+			mi.set_meta("vr0", far)
+			far *= float(Game.gq("draw"))
 			mi.visibility_range_end = far
 			mi.visibility_range_end_margin = 2.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
@@ -52,6 +52,20 @@ static func cull(root: Node) -> int:
 		if size < 1.5:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
+
+
+## The quality setting changed: stretch or shrink every draw distance cull() set (and the light fades).
+static func rescale(root: Node) -> void:
+	var k := float(Game.gq("draw"))
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		for c in node.get_children():
+			stack.append(c)
+		if node is GeometryInstance3D and node.has_meta("vr0") and node.visibility_range_end != 0.01:   # 0.01 = a house interior that's hidden right now
+			node.visibility_range_end = float(node.get_meta("vr0")) * k
+		elif node is Light3D and node.distance_fade_enabled and not (node is DirectionalLight3D):
+			node.distance_fade_begin = float(Game.gq("lights"))
 
 
 ## Round shapes default to 64 sides; this game is chunky pixel-art 3D, so 6-10 sides looks the same and

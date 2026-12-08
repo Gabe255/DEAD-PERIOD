@@ -111,6 +111,7 @@ func _ready() -> void:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED   # phones: smoothing edges costs more than it shows
 	_bind_inputs()
 	load_settings()
+	_set_quality.call_deferred(0)
 
 
 ## Which controls you're using right now: a controller, keyboard + mouse, or the touch screen.
@@ -456,7 +457,35 @@ func apply_fps() -> void:
 
 ## Sun shadows (phones get short, cheap ones; they can be switched off in settings if it lags).
 func shadows_on() -> bool:
-	return setting("shadows_lo", 0.0) > 0.5 if low_spec else setting("shadows", 1.0) > 0.5
+	return bool(gq("shadow"))
+
+
+## Graphics quality: 0 = Low (smoothest), 1 = Medium, 2 = High (best looking).
+## Phones and tablets start on Low, computers on High. Pause menu > Performance changes it.
+const GFX := [
+	{"name": "Low", "draw": 0.65, "grass_r": 14.0, "grass_n": 110, "shadow": false, "shadow_dist": 0.0, "glow": false,
+		"scale_max": 0.8, "trees": 0.6, "lights": 16.0, "msaa": false, "crowd": 0.7},
+	{"name": "Medium", "draw": 0.85, "grass_r": 20.0, "grass_n": 180, "shadow": true, "shadow_dist": 28.0, "glow": false,
+		"scale_max": 0.9, "trees": 0.8, "lights": 26.0, "msaa": false, "crowd": 0.85},
+	{"name": "High", "draw": 1.0, "grass_r": 26.0, "grass_n": 280, "shadow": true, "shadow_dist": 60.0, "glow": true,
+		"scale_max": 1.0, "trees": 1.0, "lights": 40.0, "msaa": true, "crowd": 1.0},
+]
+signal gfx_changed
+
+
+func gfx() -> int:
+	return clampi(int(setting("gfx", 0.0 if low_spec else 2.0)), 0, 2)
+
+
+func gq(key: String):
+	return GFX[gfx()][key]
+
+
+func set_gfx(level: int) -> void:
+	settings["gfx"] = float(clampi(level, 0, 2))
+	save_settings()
+	_set_quality(quality)
+	gfx_changed.emit()
 
 
 func load_settings() -> void:
@@ -575,9 +604,9 @@ func _set_quality(q: int) -> void:
 	_q_slow = 0; _q_fast = 0
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = QUALITY_SCALES[q]
-	vp.msaa_3d = Viewport.MSAA_DISABLED if q >= 1 or low_spec else Viewport.MSAA_2X
-	print("auto quality -> ", q, " scale ", QUALITY_SCALES[q])
+	vp.scaling_3d_scale = minf(QUALITY_SCALES[q], float(gq("scale_max")))
+	vp.msaa_3d = Viewport.MSAA_2X if q == 0 and gq("msaa") and not low_spec else Viewport.MSAA_DISABLED
+	print("auto quality -> ", q, " scale ", vp.scaling_3d_scale)
 
 
 ## Calm enough for the crew to goof around? (no busy dialogue, not paused)
