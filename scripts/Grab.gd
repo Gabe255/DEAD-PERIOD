@@ -54,6 +54,17 @@ func _ready() -> void:
 	mi.material_override = m
 	mi.visibility_range_end = 30.0
 	add_child(mi)
+	if kind == "photo":   # a real frame: dark border, the picture on the front, a little stand behind
+		m.albedo_color = Color("3a2a1e"); m.emission = Color("3a2a1e"); m.emission_energy_multiplier = 0.1
+		var pic := MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(0.006, 0.2, 0.15)
+		pic.mesh = pb; pic.position = Vector3(-0.016, lk[0].y * 0.5, 0)
+		var pm := StandardMaterial3D.new(); pm.albedo_texture = _photo_tex(); pm.emission_enabled = true
+		pm.emission_texture = pm.albedo_texture; pm.emission = Color.WHITE; pm.emission_energy_multiplier = 0.2
+		pic.material_override = pm
+		add_child(pic)
+		var st := MeshInstance3D.new(); var sb := BoxMesh.new(); sb.size = Vector3(0.12, 0.01, 0.04)
+		st.mesh = sb; st.position = Vector3(0.06, 0.01, 0); st.material_override = m
+		add_child(st)
 	if kind == "water":   # cap
 		var cap := MeshInstance3D.new(); var cb := CylinderMesh.new(); cb.top_radius = 0.03; cb.bottom_radius = 0.03; cb.height = 0.04
 		cap.mesh = cb; cap.position.y = lk[0].y + 0.02
@@ -101,3 +112,21 @@ func _take(p: Node) -> void:
 		Game.stat("looted", 1)
 	if on_take.is_valid():
 		on_take.call()
+
+
+## A tiny made-up family snapshot: sky, grass, three little people. Drawn once, shared by every frame.
+static var _ptex: ImageTexture
+static func _photo_tex() -> ImageTexture:
+	if _ptex:
+		return _ptex
+	var im := Image.create(24, 32, false, Image.FORMAT_RGB8)
+	im.fill(Color("8ab8d8"))
+	im.fill_rect(Rect2i(0, 20, 24, 12), Color("6a9a4a"))
+	var cols := [Color("c84a3a"), Color("3a6ab0"), Color("e0b040")]
+	for i in 3:
+		var x := 3 + i * 7
+		var h: int = [14, 16, 10][i]
+		im.fill_rect(Rect2i(x, 30 - h, 5, h - 4), cols[i])
+		im.fill_rect(Rect2i(x + 1, 30 - h - 4, 3, 4), Color("a87a5a"))
+	_ptex = ImageTexture.create_from_image(im)
+	return _ptex

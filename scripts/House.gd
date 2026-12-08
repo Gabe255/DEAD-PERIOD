@@ -788,10 +788,11 @@ func _interior(body: StaticBody3D) -> void:
 		Grab.make(self, Vector3(0.5 + i * 0.25, 1.09, -hz + 0.5), "bottle", 1).enabled = true
 	# a camp survivor's family photo, framed on the shelf
 	if owner_name != "":
-		var ph := Grab.make(self, Vector3(hx - 0.32, 2.1, 1.6), "photo", 1)
+		var ph := Grab.make(self, Vector3(hx - 0.36, 1.955, 1.6), "photo", 1)   # standing on top of the bookshelf
+		ph.rotation = Vector3(0, 0, -0.12)     # facing into the room, leaning back on its stand
 		ph.enabled = true
 		ph.set_meta("owner", owner_name)
-		_label3d(Vector3(hx - 0.3, 2.3, 1.6), "%s's family" % owner_name)
+		_label3d(Vector3(hx - 0.36, 2.38, 1.6), "%s's family" % owner_name)
 	# a loose floorboard with the good stuff: no prompt until Bella sniffs it out
 	if randf() < 0.4:
 		var fb := Node3D.new(); fb.position = Vector3(0.6, 0.16, -0.4); add_child(fb)
