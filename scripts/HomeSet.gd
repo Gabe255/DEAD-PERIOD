@@ -40,6 +40,9 @@ func _build(r: Node3D, after: bool) -> void:
 	_box(r, Vector3(2.2, 0.02, 1.6), Vector3(-3.8, 0.01, -1.6), Color("2a6a8a"), false)     # rug
 	_poster(r, "hawks", Vector3(-5.9, 1.75, -3.2), Vector2(1.2, 0.9), PI * 0.5)   # side wall over the bed (the window has the back wall)
 	_poster(r, "space_raiders", Vector3(-5.9, 1.7, 2.6), Vector2(0.8, 1.0), PI * 0.5)
+	_poster(r, "neon_rally", Vector3(-1.585, 1.75, -2.7), Vector2(0.8, 1.0), -PI * 0.5)     # his favorite game, right over the desk
+	_poster(r, "octave_beats", Vector3(-1.585, 1.8, 2.9), Vector2(0.7, 0.7), -PI * 0.5)     # OCTAVE - 808 WEATHER (the beat tape)
+	_poster(r, "octave", Vector3(-4.6, 1.85, 4.41), Vector2(0.62, 0.9), PI)                # the tour poster too
 	# ---- living room
 	_box(r, Vector3(4.0, 0.02, 3.0), Vector3(1.8, 0.01, -1.6), Color("8a3a3a"), false)      # rug
 	_box(r, Vector3(2.4, 0.45, 0.9), Vector3(1.8, 0.22, -0.4), Color("6a4a6a"))             # couch

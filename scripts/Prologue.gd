@@ -221,7 +221,7 @@ func _home() -> void:
 	var r := Node3D.new(); r.position = HOME; add_child(r)
 	_room(r, Vector3(12, 3, 9), Vector3.ZERO, Color("d8c8a8"), Color("8a6a4a"), [["s", 3.0, 1.3]])
 	HomeSet.build(r, false)
-	var pack := _box(r, Vector3(0.4, 0.45, 0.25), Vector3(-2.0, 1.02, -4.0), Color("2a6a4a"), false, 0.0, true)
+	var pack := _backpack(r, Vector3(-1.95, 0.8, -3.95), Color("2a6a4a"), 0.25, true)
 	var pu: Array = []
 	pu.append(_usable(r, Vector3(-2.0, 0.9, -3.6), "E  Grab your backpack", func():
 		pu[0].enabled = false
@@ -438,8 +438,11 @@ func _bus() -> void:
 	_box(r, Vector3(0.02, 0.22, 1.2), Vector3(-5.45, 2.1, 0), Color("c82020"), false)  # back door sign
 	_label(r, "EMERGENCY EXIT", Vector3(-5.42, 2.1, 0), 24, Color.WHITE, PI * 0.5)
 	_box(r, Vector3(0.3, 0.18, 0.02), Vector3(-3.3, 1.75, -1.2), Color("f0e8d0"), false)   # scribbled sticker on the window frame
-	_box(r, Vector3(0.35, 0.3, 0.25), Vector3(-1.0, 0.95, 0.8), Color("8a3a6a"), false)    # somebody's backpack on a seat
-	_box(r, Vector3(0.3, 0.25, 0.22), Vector3(2.0, 0.95, -0.75), Color("3a6a8a"), false)
+	_backpack(r, Vector3(-1.0, 0.9, 0.95), Color("8a3a6a"), 0.3)                    # backpacks on the seats
+	_backpack(r, Vector3(1.8, 0.9, -0.55), Color("c84a2a"), -0.2)                   # Jordan's, next to him
+	_backpack(r, Vector3(-2.6, 0.9, 0.95), Color("3a6a8a"), 0.1)                     # Tyler's
+	_backpack(r, Vector3(-4.1, 0.9, -0.55), Color("e8a0b8"), -0.4)                   # hers
+	_backpack(r, Vector3(-0.3, 0.42, 0.35), Color("2a6a4a"), 0.5, true)             # Elijah's, at his feet
 	_box(r, Vector3(0.08, 0.02, 0.05), Vector3(0.2, 0.42, 0.1), Color("e8e8e8"), false)     # gum wrapper on the floor
 	_person(r, "jordan", Vector3(0.55, 0.35, -0.85), "talk")   # across the aisle
 	_person(r, "tyler", Vector3(-3.0, 0.35, 0.7), "idle")
@@ -752,8 +755,9 @@ func _hall() -> void:
 		_box(r, Vector3(0.3, 0.36, 0.01), Vector3(10.05 + (k % 3) * 0.55, 1.88 - (k / 3) * 0.45, -2.33),
 			[Color("f4f0e0"), Color("f0d040"), Color("a0d0f0"), Color("f0a0b0")][k % 4], false)
 	_label(r, "FLU SEASON:\nWASH YOUR HANDS", Vector3(10.6, 2.28, -2.31), 18, Color("a02020"))
-	for bp in [Vector3(-9.6, 0.15, -1.9), Vector3(-2.4, 0.15, 1.95), Vector3(11.4, 0.15, 2.15)]:
-		_box(r, Vector3(0.36, 0.32, 0.22), bp, [Color("8a3a6a"), Color("3a6a3a"), Color("2a3a6a")][int(absf(bp.x)) % 3], false)
+	for bp in [[Vector3(-9.6, 0, -1.85), Color("8a3a6a")], [Vector3(-2.4, 0, 1.9), Color("3a6a3a")], [Vector3(11.4, 0, 2.15), Color("2a3a6a")],
+			[Vector3(-8.6, 0, -1.9), Color("d8b030")], [Vector3(5.4, 0, -1.9), Color("4a4a8a")], [Vector3(12.6, 0, 2.1), Color("c84a2a")]]:
+		_backpack(r, bp[0], bp[1], randf_range(-0.5, 0.5) + (PI if bp[0].z > 0 else 0.0))   # dropped at their owners' feet
 	_box(r, Vector3(0.5, 0.7, 0.5), Vector3(14.6, 0.35, 2.1), Color("4a6a9a"))                  # recycle bin
 	_box(r, Vector3(0.25, 0.25, 0.02), Vector3(14.6, 0.55, 1.84), Color("f0f0f0"), false)
 	# kids everywhere; a couple of them look really sick
@@ -800,6 +804,32 @@ func _tray_food(parent: Node3D, at: Vector3) -> void:
 	_box(parent, Vector3(0.055, 0.1, 0.055), at + Vector3(0.12, 0.05, 0.08), Color("f4f4f4"), false)    # milk carton
 	_box(parent, Vector3(0.056, 0.03, 0.056), at + Vector3(0.12, 0.07, 0.08), Color("3a6ac8"), false)
 	_box(parent, Vector3(0.06, 0.05, 0.06), at + Vector3(0.0, 0.025, 0.09), Color("c83030"), false)    # apple
+
+
+## A backpack sitting upright, bottom at `at`, front facing +z (turned by `rot`). Elijah's gets his keychain.
+func _backpack(parent: Node3D, at: Vector3, c: Color, rot := 0.0, mine := false) -> Node3D:
+	var b := Node3D.new(); b.position = at; b.rotation.y = rot; parent.add_child(b)
+	var dk := c.darkened(0.3); var lt := c.lightened(0.12)
+	_box(b, Vector3(0.34, 0.4, 0.2), Vector3(0, 0.2, 0), c, false)                 # body
+	_box(b, Vector3(0.32, 0.07, 0.21), Vector3(0, 0.42, 0), lt, false)             # rounded top
+	_box(b, Vector3(0.36, 0.03, 0.22), Vector3(0, 0.015, 0), Color("1a1a1e"), false)   # rubber bottom
+	_box(b, Vector3(0.27, 0.19, 0.06), Vector3(0, 0.14, 0.12), dk, false)          # front pocket
+	_box(b, Vector3(0.25, 0.012, 0.01), Vector3(0, 0.235, 0.153), Color("202024"), false)   # pocket zipper
+	_box(b, Vector3(0.012, 0.03, 0.012), Vector3(0.1, 0.22, 0.158), Color("c8c8d0"), false) # zipper pull
+	_box(b, Vector3(0.3, 0.012, 0.01), Vector3(0, 0.36, 0.103), Color("202024"), false)     # main zipper
+	_box(b, Vector3(0.04, 0.2, 0.1), Vector3(-0.19, 0.14, 0.0), dk, false)          # side bottle pockets
+	_box(b, Vector3(0.04, 0.2, 0.1), Vector3(0.19, 0.14, 0.0), dk, false)
+	_box(b, Vector3(0.1, 0.02, 0.03), Vector3(0, 0.47, 0), Color("1a1a1e"), false)   # carry handle
+	for sx in [-0.09, 0.09]:   # shoulder straps on the back
+		_box(b, Vector3(0.06, 0.36, 0.03), Vector3(sx, 0.2, -0.115), Color("1a1a1e"), false)
+	if mine:
+		_box(b, Vector3(0.05, 0.05, 0.01), Vector3(-0.08, 0.15, 0.156), Color("e8c040"), false)   # HAWKS pin
+		_box(b, Vector3(0.008, 0.05, 0.008), Vector3(0.1, 0.19, 0.16), Color("c8c8d0"), false)  # keychain ring...
+		_box(b, Vector3(0.045, 0.06, 0.02), Vector3(0.1, 0.15, 0.165), Color("ff6a2a"), false)  # ...and a little rubber controller charm
+		_box(b, Vector3(0.012, 0.012, 0.005), Vector3(0.09, 0.155, 0.176), Color("1a1a1e"), false)
+		_box(b, Vector3(0.18, 0.08, 0.015), Vector3(0.0, 0.3, 0.108), Color("f0f0f0"), false)  # name tag: ELIJAH
+		_label(b, "ELIJAH", Vector3(0, 0.3, 0.117), 9, Color("202020"))
+	return b
 
 
 ## A printed poster (assets/posters/<n>.png) flat on a wall; rot = which way it faces.
@@ -949,8 +979,13 @@ func _cafeteria() -> void:
 		if absf(tx) > 1.0 and tz < 0:
 			_box(r, Vector3(0.45, 0.04, 0.32), Vector3(tx - 0.6, 0.82, tz - 0.2), Color("c86a3a"), false)   # left-behind tray
 			_box(r, Vector3(0.12, 0.06, 0.1), Vector3(tx - 0.6, 0.87, tz - 0.2), Color("e8e0d0"), false)
-	_box(r, Vector3(0.36, 0.3, 0.22), Vector3(-1.6, 0.15, 2.1), Color("2a6a4a"), false)    # Elijah's backpack on the floor
-	_box(r, Vector3(0.36, 0.3, 0.22), Vector3(1.9, 0.15, 2.3), Color("c84a2a"), false)     # Jordan's
+	_backpack(r, Vector3(-1.6, 0, 2.1), Color("2a6a4a"), PI + 0.3, true)    # Elijah's backpack on the floor
+	_backpack(r, Vector3(1.9, 0, 2.3), Color("c84a2a"), PI - 0.4)           # Jordan's
+	_backpack(r, Vector3(-1.0, 0, 2.6), Color("3a4a6a"), PI + 0.8)          # Mina's (with a wrench poking out)
+	_box(r, Vector3(0.03, 0.18, 0.03), Vector3(-0.98, 0.52, 2.6), Color("a0a4a8"), false)
+	_backpack(r, Vector3(1.7, 0, -0.75), Color("6a5a8a"), 0.2)              # Anna's
+	_backpack(r, Vector3(-5.8, 0, 2.7), Color("e8a0b8"), PI)
+	_backpack(r, Vector3(-4.4, 0, 2.75), Color("3a6a8a"), PI + 0.5)
 	# serving line along the north wall, lunch lady behind it
 	_box(r, Vector3(7.0, 1.0, 0.9), Vector3(0, 0.5, -6.6), Color("a8a8b0"))
 	_box(r, Vector3(7.0, 0.05, 1.0), Vector3(0, 1.02, -6.6), Color("d8d8e0"), false)
