@@ -251,6 +251,8 @@ func _physics_process(delta: float) -> void:
 		noise += 1.0 if crouched else 2.5   # the gun and gear rattle
 	if Game.raining > 0.5:
 		noise *= 0.6   # the rain covers your footsteps
+	if Game.has_skill("soft_steps"):
+		noise *= 0.6
 	var acc := ACCEL if is_on_floor() else AIR_ACCEL
 	velocity.x = move_toward(velocity.x, dir.x * spd, acc * delta)
 	velocity.z = move_toward(velocity.z, dir.z * spd, acc * delta)
@@ -300,6 +302,11 @@ func _physics_process(delta: float) -> void:
 	if winded > 0.0 and _breath_cd <= 0.0:
 		_breath_cd = 0.9
 		Sfx.ui("breath", -10.0 - (4.0 - winded) * 2.0)
+	if gun != "shotgun" and int(Game.supp.get(gun, 0)) <= 0 and Game.count("suppressor") > 0:
+		Game.inventory["suppressor"] = Game.count("suppressor") - 1
+		Game.supp[gun] = 160 if Game.has_skill("ghost") else 80
+		Sfx.play("reload", global_position, -6.0)
+		Game.toast.emit("Suppressor screwed onto the %s - quiet shots (80)" % GUNS[gun]["name"].to_lower())
 	if reload_t > 0.0:
 		reload_t -= delta
 		if reload_t <= 0.0:
@@ -381,11 +388,12 @@ func _fire() -> void:
 	fired_t = 0.0
 	Game.push_style(0.06)
 	_cd = g["rate"]
+	var sup: bool = gun != "shotgun" and int(Game.supp.get(gun, 0)) > 0
 	var kills := 0
 	var any_head := false
 	var any_hit := false
 	var hit_targets := {}
-	var spread: float = g["spread"] * (0.35 if aiming else 1.0) * (1.6 if speed01 > 0.5 else 1.0)
+	var spread: float = g["spread"] * (0.35 if aiming else 1.0) * (1.6 if speed01 > 0.5 else 1.0) * (0.7 if Game.has_skill("steady") else 1.0)
 	for i in int(g["pellets"]):
 		var d := forward()
 		d = d.rotated(cam.global_basis.x, randf_range(-spread, spread)).rotated(cam.global_basis.y, randf_range(-spread, spread))
@@ -407,7 +415,7 @@ func _fire() -> void:
 			var top: float = (t as Node3D).global_position.y + float(t.get("height") if t.get("height") != null else 1.8)
 			var is_head: bool = h.position.y > top - 0.42 and t.get("small") != true
 			var is_leg: bool = h.position.y < (t as Node3D).global_position.y + 0.75 and not is_head and t.get("crawling") == false
-			var dmg: float = g["dmg"] * (float(g.get("head", 2.0)) if is_head else 1.0)
+			var dmg: float = g["dmg"] * (float(g.get("head", 2.0)) if is_head else 1.0) * (0.85 if sup else 1.0) * (1.25 if is_head and Game.has_skill("headhunter") else 1.0)
 			if g.get("falloff", false):   # shotgun: brutal up close, weak far away
 				var dist: float = from.distance_to(h.position)
 				dmg *= clampf(1.0 - (dist - 5.0) / 13.0 * 0.65, 0.35, 1.0)
@@ -440,14 +448,20 @@ func _fire() -> void:
 		_streak_t = 2.5
 		Sfx.play("splat", global_position + forward() * 3.0, -8.0)
 		hit_marker.emit(any_head, kills > 0)
-	_recoil += g["kick"] * (0.5 if aiming else 1.0)
+	_recoil += g["kick"] * (0.5 if aiming else 1.0) * (0.8 if sup else 1.0)
 	yaw += randf_range(-0.006, 0.006)
-	shake(0.18 if gun == "pistol" else 0.38)
-	Sfx.ui(g["sfx"], 0.0)
+	shake((0.18 if gun == "pistol" else 0.38) * (0.5 if sup else 1.0))
+	if sup:
+		Sfx.ui(["suppressed", "suppressed1"][randi() % 2], -3.0)
+		Game.supp[gun] = int(Game.supp[gun]) - 1
+		if int(Game.supp[gun]) <= 0:
+			Game.toast.emit("Suppressor's worn out" + (" - fitting your spare" if Game.count("suppressor") > 0 else " - craft another (6 scrap, 2 cloth)"))
+	else:
+		Sfx.ui(g["sfx"], 0.0)
 	fired.emit(gun)
-	loud(42.0 if gun != "shotgun" else 55.0)
-	# gunshots are loud: zombies nearby come looking even if they can't see you
-	var loud: float = 26.0 if gun != "shotgun" else 34.0
+	loud(10.0 if sup else (42.0 if gun != "shotgun" else 55.0))
+	# gunshots are loud: zombies nearby come looking even if they can't see you (a suppressor keeps it to a few metres)
+	var loud: float = 5.0 if sup else (26.0 if gun != "shotgun" else 34.0)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.get("ai") == "idle" and e.global_position.distance_to(global_position) < loud:
 			e.set_ai("chase")
@@ -467,7 +481,7 @@ func _start_reload() -> void:
 		reload_t = SHELL_TIME
 	else:
 		reload_kind = ""
-		reload_t = g["reload"]
+		reload_t = g["reload"] * (0.7 if Game.has_skill("fast_reload") else 1.0)
 	Sfx.play("reload", global_position, -4.0)
 
 
@@ -756,14 +770,14 @@ func _bandage() -> void:
 	if act != "":
 		return
 	Sfx.ui("pickup", -10.0)
-	begin_act("bandage", 2.6 if Game.bleeding > 0.0 else 2.0, _bandage_now)
+	begin_act("bandage", (2.6 if Game.bleeding > 0.0 else 2.0) * (0.5 if Game.has_skill("field_medic") else 1.0), _bandage_now)
 
 
 func _bandage_now() -> void:
 	if Game.count("bandage") <= 0:
 		return
 	Game.inventory["bandage"] = Game.count("bandage") - 1
-	Game.heal(35.0)
+	Game.heal(50.0 if Game.has_skill("field_medic") else 35.0)
 	if Game.bleeding > 0.0:
 		Game.bleeding = 0.0
 		Game.stat("bled", 1)
@@ -1009,7 +1023,7 @@ func takedown(z: Node3D) -> void:
 	var bt = get_tree().current_scene.get("banter")
 	if bt and randf() < 0.35:
 		bt.react("takedown")
-	var t: float = {"knife": 0.55, "heavy": 0.8, "hands": 1.2}[takedown_style]
+	var t: float = {"knife": 0.55, "heavy": 0.8, "hands": 1.2}[takedown_style] * (0.6 if Game.has_skill("quick_hands") else 1.0)
 	if not begin_act("takedown", t, func():
 		if is_instance_valid(z) and not z.dead:
 			Sfx.play("splat", z.global_position, -6.0)

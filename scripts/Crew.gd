@@ -447,7 +447,7 @@ func _choose_target() -> void:
 func _strike() -> void:
 	if target == null or not is_instance_valid(target) or target.dead:
 		return
-	var dmg: float = info["dmg"]
+	var dmg: float = info["dmg"] * (1.3 if Game.has_skill("leader") else 1.0)
 	var d := target.global_position - global_position
 	d.y = 0
 	if info["role"] == "zapper":

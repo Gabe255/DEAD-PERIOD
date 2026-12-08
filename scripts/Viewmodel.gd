@@ -26,6 +26,8 @@ var _obj: Label
 var _hs: Label
 var _kick := 0.0
 var _flash := 0.0
+var _mdir := Vector2.UP
+var _msc := 1.0
 var _hit := 0.0
 var _hit_kill := false
 var _hurt := 0.0
@@ -334,6 +336,8 @@ func _process(delta: float) -> void:
 	lh_rect.rotation = (rot if lh_abs == Vector2.INF else 0.0) if fist_jab < 0.0 else lerpf(0.35, 1.05, fist_jab)
 	lh_rect.visible = player.state == 0
 	_muzzle = gpos + gun_rect.pivot_offset + ((L["tip"] - L["grip"]) * k * S).rotated(rot)
+	_mdir = (L["tip"] - L["grip"]).rotated(rot).normalized()
+	_msc = k * S
 	gun_rect.visible = player.state == 0 and not player.holstered
 	var g2: Dictionary = player.GUNS[player.gun]
 	_ammo.text = "%s   %d / %d" % [g2["name"], player.mag[player.gun], Game.count(g2["ammo"])]
@@ -381,9 +385,19 @@ func _paint() -> void:
 		_draw.draw_rect(Rect2(0, vs.y - 26, vs.x, 26), Color(0.7, 0, 0, a))
 		_draw.draw_rect(Rect2(0, 0, 26, vs.y), Color(0.7, 0, 0, a))
 		_draw.draw_rect(Rect2(vs.x - 26, 0, 26, vs.y), Color(0.7, 0, 0, a))
+	var sup: bool = player.gun != "shotgun" and int(Game.supp.get(player.gun, 0)) > 0
+	if sup and gun_rect.visible:   # the suppressor: a dark tube on the end of the barrel
+		var a2 := _muzzle - _mdir * _msc * 2.0
+		var b2 := _muzzle + _mdir * _msc * 20.0
+		_draw.draw_line(a2, b2, Color("18181c"), _msc * 8.0)
+		_draw.draw_circle(b2, _msc * 4.0, Color("18181c"))
+		_draw.draw_line(a2 + _mdir.orthogonal() * _msc * 2.0, b2 + _mdir.orthogonal() * _msc * 2.0, Color("4a4a54"), _msc * 1.5)
+		for r in 3:
+			var p2 := a2 + _mdir * _msc * (5.0 + r * 5.0)
+			_draw.draw_line(p2 - _mdir.orthogonal() * _msc * 4.0, p2 + _mdir.orthogonal() * _msc * 4.0, Color("2c2c32"), _msc * 1.2)
 	if _flash > 0.0 and gun_rect.visible and Game.setting("flash", 1.0) > 0.05:
-		var muzzle := _muzzle
-		var fa := Game.setting("flash", 1.0)
+		var muzzle := _muzzle + (_mdir * _msc * 20.0 if sup else Vector2.ZERO)
+		var fa := Game.setting("flash", 1.0) * (0.25 if sup else 1.0)
 		_draw.draw_circle(muzzle, 46.0, Color(1.0, 0.85, 0.4, 0.55 * fa))
 		_draw.draw_circle(muzzle, 22.0, Color(1.0, 1.0, 0.85, 0.9 * fa))
 	if player.state != 0:

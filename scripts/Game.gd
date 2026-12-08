@@ -29,6 +29,29 @@ var photos := {}          # family photos found on Maple Street (owner -> true)
 var photos_seen := {}     # ...and already shown to their owner at camp
 var weapon_level := 0
 var crew_hold := false
+## Skill tree: XP from doing things -> skill points -> perks. Each branch unlocks in order.
+const SKILLS := {
+	"soft_steps": ["stealth", 0, "Soft Steps", "Your footsteps make 40% less noise"],
+	"quick_hands": ["stealth", 1, "Quick Hands", "Silent takedowns are 40% faster"],
+	"shadow": ["stealth", 2, "Shadow", "Zombies take longer to spot you"],
+	"ghost": ["stealth", 3, "Ghost", "Suppressors last twice as long"],
+	"field_medic": ["survival", 0, "Field Medic", "Bandage twice as fast, heals 50"],
+	"scavenger": ["survival", 1, "Scavenger", "Grab one extra of everything you pick up"],
+	"good_girl": ["survival", 2, "Good Girl", "Bella sniffs out stuff from much farther away"],
+	"tough": ["survival", 3, "Tough", "+25 max health"],
+	"steady": ["combat", 0, "Steady Aim", "30% less bullet spread"],
+	"fast_reload": ["combat", 1, "Fast Hands", "Reload 30% faster"],
+	"leader": ["combat", 2, "Leader", "Your crew hits 30% harder"],
+	"headhunter": ["combat", 3, "Headhunter", "Headshots do 25% more damage"],
+}
+const XP_FOR := {"kills": 4, "takedowns": 10, "ghost_houses": 40, "memories": 60, "fragments": 8, "kids_found": 80, "mom_found": 120,
+	"mom_note": 40, "sniffed": 4, "built": 2, "hotwired": 15, "photos": 15, "notes": 5, "cars": 3, "opened": 1, "looted": 1, "guts": 10,
+	"hid": 3, "breakers": 5, "alarms": 5, "drivers": 10, "days": 30}
+var xp := 0
+var lvl := 0
+var sp := 0               # skill points to spend
+var skills := {}
+var supp := {}          # gun -> suppressor shots left
 var building := false    # build mode is open: fire/swap/reload drive the builder, not the gun
 var busy := false        # dialogue / crafting open
 var jog := false
@@ -48,7 +71,7 @@ var _hitstop_until := 0
 
 const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "berries": "Berries", "wood": "Wood", "fiber": "Cloth",
 	"stone": "Stone", "meat": "Raw meat", "cooked": "Cooked meat", "bandage": "Bandage",
-	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo", "badge": "Hospital badge",
+	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo", "badge": "Hospital badge", "suppressor": "Suppressor",
 	"firecracker": "Firecrackers", "smoke": "Smoke can"}
 const THROWABLES := ["bottle", "rock", "firecracker", "smoke"]
 var npcs := {}   # generated survivors (NPCGen): id -> their info, so camp can rebuild them
@@ -92,6 +115,7 @@ const RECIPES := {
 	"shells": ["Shotgun shells x6", {"scrap": 4, "stone": 1}, "for the shotgun"],
 	"campfire": ["Campfire", {"wood": 5, "stone": 4}, "respawn point + crafting"],
 	"spikes": ["Spike barricade", {"wood": 4, "fiber": 2}, "hurts enemies that touch it"],
+	"suppressor": ["Suppressor", {"scrap": 6, "fiber": 2}, "fits the pistol or AR: quiet shots"],
 }
 
 
@@ -398,6 +422,9 @@ func push_style(v: float) -> void:
 ## Fresh start (from the title screen).
 func new_game() -> void:
 	building = false
+	supp = {}
+	xp = 0; lvl = 0; sp = 0; skills = {}
+	max_hp = 100.0
 	journal = ["Day 1 - Last day of school. Then everything happened. Writing this down so I remember."]
 	_day_mark = {}
 	npcs = {}
@@ -737,6 +764,8 @@ signal achieved(id: String)
 
 func stat(k: String, n := 1) -> void:
 	stats[k] = int(stats.get(k, 0)) + n
+	if XP_FOR.has(k) and n > 0:
+		add_xp(int(XP_FOR[k]) * n)
 	for id in ACH:
 		var a: Array = ACH[id]
 		if a[2] == k and not unlocked.has(id) and int(stats[k]) >= int(a[3]):
@@ -748,6 +777,46 @@ func stat(k: String, n := 1) -> void:
 
 
 var _save_t := -1.0
+
+
+func xp_next() -> int:
+	return 100 + lvl * 40
+
+
+func add_xp(n: int) -> void:
+	xp += n
+	while xp >= xp_next():
+		xp -= xp_next()
+		lvl += 1
+		sp += 1
+		card.emit({"head": "Level %d" % lvl, "title": "SKILL POINT", "sub": "Open the backpack (I / BAG) to pick a perk", "stars": -1, "accent": Color("7ad0ff")})
+		Sfx.ui("ui_ok", -2.0)
+
+
+func has_skill(id: String) -> bool:
+	return skills.has(id)
+
+
+## Can this one be learned right now? (a point to spend, and the one before it in the branch)
+func can_learn(id: String) -> bool:
+	if skills.has(id) or sp <= 0:
+		return false
+	var s: Array = SKILLS[id]
+	for o in SKILLS:
+		if SKILLS[o][0] == s[0] and int(SKILLS[o][1]) == int(s[1]) - 1 and not skills.has(o):
+			return false
+	return true
+
+
+func learn(id: String) -> void:
+	if not can_learn(id):
+		return
+	sp -= 1
+	skills[id] = true
+	if id == "tough":
+		max_hp += 25.0
+		heal(25.0)
+	card.emit({"head": "Perk learned", "title": String(SKILLS[id][2]).to_upper(), "sub": SKILLS[id][3], "stars": -1, "accent": Color("7ad0ff")})
 
 
 func _save_progress_soon() -> void:

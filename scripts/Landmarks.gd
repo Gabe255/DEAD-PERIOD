@@ -497,7 +497,7 @@ static func _dispatch(w: Node) -> void:
 	b.hollow(Vector3(0.5, 1.8, 0.8), Vector3(-11.6, 1.05, -2.0), Vector3(1, 0, 0), Color("3a3e44"), [-0.05], Color("2a2e34"))
 	var gl := b.part(Vector3(-11.33, 0.15, -2.4), 0.0)
 	b.on(gl, Vector3(0.04, 1.8, 0.8), Vector3(0, 0.9, 0.4), Color("4a4e54"))
-	b.stash("gun locker", gl, "swing", 1.6, Vector3(-10.8, 1.0, -2.0), b, [Vector3(-11.6, 1.03, -2.0), Vector3(-11.6, 0.21, -2.0)], 2, [["shells", 4], ["ammo", 12]], "drawer")
+	b.stash("gun locker", gl, "swing", 1.6, Vector3(-10.8, 1.0, -2.0), b, [Vector3(-11.6, 1.03, -2.0), Vector3(-11.6, 0.21, -2.0)], 2, [["suppressor", 1], ["ammo", 12]], "drawer")
 	# equipment room: racks, blinking lights, and the backup generator switch
 	for k in 3:
 		b.d(Vector3(0.8, 2.2, 0.6), Vector3(-9.5 + k * 1.2, 1.25, 8.3), Color("1a1a20"), true)

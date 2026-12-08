@@ -105,6 +105,8 @@ func _notice(delta: float, dist: float, keen: float) -> void:
 		_distract_t -= delta
 		keen *= 0.25
 	var crouch: bool = p != null and p.crouched
+	if Game.has_skill("shadow"):
+		keen *= 0.72
 	var disguised: bool = Game.guts > 0.0 and p != null and not p.sprinting and p.fired_t > 3.0
 	if disguised and dist > 1.0:
 		if p.noise > dist:

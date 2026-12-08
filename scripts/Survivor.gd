@@ -173,6 +173,7 @@ func _saved() -> void:
 	for k in info["give"]:
 		Game.inventory[k] = Game.count(k) + int(info["give"][k])
 	Game.saved.append(id)
+	Game.add_xp(40)
 	var gifts: Array = info["give"].keys().map(func(k): return ["Got", "%d %s" % [info["give"][k], Game.ITEM_NAMES.get(k, k)]])
 	Game.card.emit({"head": "Survivor saved", "title": String(info["name"]).to_upper(), "sub": "Heading for Ray's camp.",
 		"stars": -1, "accent": Color("9ee860"), "rows": gifts + [["Saved so far", str(Game.saved.size())]]})

@@ -346,14 +346,14 @@ func _sniffing(delta: float) -> bool:
 			return false
 		_sniff_scan = 4.0
 		var best: Stash = null
-		var bd := 15.0
+		var bd := 26.0 if Game.has_skill("good_girl") else 15.0
 		for st in get_tree().get_nodes_in_group("stash"):
 			if st.opened or st.sniffed or not (st.hidden or st.goodies) or not st.has_loot():
 				continue
 			var d: float = st.global_position.distance_to(global_position)
 			if st.hidden:
 				d -= 4.0   # hidden stuff is her specialty
-			if d < bd and player.global_position.distance_to(st.global_position) < 16.0:
+			if d < bd and player.global_position.distance_to(st.global_position) < (27.0 if Game.has_skill("good_girl") else 16.0):
 				bd = d; best = st
 		if best == null:
 			return false

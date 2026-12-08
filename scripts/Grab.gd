@@ -14,10 +14,11 @@ const LOOK := {   # kind -> [size, color, shape]
 	"bottle": [Vector3(0.06, 0.26, 0.06), Color("3a7a4a"), "can"], "rock": [Vector3(0.11, 0.08, 0.1), Color("7a7468"), "box"],
 	"photo": [Vector3(0.03, 0.26, 0.2), Color("e8e0d0"), "box"],
 	"badge": [Vector3(0.09, 0.012, 0.06), Color("3a7ac8"), "box"],
+	"suppressor": [Vector3(0.04, 0.16, 0.04), Color("2a2a30"), "can"],
 }
 const TABLE := [["ammo", 4, 9], ["ammo", 4, 9], ["shells", 2, 4], ["rifle", 6, 12], ["fruit", 1, 1], ["fruit", 1, 1],
 	["water", 1, 1], ["water", 1, 1], ["bandage", 1, 1], ["scrap", 1, 3], ["fiber", 1, 2], ["berries", 2, 4],
-	["bottle", 1, 1], ["bottle", 1, 1], ["battery", 2, 2], ["firecracker", 1, 2], ["smoke", 1, 1]]
+	["bottle", 1, 1], ["bottle", 1, 1], ["battery", 2, 2], ["firecracker", 1, 2], ["smoke", 1, 1], ["suppressor", 1, 1]]
 
 var kind := "ammo"
 var amt := 1
@@ -109,7 +110,7 @@ func _take(p: Node) -> void:
 		if b:
 			b.say("Elijah", "%s's gonna want this." % who)
 	elif kind != "":
-		Game.add_item(kind, amt)
+		Game.add_item(kind, amt + (1 if Game.has_skill("scavenger") and kind != "part" else 0))
 		Game.stat("looted", 1)
 	if on_take.is_valid():
 		on_take.call()
