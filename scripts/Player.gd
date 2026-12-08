@@ -311,6 +311,9 @@ func _physics_process(delta: float) -> void:
 		aiming = false
 		if free and Input.is_action_just_pressed("interact") and focus:
 			focus.interact(self)
+	elif free and Game.building:
+		if Input.is_action_just_pressed("interact") and focus:
+			focus.interact(self)
 	elif free:
 		var g: Dictionary = GUNS[gun]
 		if holstered:
@@ -356,7 +359,9 @@ func _physics_process(delta: float) -> void:
 		_spike_hold += delta
 		if _spike_hold > 0.55:
 			_spike_hold = -1.0
-			_place("campfire")
+			var bm = get_tree().current_scene.get("build")
+			if bm:
+				bm.toggle()     # hold Create: build mode
 		elif not Input.is_action_pressed("place_spikes"):
 			_spike_hold = -1.0
 			_place("spikes")

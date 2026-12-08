@@ -279,6 +279,13 @@ func _camp_life(delta: float, p: Node3D) -> void:
 			if is_instance_valid(_buddy):
 				_face_to(_buddy.global_position)
 			rig._play("talk")
+		"build":
+			if is_instance_valid(_buddy) and _buddy.has_method("work"):
+				_face_to(_buddy.global_position)
+				rig._play("search")
+				_buddy.work(delta * 0.8)
+			else:
+				_act_t = 0.0
 		_:
 			rig._play("idle")
 
@@ -290,6 +297,17 @@ func _pick_activity() -> void:
 		"tough", "grumpy": roll = 0.35 + roll * 0.3 if roll < 0.5 else roll
 		"chatty", "funny": roll = 0.55 + roll * 0.25 if roll < 0.6 else roll
 	_buddy = null
+	# a blueprint nearby? grab a hammer
+	var bp: Node3D = null
+	for b in get_tree().get_nodes_in_group("blueprints"):
+		if b.global_position.distance_to(global_position) < 45.0 and (bp == null or b.global_position.distance_to(global_position) < bp.global_position.distance_to(global_position)):
+			bp = b
+	if bp:
+		_act = "build"
+		_buddy = bp
+		_goal = bp.global_position + (global_position - bp.global_position).normalized() * 1.3
+		_act_t = 25.0
+		return
 	var mates: Array = get_tree().get_nodes_in_group("survivors").filter(func(o): return o != self and o.state == "camp")
 	if roll < 0.35:
 		_act = "fire"

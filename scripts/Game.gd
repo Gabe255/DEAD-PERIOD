@@ -29,6 +29,7 @@ var photos := {}          # family photos found on Maple Street (owner -> true)
 var photos_seen := {}     # ...and already shown to their owner at camp
 var weapon_level := 0
 var crew_hold := false
+var building := false    # build mode is open: fire/swap/reload drive the builder, not the gun
 var busy := false        # dialogue / crafting open
 var jog := false
 var calm := false
@@ -178,6 +179,7 @@ func _bind_inputs() -> void:
 		"crouch": [["k", KEY_X], ["k", KEY_CTRL], ["j", JOY_BUTTON_B]],
 		"place_spikes": [["k", KEY_B], ["j", JOY_BUTTON_BACK]],
 		"place_fire": [["k", KEY_H]],
+		"build": [["k", KEY_N]],
 		"throw": [["k", KEY_Z]],
 		"bag": [["k", KEY_I], ["k", KEY_J]],
 		"flashlight": [["k", KEY_L], ["j", JOY_BUTTON_TOUCHPAD]],
@@ -395,6 +397,7 @@ func push_style(v: float) -> void:
 
 ## Fresh start (from the title screen).
 func new_game() -> void:
+	building = false
 	journal = ["Day 1 - Last day of school. Then everything happened. Writing this down so I remember."]
 	_day_mark = {}
 	npcs = {}

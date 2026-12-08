@@ -42,6 +42,7 @@ func _ready() -> void:
 		["bandage", "HEAL", Vector2(1, 0), Vector2(-145, 335), 34.0],
 		["place_spikes", "SPIKES", Vector2(1, 0), Vector2(-230, 335), 34.0],
 		["place_fire", "CAMP", Vector2(1, 0), Vector2(-315, 335), 34.0],
+		["build", "BUILD", Vector2(1, 0), Vector2(-315, 250), 34.0],
 	]
 	if Game.low_spec:   # phones and tablets (Game also spots iPads, which say they are a Mac)
 		_activate()

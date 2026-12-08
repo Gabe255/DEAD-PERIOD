@@ -27,6 +27,7 @@ var daynight: Node
 var music: MusicDirector
 var story: Story2
 var memories: Memories
+var build: BuildMode
 var weather: Node
 var horde: Node
 var env: Environment
@@ -109,6 +110,9 @@ func _ready() -> void:
 	memories.w = self
 	add_child(memories)
 	memories.build()
+	build = BuildMode.new()
+	build.w = self
+	add_child(build)
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
