@@ -97,7 +97,7 @@ func _end(won: bool) -> void:
 		var n: int = [3, 3, 5][Game.difficulty]
 		for i in n:
 			Loot.place(world, Vector3(randf_range(-5, 5), world.height_at(0, 0) + 0.05, randf_range(-5, 5)), "box")
-		_say("Elijah", "We... we actually did that. Bella, you good? Good girl.")
+		_say("Elijah", "We... we really did that. Bella, you good? That's my girl.")
 		if Game.recruited.has("mina"):
 			_say("Mina", "Remind me never to complain about a slow night again.")
 	else:

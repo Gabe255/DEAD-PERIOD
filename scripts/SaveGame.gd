@@ -7,7 +7,7 @@ extends RefCounted
 const PATH := "user://save1.cfg"
 const VERSION := 1
 const GAME_KEYS := ["hp", "max_hp", "inventory", "hunger", "thirst", "warmth", "flash_batt", "photos", "photos_seen",
-	"weapon_level", "xp", "lvl", "sp", "skills", "supp", "recruited", "saved", "difficulty", "npcs", "journal", "style", "throw_pick"]
+	"weapon_level", "xp", "lvl", "sp", "skills", "supp", "recruited", "saved", "difficulty", "npcs", "journal", "style", "throw_pick", "mods", "favors", "camp_built"]
 const SAFE_QUESTS := [0, 2, 3, 6, 7, 8, 9, 11]   # beats we can rebuild cleanly; anything else saves as the nearest one
 
 

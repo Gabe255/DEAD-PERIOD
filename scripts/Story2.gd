@@ -127,9 +127,9 @@ func radio_fixed() -> void:
 		"Ray: The bridge. That's a long way with the little ones- wait. Something else is coming through.",
 		"Mom: ...Dispatcher 4 on county channel two. Anybody at Ray's camp... if you can hear me...",
 		"Mom: Elijah. Baby, if you're there... I'm okay. I left something for you at work. Go to the-  (static)",
-		"Elijah: MOM?! MOM! ...She's alive. Ray, she's ALIVE!",
+		"Elijah: MAMA?! MAMA! ...She alive. Ray, she's ALIVE!",
 		"Ray: Dispatch is out east, past the end of Maple Street. Go. We'll keep the fire going.",
-		"Jordan: We're coming with you, bro. Obviously."], func():
+		"Jordan: We rolling with you, bro. That's not even a question."], func():
 			_card("MOM IS ALIVE", "Go to the 911 dispatch center")
 			Game.toast.emit("NEW GOAL: Get to the 911 dispatch center (east, past Maple St)"))
 
@@ -139,9 +139,9 @@ func mom_note_read() -> void:
 	if w.quest != 6:
 		return
 	w.quest = 7
-	_say(["Jordan: ...Bro. The hospital's on the other side of town. And my house is right on the way.",
-		"Jordan: Ava and Ben. My parents were both on shift. They'd be home alone. Since yesterday.",
-		"Elijah: Then we get them first. Your house, then the hospital.",
+	_say(["Jordan: ...Bro. The hospital on the other side of town. And my house right on the way.",
+		"Jordan: Ava and Ben. My parents was both on shift. They been home alone. Since yesterday.",
+		"Elijah: Then we get them first. Your house, then the hospital. Say less.",
 		"Anna: ...My mom's at the hospital too. If your mom found her..."], func():
 			Game.toast.emit("NEW GOAL: Find Ava and Ben at Jordan's house (Maple St, next door to yours)"))
 
@@ -151,15 +151,15 @@ func _found_kids() -> void:
 	for k in _kids:
 		k.visible = true
 	Sfx.play("door", _kids[0].global_position, -2.0)
-	_say(["Jordan: AVA! BEN! It's me! It's Jordan!",
+	_say(["Jordan: AVA! BEN! It's me! It's your brother!",
 		"Ava: ...Jordan? (the closet door creaks open)",
 		"Ben: JORDAN! We stayed in the closet like Mommy says for tornadoes!",
 		"Ava: Something was in the kitchen all night. I put my hand over Ben's mouth so he wouldn't cry.",
-		"Jordan: You did so good. You did SO good. I'm here now. I got you. Both of you.",
+		"Jordan: You did so good. You did SO good. I'm here now. Big bro got you. Both of y'all.",
 		"Ava: Is that Bella?! Hi Bella!",
 		"Elijah: Ray's camp is safe. Bella and Anna will walk you there - stay right with them.",
 		"Ben: Can Bella sleep in my tent?",
-		"Jordan: ...She can sleep wherever she wants, little man."], func():
+		"Jordan: ...She can sleep wherever she want, lil man."], func():
 			Game.stat("kids_found", 1)
 			_card("AVA & BEN", "Safe. Heading to Ray's camp.")
 			for k in _kids:
@@ -180,7 +180,7 @@ func _badge_found() -> void:
 	w.quest = 9
 	_say(["Anna: ...It's hers. DANA - RN - HOLLOWBROOK GENERAL. That's my mom's badge.",
 		"Anna: There's no blood on it. She was working the triage tent here. She'd have gone back in with the patients.",
-		"Elijah: Then she's in there. Her and my mom both. We're getting them out.",
+		"Elijah: Then she in there. Her and my mama both. We getting them out.",
 		"Anna: ...Okay. Okay. Let's go."], func():
 			Game.journal_note("Anna's mom's badge was in the ambulance at the Hospital Road roadblock. She went back into Hollowbrook General.")
 			Game.toast.emit("NEW GOAL: Get inside Hollowbrook General - find Mom and Anna's mom"))
@@ -196,17 +196,17 @@ func _reunion() -> void:
 	Sfx.play("door", _ward_boards.global_position, 0.0)
 	for f in _family:
 		f.visible = true
-	_say(["Elijah: MOM! Mom, it's me! It's Elijah! Open up!",
+	_say(["Elijah: MAMA! It's me! It's Elijah! Open the door!",
 		"Mom: ...Elijah? ELIJAH!",
 		"Mom: Oh my God. Oh my God, look at you. You're bleeding - are you hurt? Are you bit?",
-		"Elijah: I'm okay. I'm okay. I found your note. I came as fast as I could.",
+		"Elijah: I'm okay. I'm okay. I found your note. I came as fast as I could, Mama.",
 		"Mom: You came all the way across town. Of course you did. Stubborn. Just like me.",
 		"Anna: ...Mom?",
 		"Dana: ANNA. Baby. Come here. Come here. I've got you.",
 		"Dana: Your mom saved my life, Elijah. She talked the whole ward through barricading this door. Three days.",
 		"Mom: Dispatcher habits. Stay calm, give clear instructions, don't hang up. ...Bella?! Is that BELLA?",
 		"Bella: *crying, spinning, licking everybody*",
-		"Elijah: There's a convoy at the Route 9 bridge. Ray's camp first. Then we all go. Together.",
+		"Elijah: It's a convoy at the Route 9 bridge. Ray's camp first. Then we all go. Together.",
 		"Mom: Together. I'm not letting you out of my sight again. Ever."], func():
 			Game.stat("mom_found", 1)
 			_card("MOM", "Found. Safe. Together.")
@@ -240,7 +240,7 @@ func _fix_truck() -> void:
 	_say(["Mina: Battery in... splice this... and THIS...",
 		"Mina: (the engine coughs, catches, roars) ...SHE LIVES. Don't ask where I learned that.",
 		"Ray: Everybody in the back! Kids up front with Bella. Go, go, go!",
-		"Jordan: Route 9 bridge, here we come."], _ride)
+		"Jordan: Route 9 bridge. We outside."], _ride)
 
 
 ## The truck ride: fade out, everyone at the bridge, the horde follows the noise.
@@ -280,7 +280,7 @@ func _ride() -> void:
 	tw.tween_callback(func():
 		_say(["SOLDIER: Survivors on the bridge! Get behind the line! Gate needs a minute to open!",
 			"Ray: They followed the engine. Here they come - the whole town.",
-			"Elijah: Then we hold the bridge. Nobody gets past us. NOBODY."], func():
+			"Elijah: Then we hold the bridge. Ain't NOBODY getting past us. Nobody."], func():
 				Game.toast.emit("HOLD THE BRIDGE until the gate opens!")))
 
 

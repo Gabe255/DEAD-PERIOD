@@ -1331,10 +1331,10 @@ func _found_bella() -> void:
 	Sfx.play("bark", bella.global_position, 2.0)
 	var hud := get_tree().get_first_node_in_group("hud")
 	var lines := ["Bella: *happy barking, tail going a hundred miles an hour*",
-		"Elijah: BELLA! Good girl. Good girl. I got you. I got you.",
-		"Elijah: ...Mom left a note on the table.",
+		"Elijah: BELLA! That's my girl. That's my girl. I got you. I got you.",
+		"Elijah: ...Mama left a note on the table.",
 		"Mom: Elijah - they need everybody at dispatch tonight. If anything happens, take Bella and go to Ray's camp in the woods. I radioed him. I'll find you there. Love you. - Mom",
-		"Jordan: ...Your mom's smart, bro. Ray's it is.",
+		"Jordan: ...Your mama smart, bro. She always been. Ray's it is.",
 		"Mina: The woods are north-west of here. Let's move before it gets dark.",
 		"Anna: ...Bella, stay close to us. Okay?"]
 	if hud:

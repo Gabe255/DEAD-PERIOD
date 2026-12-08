@@ -186,7 +186,7 @@ static func camp(info: Dictionary, near_bella := false, player_hp := 100.0, nigh
 	info["talk_i"] = i + 1
 	var out := ["%s: %s" % [nm, fill.call(pool[i % pool.size()])]]
 	if i % 4 == 3:   # now and then Elijah answers
-		out.append(["Elijah: I hear you.", "Elijah: Got it.", "Elijah: Ha. Fair.", "Elijah: We got this."][i / 4 % 4])
+		out.append(["Elijah: I hear you. For real.", "Elijah: Say less.", "Elijah: Ha. That's fair.", "Elijah: We good. We got this."][i / 4 % 4])
 	return out
 
 

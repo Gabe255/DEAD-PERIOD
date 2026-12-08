@@ -77,6 +77,9 @@ const THROWABLES := ["bottle", "rock", "firecracker", "smoke"]
 var npcs := {}   # generated survivors (NPCGen): id -> their info, so camp can rebuild them
 var raid := {}   # the house you're in right now: was it clean? (ghost rating)
 var throw_pick := ""   # chosen in the backpack; empty = whatever you've got
+var mods := {}             # workbench gun mods: mag / grip / loader / hollow
+var favors := {}           # side quests: id -> "active" / "done"
+var camp_built := {}       # camp projects built
 var resume = null         # a ConfigFile while CONTINUE loads (SaveGame.apply clears it)
 var journal: Array = []   # Elijah's notebook: "Day 2 - ..." lines, newest last
 var _day_mark := {}       # stats at the start of the day, for the journal's end-of-day line
@@ -423,6 +426,7 @@ func push_style(v: float) -> void:
 func new_game() -> void:
 	building = false
 	supp = {}
+	mods = {}; favors = {}; camp_built = {}
 	xp = 0; lvl = 0; sp = 0; skills = {}
 	max_hp = 100.0
 	journal = ["Day 1 - Last day of school. Then everything happened. Writing this down so I remember."]

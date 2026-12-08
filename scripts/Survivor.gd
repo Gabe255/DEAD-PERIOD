@@ -52,7 +52,7 @@ const PEOPLE := {
 		"lines": ["Lou: Well I'll be. Kids with guns. What a world.",
 			"Lou: Name's Lou. Forty years in this park and I never seen the neighbors this rowdy.",
 			"Lou: Take these - firecrackers. Fourth of July leftovers. Those things LOVE the noise.",
-			"Jordan: Grandpa, go to Ray's camp. In the woods. Please don't stop for snacks."],
+			"Jordan: Unc, go to Ray's camp. In the woods. Please don't stop for snacks."],
 		"camp": "Lou: I make 'em myself now. Firecrackers. Don't ask what's in 'em. Works, don't it?"},
 	# family - they come into the story (Story2), not off the street
 	"ava": {"name": "Ava", "sprite": "ava", "r": 6.0, "give": {}, "help": ["..."], "lines": [],

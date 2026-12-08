@@ -6,8 +6,8 @@ class_name CampWalls
 
 const OWNERS := ["Jordan", "Anna", "Mina"]
 const PHOTO_LINES := {
-	"Jordan": ["Jordan: ...That's us at the lake. Ben fell in. Ava pushed him. Mom laughed so hard she cried.",
-		"Jordan: Thanks, bro. For real. Don't tell nobody I got quiet."],
+	"Jordan": ["Jordan: ...That's us at the lake. Ben fell in. Ava pushed him. Mama laughed so hard she cried.",
+		"Jordan: Thanks, bro. For real. Don't tell nobody I got in my feelings."],
 	"Anna": ["Anna: That's my mom in her scrubs. First day at the hospital. She was so nervous.",
 		"Anna: ...She's still out there. Nurses don't stop. I know she's helping somebody."],
 	"Mina": ["Mina: Oh my god. My dad and me under the old truck. I'm like nine. Covered in grease.",
@@ -18,7 +18,7 @@ const THEORY := [
 	[0, ["Ray: Pin up anything you find out there. Notes, radio chatter, whatever.",
 		"Ray: Somebody knows how this started. People write things down when they're scared."]],
 	[3, ["Anna: The notes all say the same thing. Everybody got sick after the power flickered that night.",
-		"Jordan: So it's the power company. I knew it. I KNEW my electric bill was evil."]],
+		"Jordan: So it's the power company. I KNEW it. My granny been said that light bill was evil."]],
 	[6, ["Mina: Look at the dates. It didn't start in town. It came up the highway. Something drove it here.",
 		"Ray: The evac convoy went the other way. Toward wherever it started. ...Why would they do that?"]],
 	[9, ["Anna: There's a gap. Six hours where nobody wrote anything, nobody called. Like everybody just... stopped.",
@@ -26,7 +26,7 @@ const THEORY := [
 		"Elijah: Mom said dispatch went quiet too. Right before. She'd know."]],
 	[12, ["Ray: That's every note in the neighborhood. Whatever it is, the answer isn't here.",
 		"Mina: Then we fix up a car and go where the convoy went.",
-		"Jordan: Road trip. Into the scariest place on earth. Love that for us."]],
+		"Jordan: Road trip. Into the scariest place on earth. Love that for us. Not."]],
 ]
 
 var _memory: Node3D

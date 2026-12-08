@@ -481,8 +481,9 @@ func _animate() -> void:
 
 
 func _player_safe() -> bool:
-	if horde:
-		return false
+	if horde:   # a raid: the fence holds them back until it's smashed (CampLife counts them battering it)
+		return CampLife.fence_hp > 0.0 and player != null and is_instance_valid(player) \
+			and Vector2(player.global_position.x, player.global_position.z).distance_to(CAMP) < SAFE_R
 	if Game.busy:
 		return true
 	if player == null or not is_instance_valid(player):

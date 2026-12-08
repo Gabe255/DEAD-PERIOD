@@ -449,7 +449,7 @@ func _fire() -> void:
 	var any_head := false
 	var any_hit := false
 	var hit_targets := {}
-	var spread: float = g["spread"] * (0.35 if aiming else 1.0) * (1.6 if speed01 > 0.5 else 1.0) * (0.7 if Game.has_skill("steady") else 1.0)
+	var spread: float = g["spread"] * (0.35 if aiming else 1.0) * (1.6 if speed01 > 0.5 else 1.0) * (0.7 if Game.has_skill("steady") else 1.0) * (0.75 if Game.mods.has("grip") else 1.0)
 	for i in int(g["pellets"]):
 		var d := forward()
 		d = d.rotated(cam.global_basis.x, randf_range(-spread, spread)).rotated(cam.global_basis.y, randf_range(-spread, spread))
@@ -471,7 +471,7 @@ func _fire() -> void:
 			var top: float = (t as Node3D).global_position.y + float(t.get("height") if t.get("height") != null else 1.8)
 			var is_head: bool = h.position.y > top - 0.42 and t.get("small") != true
 			var is_leg: bool = h.position.y < (t as Node3D).global_position.y + 0.75 and not is_head and t.get("crawling") == false
-			var dmg: float = g["dmg"] * (float(g.get("head", 2.0)) if is_head else 1.0) * (0.85 if sup else 1.0) * (1.25 if is_head and Game.has_skill("headhunter") else 1.0)
+			var dmg: float = g["dmg"] * (1.15 if Game.mods.has("hollow") else 1.0) * (float(g.get("head", 2.0)) if is_head else 1.0) * (0.85 if sup else 1.0) * (1.25 if is_head and Game.has_skill("headhunter") else 1.0)
 			if g.get("falloff", false):   # shotgun: brutal up close, weak far away
 				var dist: float = from.distance_to(h.position)
 				dmg *= clampf(1.0 - (dist - 5.0) / 13.0 * 0.65, 0.35, 1.0)
@@ -534,34 +534,40 @@ func _fire() -> void:
 const SHELL_TIME := 0.42
 
 
+## Magazine size, with the workbench's extended mags (+50%).
+func mag_cap(id: String) -> int:
+	var n := int(GUNS[id]["mag"])
+	return int(ceil(n * 1.5)) if Game.mods.has("mag") else n
+
+
 func _start_reload() -> void:
 	var g: Dictionary = GUNS[gun]
-	if reload_t > 0.0 or act != "" or mag[gun] >= int(g["mag"]) or Game.count(g["ammo"]) <= 0:
+	if reload_t > 0.0 or act != "" or mag[gun] >= mag_cap(gun) or Game.count(g["ammo"]) <= 0:
 		return
 	if gun == "shotgun":
 		reload_kind = "shell"     # one shell at a time; pull the trigger to stop early
 		reload_t = SHELL_TIME
 	else:
 		reload_kind = ""
-		reload_t = g["reload"] * (0.7 if Game.has_skill("fast_reload") else 1.0)
+		reload_t = g["reload"] * (0.7 if Game.has_skill("fast_reload") else 1.0) * (0.75 if Game.mods.has("loader") else 1.0)
 	Sfx.play("reload", global_position, -4.0)
 
 
 func _finish_reload() -> void:
 	var g: Dictionary = GUNS[gun]
 	if reload_kind == "shell":
-		if Game.count(g["ammo"]) > 0 and mag[gun] < int(g["mag"]):
+		if Game.count(g["ammo"]) > 0 and mag[gun] < mag_cap(gun):
 			Game.inventory[g["ammo"]] = Game.count(g["ammo"]) - 1
 			mag[gun] += 1
 			Sfx.play("reload", global_position, -12.0)
 		Game.stats_changed.emit()
-		if mag[gun] < int(g["mag"]) and Game.count(g["ammo"]) > 0 and not Input.is_action_pressed("fire"):
+		if mag[gun] < mag_cap(gun) and Game.count(g["ammo"]) > 0 and not Input.is_action_pressed("fire"):
 			reload_t = SHELL_TIME
 		else:
 			reload_kind = ""
 			_cd = 0.25
 		return
-	var need: int = int(g["mag"]) - mag[gun]
+	var need: int = mag_cap(gun) - mag[gun]
 	var got: int = mini(need, Game.count(g["ammo"]))
 	Game.inventory[g["ammo"]] = Game.count(g["ammo"]) - got
 	mag[gun] += got
@@ -641,7 +647,7 @@ func give_gun(id: String) -> void:
 	gun = id
 	reload_t = 0.0
 	if first:
-		mag[id] = int(GUNS[id]["mag"])
+		mag[id] = mag_cap(id)
 		Game.toast.emit("Picked up the %s! (Tab / triangle swaps guns)" % GUNS[id]["name"])
 	Game.add_item(GUNS[id]["ammo"], int(GUNS[id]["mag"]))
 	Sfx.play("reload", global_position, -4.0)

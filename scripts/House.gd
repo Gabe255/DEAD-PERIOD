@@ -885,9 +885,9 @@ func _cat_bolt(at: Vector3) -> void:
 	var b = get_tree().current_scene.get("banter")
 	if b:
 		var who: Array = Game.recruited.keys()
-		var lines := [["Elijah", "AH- it's a CAT. It's just a cat. My heart, bro."]]
+		var lines := [["Elijah", "AH- it's a CAT. Bruh. It's a cat. My heart was finna give out."]]
 		if "jordan" in who:
-			lines.append(["Jordan", "I did NOT scream. That was you. That was all you."])
+			lines.append(["Jordan", "I did NOT scream. That was you. On God that was you."])
 		if "anna" in who:
 			lines.append(["Anna", "...Poor thing. It's been alone in there for days."])
 		if "mina" in who:

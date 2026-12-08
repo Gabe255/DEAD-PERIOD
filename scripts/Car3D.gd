@@ -250,7 +250,7 @@ func _stop_alarm(died: bool) -> void:
 		Sfx.play("alarm_die", global_position + Vector3(0, 1, 0), 0.0)
 		var b = get_tree().current_scene.get("banter")
 		if b:
-			b.say("Elijah", "...Battery's dead. Finally.")
+			b.say("Elijah", "...Battery dead. Finally. Thank God.")
 
 
 func _cut_alarm() -> void:
@@ -319,8 +319,8 @@ func _hotwire() -> void:
 			if not _mom_heard:
 				_mom_heard = true
 				b.say(MOM_LINE[0], MOM_LINE[1])
-				b.say("Elijah", "...Wait. WAIT. That's my mom's voice. That's my MOM!")
-				b.say("Jordan", "She's alive, bro. You hear that? She's out there.")
+				b.say("Elijah", "...Wait. WAIT. That's my mama voice. That's my MOM!")
+				b.say("Jordan", "She alive, bro. You hear that? She out there. I told you.")
 			else:
 				var l: Array = RADIO[randi() % RADIO.size()]
 				b.say(l[0], l[1])

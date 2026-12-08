@@ -256,15 +256,15 @@ func _home() -> void:
 	_school_bus.visible = false
 	_door.enabled = false
 	# ---- the front yard and street out the door
-	var lawn := _box(r, Vector3(40, 0.1, 30), Vector3(0, -0.05, 18), Color("5a8a4a"), true)          # lawn
+	var lawn := _box(r, Vector3(40, 0.1, 29.4), Vector3(0, -0.07, 19.3), Color("5a8a4a"), true)          # lawn
 	var lm := StandardMaterial3D.new(); lm.albedo_color = Color("6a9a52"); Tex.apply(lm, "grass", 1.0)
 	lawn.material_override = lm
 	_box(r, Vector3(40, 0.12, 4.5), Vector3(0, -0.02, 16), Color("3e3e44"), false)                    # street
 	for i in 8:
 		_box(r, Vector3(1.6, 0.13, 0.15), Vector3(-17 + i * 5, -0.01, 16), Color("e8d040"), false)    # center line
 	_box(r, Vector3(40, 0.14, 1.6), Vector3(0, 0.0, 13), Color("a8a49a"), false)                      # sidewalk
-	_box(r, Vector3(1.4, 0.04, 8), Vector3(3.0, 0.0, 8.5), Color("9a988e"), false)                     # front path
-	_box(r, Vector3(3.2, 0.05, 5), Vector3(-3.5, 0.0, 9.5), Color("6a6a6e"), false)                    # driveway
+	_box(r, Vector3(1.4, 0.08, 7.0), Vector3(3.0, 0.0, 9.0), Color("9a988e"), false)                     # front path
+	_box(r, Vector3(3.2, 0.1, 5), Vector3(-3.5, 0.0, 9.5), Color("6a6a6e"), false)                    # driveway
 	_box(r, Vector3(2.4, 0.15, 1.2), Vector3(3.0, 0.07, 4.9), Color("8a8a84"), false)                  # porch step
 	for i in 16:   # white picket fence along the sidewalk, gap for the path and the driveway
 		var fx := -15.0 + i * 2.0
@@ -381,7 +381,7 @@ func _check(what: String, toast: String) -> void:
 	Game.toast.emit(toast)
 	Sfx.ui("pickup", -8.0)
 	if what == "feed":
-		_line("Elijah", "Eat up, Bella. I'll be back by four. Don't bark at the mailman.", 3.4)
+		_line("Elijah", "Eat up, Bella. I'll be back by four. Leave the mailman alone.", 3.4)
 	_goal_text()
 	if _done.has("pack") and _done.has("feed"):
 		_door.enabled = true
@@ -494,14 +494,14 @@ func _bus() -> void:
 
 
 const BUS_BEATS := [
-	[0.5, "sub", "Jordan", "Bro. You look like you slept in a dryer."],
-	[3.6, "sub", "Elijah", "Bella woke me up at five. She was barking at the window. At nothing."],
+	[0.5, "sub", "Jordan", "Bruh. You look like you slept in a dryer. Where your durag at?"],
+	[3.6, "sub", "Elijah", "Bella had me up at five. Barking at the window. At nothing."],
 	[7.6, "look", "", "-0.2"],
-	[7.8, "sub", "Jordan", "Nothing? Or SOMETHING? Dogs know stuff, bro. Dogs see ghosts."],
-	[11.6, "sub", "Elijah", "She barks at the vacuum, Jordan."],
+	[7.8, "sub", "Jordan", "Nothing? Or SOMETHING? Dogs know stuff, bro. My granny say dogs see spirits."],
+	[11.6, "sub", "Elijah", "She bark at the vacuum, Jordan."],
 	[14.0, "look", "", "-0.3"],
 	[14.2, "ambulance", "", ""],
-	[15.0, "sub", "Jordan", "That's like the fourth ambulance I seen this morning."],
+	[15.0, "sub", "Jordan", "That's like the fourth ambulance I seen this morning. That's crazy."],
 	[18.4, "sub", "Elijah", "My mom got called in early. She said half the town called 911 last night."],
 	[22.4, "look", "", "0.0"],
 	[22.4, "cough", "", ""],
@@ -511,12 +511,12 @@ const BUS_BEATS := [
 	[25.4, "look", "", "2.4"],
 	[25.6, "sub", "Jordan", "Ayo! Cover your mouth back there! ...Nasty."],
 	[28.6, "look", "", "-0.2"],
-	[28.8, "sub", "Jordan", "If I catch this flu I'm staying home for a WHOLE week."],
+	[28.8, "sub", "Jordan", "If I catch this flu I'm staying home a WHOLE week. Off rip."],
 	[31.8, "sub", "Elijah", "You'd stay home a whole week anyway."],
-	[34.2, "sub", "Jordan", "...Facts."],
-	[36.4, "sub", "Jordan", "Oh - Ava made you a card. It's a dog. Or a horse. She said it's Bella."],
-	[40.4, "sub", "Elijah", "Tell her it's going on the fridge."],
-	[43.0, "sub", "Jordan", "Ben drew one too. It's just a circle. He says it's you. Honestly? Accurate."],
+	[34.2, "sub", "Jordan", "...Facts. Can't even lie."],
+	[36.4, "sub", "Jordan", "Oh - Ava made you a card. It's a dog. Or a horse. She say it's Bella."],
+	[40.4, "sub", "Elijah", "Tell her it's going on the fridge. Front and center."],
+	[43.0, "sub", "Jordan", "Ben drew one too. It's just a circle. He say it's you. Honestly? Accurate."],
 	[47.4, "end", "", ""],
 ]
 
@@ -570,7 +570,7 @@ const STOP_BEATS := [
 	[0.3, "sub", "Elijah", "Bye, Bella! Be good!"],
 	[0.8, "bark", "", ""],
 	[1.6, "busin", "", ""],
-	[2.6, "sub", "Elijah", "Oh, there it is. Right on time for once."],
+	[2.6, "sub", "Elijah", "Oh, there it go. Right on time for once."],
 	[6.4, "busdoor", "", ""],
 	[6.9, "sub", "Driver", "Morning! Hop on, hop on. Half my route's out sick today."],
 	[9.6, "walk", "", ""],
@@ -896,7 +896,7 @@ func _to_hall() -> void:
 	player.cam.current = true
 	_caption.text = ""
 	_goal_text()
-	_line("Jordan", "Aight, I'm going to the bathroom. Don't tell nobody I'm scared of the nurse.", 3.8)
+	_line("Jordan", "Aight, I'm finna go to the bathroom. Don't tell nobody I'm scared of the nurse.", 3.8)
 	_line("", "", 0.2)
 	_fade_in()
 
@@ -1030,8 +1030,8 @@ const LUNCH_BEATS := [
 	[6.8, "look", "", "4.4"],
 	[7.0, "sub", "Anna", "...Half the tables are empty."],
 	[9.6, "look", "", "3.35"],
-	[9.8, "sub", "Jordan", "'Cause everybody's sick. More fries for us. Elijah, you eating those?"],
-	[13.4, "sub", "Elijah", "Touch my fries and you're getting sick too. Try me."],
+	[9.8, "sub", "Jordan", "'Cause everybody sick. More fries for us. Elijah, you eating those or nah?"],
+	[13.4, "sub", "Elijah", "Touch my fries and you gon' be sick too. Try me."],
 	[16.4, "look", "", "2.05"],
 	[15.2, "cough", "", ""],
 	[16.0, "cough", "", ""],
@@ -1040,7 +1040,7 @@ const LUNCH_BEATS := [
 	[18.9, "cough", "", ""],
 	[17.0, "caption", "", "(a kid at the next table starts coughing... and doesn't stop)"],
 	[20.0, "teacher", "", ""],
-	[20.4, "sub", "Elijah", "Yo... is he okay?"],
+	[20.4, "sub", "Elijah", "Yo... he good?"],
 	[23.0, "sub", "Mina", "The nurse's office has been full since first period. They keep sending kids home."],
 	[27.2, "look", "", "3.35"],
 	[27.4, "sub", "Anna", "...That's what my mom said. It's not the flu."],
@@ -1117,7 +1117,7 @@ func _process(delta: float) -> void:
 		_line("TV", "...and in some cases, aggression. Residents who feel sick should stay ho- [static]", 4.0)
 		_line("Elijah", "...Weird.", 1.8)
 		_line("TV", "...Hollowbrook General is now asking people NOT to come to the emergency room unless-", 4.2)
-		_line("Elijah", "Bella, you hear that? Stay inside today. For real.", 3.0)
+		_line("Elijah", "Bella, you hear that? Stay inside today. For real for real.", 3.0)
 	# sick kids coughing down the hall
 	if _stage == "hall":
 		_cough_t -= delta

@@ -90,7 +90,7 @@ func _process(delta: float) -> void:
 		if b and story:
 			b.say("Mom", "Elijah. Look. They came. They actually came.")
 			b.say("Ava", "Is that a TANK?! Ben, it's a tank!")
-			b.say("Elijah", "We made it. All of us. Bella, we MADE it!")
+			b.say("Elijah", "We made it. All of us. Bella, we MADE IT!")
 		elif b:
 			b.say("Ray", "Well I'll be. They actually came.")
 			b.say("Elijah", "We made it. Bella, we MADE it!")

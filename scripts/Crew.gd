@@ -391,7 +391,7 @@ func _physics_process(delta: float) -> void:
 ## Jordan dances (badly), Mina fiddles with something, Anna keeps watch, looking around.
 var _idle_t := 0.0
 const IDLE_SAY := {
-	"jordan": ["Jordan: Don't look at me. This is my thinking dance.", "Jordan: You see these moves? Ava taught me this one.", "Jordan: If I'm gonna die, I'm dying FRESH."],
+	"jordan": ["Jordan: Don't look at me. This my thinking dance. It's a whole process.", "Jordan: You see these moves? Ava taught me this one at the cookout.", "Jordan: If I'm finna die, I'm dying FRESH. Edges laid and everything."],
 	"mina": ["Mina: If I had a soldering iron I could fix like half this town.", "Mina: ...This radio's almost working. Almost."],
 	"anna": ["Anna: ...It's quiet. I don't like it when it's quiet.", "Anna: There's tracks in the mud over there. Lots of them."],
 }

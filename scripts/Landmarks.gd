@@ -356,7 +356,7 @@ static func _office(b: Bld, w: Node) -> void:
 		Game.toast.emit("Your voice booms through the whole school. Everything shuffles toward the gym.")
 		var bt = w.get("banter")
 		if bt:
-			bt.say("Elijah", "Attention students... the gym is now serving... you. Go on.")
+			bt.say("Elijah", "Attention students... the gym is now serving... you. Go 'head.")
 		for z in b.get_tree().get_nodes_in_group("enemies"):
 			if not z.dead and z.global_position.distance_to(gym) < 70.0 and z.has_method("lure"):
 				z.lure(gym)
@@ -470,11 +470,11 @@ static func _dispatch(w: Node) -> void:
 	note.enabled = true
 	note.on_take = func():
 		var hud = b.get_tree().get_first_node_in_group("hud")
-		var lines := ["Elijah: That's... that's Mom's writing.",
+		var lines := ["Elijah: That's... that's my mama's handwriting.",
 			"Mom: Elijah - if you're reading this, you came looking for me. Of course you did. You're as stubborn as me.",
 			"Mom: I'm okay. The center got overrun, so I went out with the last rescue crew to get people out of the hospital.",
 			"Mom: Keep your radio on. Stay with Ray. Give Bella a hug for me. I love you more than anything. I'll find you.",
-			"Elijah: The hospital. Okay. Okay, Mom. Hold on."]
+			"Elijah: The hospital. Okay. Okay, Mama. Hold on. I'm coming."]
 		if hud:
 			hud.dialogue(lines, func(): pass)
 		Game.journal_note("Found Mom's note at 911 dispatch. She's alive. She went to the hospital with a rescue crew.")
