@@ -52,6 +52,7 @@ func _ready() -> void:
 	var m := StandardMaterial3D.new(); m.albedo_color = lk[1]; m.roughness = 0.6
 	m.emission_enabled = true; m.emission = lk[1]; m.emission_energy_multiplier = 0.25   # a little pop so you spot it in a dark car
 	mi.material_override = m
+	mi.visibility_range_end = 30.0
 	add_child(mi)
 	if kind == "water":   # cap
 		var cap := MeshInstance3D.new(); var cb := CylinderMesh.new(); cb.top_radius = 0.03; cb.bottom_radius = 0.03; cb.height = 0.04

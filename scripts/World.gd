@@ -546,9 +546,9 @@ func _maple_street() -> void:
 			var hz: float = STREET.y + side * 12.0
 			h.global_position = Vector3(hx + randf_range(-1.5, 1.5), height_at(hx, hz), hz)
 			h.rotation.y = 0.0 if side < 0 else PI      # front door faces the street
+			h.stock()
 			if hx == HOUSE_X[0] and side > 0:
 				_make_home(h)
-			h.stock()
 	var sign := Label3D.new()
 	sign.text = "MAPLE ST"
 	sign.font_size = 64; sign.outline_size = 14

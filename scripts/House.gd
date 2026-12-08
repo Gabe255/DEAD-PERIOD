@@ -7,6 +7,7 @@ const SIDING := [Color("8aa0ae"), Color("b8ac90"), Color("8a9a7c"), Color("b4b0a
 var W := 8.0     # width (x)
 var D := 7.0     # depth (z), front door faces +z
 const WALL_H := 3.0
+const INSIDE_VIS := 26.0
 var world: Node
 var door: StaticBody3D
 var broken := false
@@ -109,6 +110,60 @@ func _ready() -> void:
 		l.light_energy = 0.7; l.omni_range = 9.0; inside.add_child(l)
 	else:
 		_interior(body)
+	if not store:
+		_trim(hx, hz)
+	_bake_deco()
+
+
+static var _trim_mat: StandardMaterial3D
+static func _trim_material() -> StandardMaterial3D:
+	if _trim_mat == null:
+		_trim_mat = StandardMaterial3D.new()
+		_trim_mat.vertex_color_use_as_albedo = true
+		_trim_mat.vertex_color_is_srgb = true
+		_trim_mat.roughness = 0.9
+	return _trim_mat
+
+
+## Outside detail: window frames and sills, a door frame, a chimney, a mailbox, a porch light, gutters.
+func _trim(hx: float, hz: float) -> void:
+	var white := Color("e8e4da") if randf() < 0.7 else Color("3a3a40")
+	var tr := Node3D.new()
+	add_child(tr)
+	var bits: Array = []
+	for wx in ([-3.6, 0.2] if home else [-2.6, 2.6]):
+		bits.append(_piece(tr, Vector3(1.5, 0.08, 0.14), Vector3(wx, 2.14, hz + 0.12), white))
+		bits.append(_piece(tr, Vector3(1.6, 0.08, 0.22), Vector3(wx, 1.06, hz + 0.14), white))   # sill
+		bits.append(_piece(tr, Vector3(0.06, 1.0, 0.04), Vector3(wx, 1.6, hz + 0.15), white))    # cross bar
+		if not home and randf() < 0.6:   # a flower box
+			bits.append(_piece(tr, Vector3(1.3, 0.2, 0.22), Vector3(wx, 0.92, hz + 0.25), Color("6a4a30")))
+	bits.append(_piece(tr, Vector3(1.6, 0.12, 0.16), Vector3(dx, 2.28, hz + 0.12), white))           # door frame
+	for sx in [-0.72, 0.72]:
+		bits.append(_piece(tr, Vector3(0.08, 2.2, 0.16), Vector3(dx + sx, 1.1, hz + 0.12), white))
+	var lamp := _piece(tr, Vector3(0.14, 0.22, 0.14), Vector3(dx + 0.95, 2.1, hz + 0.18), Color("ffe8a0") if powered else Color("6a6a60"))
+	bits.append(lamp)
+	bits.append(_piece(tr, Vector3(W + 0.6, 0.1, 0.12), Vector3(0, WALL_H + 0.02, hz + 0.52), Color("8a8a8a")))   # gutter
+	bits.append(_piece(tr, Vector3(0.1, WALL_H, 0.1), Vector3(hx + 0.2, WALL_H * 0.5, hz + 0.48), Color("8a8a8a")))  # downspout
+	if randf() < 0.7:   # chimney
+		var cx := randf_range(-hx + 1.2, hx - 1.2)
+		bits.append(_piece(tr, Vector3(0.7, 2.6, 0.7), Vector3(cx, WALL_H + 1.4, -hz * 0.35), Color("8a4a3a"), "rock"))
+	if not home:   # mailbox by the walk
+		bits.append(_piece(tr, Vector3(0.08, 2.0, 0.08), Vector3(dx + 2.2, 0.0, hz + 3.2), Color("4a4a4a")))
+		bits.append(_piece(tr, Vector3(0.24, 0.24, 0.45), Vector3(dx + 2.2, 1.1, hz + 3.2), [Color("2a2a30"), Color("3a5a8a"), Color("8a2a2a")][randi() % 3]))
+	MeshBake.bake(tr, _trim_material())   # all of it is one draw call
+	for c in tr.get_children():
+		c.visibility_range_end = 90.0
+	# inside: curtains, a ceiling light, pictures, a plant
+	if not home:
+		for wx in [-2.6, 2.6]:
+			for sx in [-0.72, 0.72]:
+				_f(Vector3(0.3, 1.3, 0.04), Vector3(wx + sx, 1.35, hz - 0.2), FABRIC[randi() % FABRIC.size()].lightened(0.2))
+		_f(Vector3(0.5, 0.1, 0.5), Vector3(0.0, WALL_H - 0.25, 0.8), Color("f0e8d0"))
+		for k in 2:
+			_f(Vector3(0.04, 0.5, 0.65), Vector3(hx - 0.15, 1.7, -0.2 + k * 1.0), [Color("6a4a30"), Color("2a2a2a"), Color("c8a060")][randi() % 3])
+			_f(Vector3(0.05, 0.4, 0.55), Vector3(hx - 0.16, 1.7, -0.2 + k * 1.0), [Color("6a8aa0"), Color("a07a5a"), Color("7a9a6a")][randi() % 3])
+		_f(Vector3(0.35, 0.4, 0.35), Vector3(-hx + 0.5, 0.2, hz - 0.5), Color("8a5a3a"))      # pot
+		_f(Vector3(0.5, 0.6, 0.5), Vector3(-hx + 0.5, 0.7, hz - 0.5), Color("5a7a3a") if randf() < 0.5 else Color("7a6a3a"))   # plant (maybe dead)
 
 
 func _gable_roof() -> void:
@@ -140,8 +195,45 @@ func _make_door(dw: float, hz: float) -> void:
 	add_child(dn)
 
 
+## Sit level on a concrete foundation: the floor goes just above the highest ground under the house,
+## and the foundation fills the gap down to the lowest, so hills never poke through the floor.
+var _settled := false
+func settle() -> void:
+	if _settled or world == null or not world.has_method("height_at"):
+		return
+	_settled = true
+	var hx := W * 0.5 + 0.25; var hz := D * 0.5 + 0.25
+	var lo := INF; var hi := -INF
+	for i in 6:
+		for j in 6:
+			var p := to_global(Vector3(lerpf(-hx, hx, i / 5.0), 0, lerpf(-hz, hz, j / 5.0)))
+			var y: float = world.height_at(p.x, p.z)
+			lo = minf(lo, y); hi = maxf(hi, y)
+	global_position.y = hi + 0.08
+	var drop := global_position.y - lo + 0.45
+	var fn := Node3D.new(); add_child(fn)
+	_piece(fn, Vector3(W + 0.3, drop, D + 0.3), Vector3(0, -drop * 0.5 + 0.02, 0), Color("8a8680"))
+	# steps up to the porch, as many as the slope needs
+	var pz := D * 0.5 + 0.9
+	var pg := to_global(Vector3(dx, 0, pz + 0.8))
+	var rise := global_position.y - float(world.height_at(pg.x, pg.z))
+	_piece(fn, Vector3(2.4, rise + 0.4, 1.6), Vector3(dx, 0.2 - (rise + 0.4) * 0.5, pz), Color("9a9a96"))
+	var steps := int(ceil((rise + 0.2) / 0.22)) - 1
+	if steps > 0:
+		var stairs := StaticBody3D.new(); stairs.collision_layer = 1; add_child(stairs)
+		for k in steps:
+			var top := 0.2 - (k + 1) * (rise + 0.2) / (steps + 1)
+			var hgt := top + rise + 0.3
+			var sz := Vector3(1.6, hgt, 0.36); var at := Vector3(dx, top - hgt * 0.5, pz + 0.98 + k * 0.36)
+			_piece(fn, sz, at, Color("9a9a96").darkened(0.04 * (k % 2)))
+			var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = sz
+			cs.shape = sh; cs.position = at; stairs.add_child(cs)
+	MeshBake.bake(fn, _trim_material())
+
+
 func stock() -> void:
 	# called after the house is placed in the world
+	settle()
 	var spots := [Vector3(-1.6, 0.2, -1.6), Vector3(1.2, 0.2, -1.8), Vector3(0.6, 0.2, 2.4), Vector3(-1.0, 0.2, 0.8)]
 	if store:
 		spots = [Vector3(-2.9, 0.2, 1.4), Vector3(-0.8, 0.2, -1.6), Vector3(1.6, 0.2, -1.6), Vector3(2.6, 0.2, -1.2)]
@@ -286,6 +378,8 @@ func _piece(parent: Node, size: Vector3, pos: Vector3, c: Color, tex := "") -> M
 			parent.add_child(cs)
 	else:
 		add_child(mi)
+	if parent and parent.has_meta("vis"):
+		mi.visibility_range_end = INSIDE_VIS
 	return mi
 
 
@@ -295,20 +389,95 @@ const FABRIC := [Color("6a4a6a"), Color("3a5a7a"), Color("7a3a3a"), Color("4a6a4
 
 
 func _f(size: Vector3, pos: Vector3, c: Color, solid: StaticBody3D = null, tex := "") -> MeshInstance3D:
-	return _piece(solid, size, pos + Vector3(0, 0.15, 0), c, tex) if solid else _piece(null, size, pos + Vector3(0, 0.15, 0), c, tex)
+	if solid:
+		var mi := _piece(solid, size, pos + Vector3(0, 0.15, 0), c, tex)
+		mi.visibility_range_end = INSIDE_VIS   # furniture only draws when you're close: no lag from 30 houses of stuff
+		return mi
+	if _deco == null:
+		_deco = Node3D.new(); add_child(_deco)
+	return _piece(_deco, size, pos + Vector3(0, 0.15, 0), c, tex)   # merged into one mesh once the room is built
+
+
+var _deco: Node3D
+func _bake_deco() -> void:
+	if _deco == null:
+		return
+	MeshBake.bake(_deco, _trim_material())
+	for c in _deco.get_children():
+		c.visibility_range_end = INSIDE_VIS
 
 
 ## A drawer / cabinet / fridge door that opens (Stash) with things inside to grab.
-func _stash(label: String, mover: Node3D, mode: String, amount: float, at: Vector3, spots: Array, n: int, snd := "drawer", kinds: Array = []) -> Stash:
+## `holder`: the things go in the drawer itself (spots local to it), so they slide out with it.
+func _stash(label: String, mover: Node3D, mode: String, amount: float, at: Vector3, spots: Array, n: int, snd := "drawer", kinds: Array = [], holder: Node3D = null) -> Stash:
 	var st := Stash.new()
 	st.label = label; st.mover = mover; st.mode = mode; st.amount = amount; st.sound = snd
 	st.position = at + Vector3(0, 0.15, 0)
 	add_child(st)
-	st.fill(self, spots.map(func(v): return v + Vector3(0, 0.15, 0)), n, kinds)
+	if holder:
+		st.fill(holder, spots, n, kinds)
+	else:
+		st.fill(self, spots.map(func(v): return v + Vector3(0, 0.15, 0)), n, kinds)
 	for g in st.grabs:
 		if g.kind == "note":
 			g.note_id = Notes.next_house_note()
+		if holder:
+			_lay_flat(g, 0.14)
 	return st
+
+
+## Tall things (bottles, cans) lie down so they fit in a shallow drawer.
+func _lay_flat(g: Grab, max_h: float) -> void:
+	var lk: Array = Grab.LOOK.get(g.kind, Grab.LOOK["scrap"])
+	if lk[0].y > max_h:
+		g.rotation = Vector3(PI * 0.5, 0, 0)
+		g.position += Vector3(0, lk[0].x, -lk[0].y * 0.5)
+
+
+## A cupboard / fridge body you can see into: panels on every side but the open front (+z of `facing`).
+## One collision box for the whole thing. size/pos like _f (floor-relative).
+func _hollow(body: StaticBody3D, size: Vector3, pos: Vector3, facing: float, outer: Color, inner: Color, shelves: Array = []) -> Node3D:
+	var n := Node3D.new()
+	n.set_meta("vis", true)
+	n.position = pos + Vector3(0, 0.15, 0)
+	n.rotation.y = facing
+	add_child(n)
+	var t := 0.03
+	var w := size.x; var h := size.y; var d := size.z
+	_piece(n, Vector3(w, h, t), Vector3(0, 0, -d * 0.5 + t * 0.5), outer)              # back
+	_piece(n, Vector3(t, h, d), Vector3(-w * 0.5 + t * 0.5, 0, 0), outer)               # sides
+	_piece(n, Vector3(t, h, d), Vector3(w * 0.5 - t * 0.5, 0, 0), outer)
+	_piece(n, Vector3(w, t, d), Vector3(0, h * 0.5 - t * 0.5, 0), outer)                # top
+	_piece(n, Vector3(w, 0.1, d), Vector3(0, -h * 0.5 + 0.05, 0), outer)                # bottom / toe kick
+	_piece(n, Vector3(w - t * 2.2, h - 0.14, 0.01), Vector3(0, 0.03, -d * 0.5 + t + 0.006), inner)   # inside lining
+	for sy in shelves:
+		_piece(n, Vector3(w - t * 2.2, 0.025, d - t * 2.0), Vector3(0, sy, 0.0), inner.lightened(0.1))
+	if body:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new(); sh.size = size
+		cs.shape = sh; cs.position = n.position; cs.rotation.y = facing
+		body.add_child(cs)
+	return n
+
+
+## An open-top drawer tray: front panel, sides, back, bottom. Built inside `dn`, front at z = 0, going back to -d.
+func _tray(dn: Node3D, w: float, h: float, d: float, c: Color, y0 := 0.0) -> void:
+	dn.set_meta("vis", true)
+	_piece(dn, Vector3(w, h, 0.03), Vector3(0, y0, -0.015), c)                          # front
+	_piece(dn, Vector3(w - 0.06, 0.02, d), Vector3(0, y0 - h * 0.5 + 0.03, -d * 0.5), c.darkened(0.25))
+	_piece(dn, Vector3(w - 0.06, h * 0.7, 0.02), Vector3(0, y0 - h * 0.15, -d + 0.01), c.darkened(0.15))
+	for sx in [-1, 1]:
+		_piece(dn, Vector3(0.02, h * 0.7, d), Vector3(sx * (w * 0.5 - 0.04), y0 - h * 0.15, -d * 0.5), c.darkened(0.15))
+	_piece(dn, Vector3(0.12, 0.03, 0.03), Vector3(0, y0, 0.015), Color("c8b070"))       # handle
+
+
+## Little things that were always in there (not loot, just so it doesn't look empty).
+func _clutter(parent: Node3D, at: Vector3, area: Vector2, n: int, palette: Array, max_h := 0.24) -> void:
+	for i in n:
+		var tall := randf() < 0.5
+		var sz := Vector3(randf_range(0.05, 0.1), randf_range(0.12, maxf(0.12, max_h)) if tall else randf_range(0.04, 0.08), randf_range(0.05, 0.1))
+		var mi := _piece(parent, sz, at + Vector3(randf_range(-area.x, area.x), sz.y * 0.5, randf_range(-area.y, area.y)), palette[randi() % palette.size()])
+		mi.rotation.y = randf() * TAU
 
 
 func _interior(body: StaticBody3D) -> void:
@@ -330,38 +499,53 @@ func _interior(body: StaticBody3D) -> void:
 	_f(Vector3(1.4, 0.9, 0.08), Vector3(-2.9, 0.45, -3.3), wood.darkened(0.2))          # headboard
 	# nightstand with a drawer
 	_f(Vector3(0.5, 0.55, 0.45), Vector3(-1.6, 0.27, -3.0), wood, body)
-	var nd := Node3D.new(); nd.position = Vector3(-1.6, 0.55, -2.76); add_child(nd)
-	_piece(nd, Vector3(0.44, 0.16, 0.42), Vector3(0, 0, -0.2), wood.lightened(0.1))
-	_stash("nightstand", nd, "slide", 0.32, Vector3(-1.6, 0.45, -2.5), [Vector3(-1.6, 0.5, -2.75)], 1, "drawer",
-		[["note", 1]] if randf() < 0.3 else [])
+	var nd := Node3D.new(); nd.position = Vector3(-1.6, 0.6, -2.76); add_child(nd)
+	_tray(nd, 0.44, 0.16, 0.4, wood.lightened(0.1))
+	_clutter(nd, Vector3(0, -0.04, -0.2), Vector2(0.12, 0.1), randi() % 2, [Color("e8e4d8"), Color("3a3a40"), Color("c8a060")], 0.12)
+	_stash("nightstand", nd, "slide", 0.34, Vector3(-1.6, 0.45, -2.5), [Vector3(0.05, -0.04, -0.18)], 1, "drawer",
+		[["note", 1]] if randf() < 0.3 else [], nd)
 	_f(Vector3(0.14, 0.24, 0.14), Vector3(-1.6, 0.67, -3.05), Color("ffe0a0"))          # lamp
 	# dresser with two drawers
-	_f(Vector3(1.1, 0.9, 0.5), Vector3(-3.4, 0.45, 0.0), wood, body)
+	_f(Vector3(0.5, 0.9, 1.1), Vector3(-3.45, 0.45, 0.0), wood, body)
 	for i in 2:
-		var dd := Node3D.new(); dd.position = Vector3(-3.13, 0.28 + i * 0.36, 0.0); dd.rotation.y = PI * 0.5; add_child(dd)
-		_piece(dd, Vector3(1.0, 0.28, 0.46), Vector3(0, 0.15, -0.23), wood.lightened(0.08))
-		_stash("dresser drawer", dd, "slide", 0.35, Vector3(-2.75, 0.4 + i * 0.36, 0.0), [Vector3(-3.4, 0.35 + i * 0.36, 0.1)], 1 if randf() < 0.75 else 0)
+		var dd := Node3D.new(); dd.position = Vector3(-3.2, 0.43 + i * 0.36, 0.0); dd.rotation.y = PI * 0.5; add_child(dd)
+		_tray(dd, 1.0, 0.28, 0.44, wood.lightened(0.08))
+		_clutter(dd, Vector3(0, -0.1, -0.22), Vector2(0.35, 0.12), randi() % 3, [Color("3a5a8a"), Color("8a3a3a"), Color("e8e4d8"), Color("4a4a4a")], 0.15)
+		_stash("dresser drawer", dd, "slide", 0.38, Vector3(-2.75, 0.4 + i * 0.36, 0.0), [Vector3(randf_range(-0.25, 0.25), -0.1, -0.2)],
+			1 if randf() < 0.75 else 0, "drawer", [], dd)
 	_f(Vector3(1.6, 0.02, 1.2), Vector3(-2.6, 0.01, -1.0), bed_c.darkened(0.3))         # rug
 	_poster_box(Vector3(-2.9, 1.9, -hz + 0.15), Vector2(0.7, 0.9), 0.0)
 	# ---- kitchen
 	var cab := Color("e0d8c8") if randf() < 0.5 else Color("7a8a6a")
-	_f(Vector3(3.2, 0.9, 0.6), Vector3(1.9, 0.45, -hz + 0.45), cab, body)               # counter
+	var ctr := _hollow(body, Vector3(3.2, 0.9, 0.6), Vector3(1.9, 0.45, -hz + 0.45), 0.0, cab, Color("5a5048"), [0.05])   # counter
+	for fp in [[0.3, 0.6], [1.4, 1.5], [2.3, 3.5]]:   # the bits of counter front with no door
+		_f(Vector3(fp[1] - fp[0], 0.8, 0.03), Vector3((fp[0] + fp[1]) * 0.5, 0.5, -hz + 0.735), cab)
+	_f(Vector3(3.2, 0.1, 0.03), Vector3(1.9, 0.05, -hz + 0.735), cab.darkened(0.3))   # toe kick
+	for i in 2:
+		_clutter(ctr, Vector3(-1.3 + i * 0.9 + 0.4, -0.33, 0.0), Vector2(0.25, 0.12), randi() % 3,
+			[Color("e8e4d8"), Color("3a7ac0"), Color("e0c040"), Color("c84a3a"), Color("8a8a90")])
 	_f(Vector3(3.2, 0.05, 0.62), Vector3(1.9, 0.92, -hz + 0.45), Color("3a3a40"))      # countertop
 	_f(Vector3(0.6, 0.05, 0.45), Vector3(1.4, 0.95, -hz + 0.45), Color("a0a8b0"))       # sink
 	_f(Vector3(0.6, 0.04, 0.5), Vector3(2.6, 0.95, -hz + 0.45), Color("1a1a1a"))        # stove
 	for i in 2:   # cabinet doors under the counter
 		var cd := Node3D.new(); cd.position = Vector3(0.6 + i * 0.9, 0.5, -hz + 0.76); add_child(cd)
 		_piece(cd, Vector3(0.8, 0.7, 0.04), Vector3(0.4, 0, 0), cab.darkened(0.08))
-		var cst := _stash("cabinet", cd, "swing", -1.5, Vector3(1.0 + i * 0.9, 0.5, -hz + 1.1), [Vector3(1.0 + i * 0.9, 0.2, -hz + 0.45)], 1 if randf() < 0.7 else 0)
+		var cst := _stash("cabinet", cd, "swing", -1.5, Vector3(1.0 + i * 0.9, 0.5, -hz + 1.1), [Vector3(1.0 + i * 0.9 + randf_range(-0.15, 0.15), 0.12, -hz + 0.5)], 1 if randf() < 0.7 else 0)
 		if i == 1 and randf() < 0.18:
 			_cat_in(cst, cd)
 	_f(Vector3(3.2, 0.7, 0.35), Vector3(1.9, 2.1, -hz + 0.3), cab)                      # wall cabinets
 	# fridge: door swings open, water and food inside
-	_f(Vector3(0.85, 1.85, 0.75), Vector3(hx - 0.6, 0.92, -1.4), Color("dcdcdc"), body)
+	var fr := _hollow(body, Vector3(0.75, 1.85, 0.85), Vector3(hx - 0.6, 0.92, -1.4), -PI * 0.5, Color("dcdcdc"), Color("f4f6f8"), [-0.35, 0.2])
+	_piece(fr, Vector3(0.69, 0.03, 0.7), Vector3(0, 0.62, 0.05), Color("c8ccd0"))     # freezer shelf
+	for k in randi() % 4 + 1:   # what's left in there: a jug, takeout, jars gone bad
+		var shelf: float = [-0.825, -0.337, 0.213][randi() % 3]
+		var it := _piece(fr, Vector3(0.1, 0.18, 0.1) if randf() < 0.4 else Vector3(0.14, 0.08, 0.12),
+			Vector3(randf_range(-0.25, 0.25), shelf + 0.1, randf_range(0.05, 0.3)), [Color("f0f0e8"), Color("c8a060"), Color("6a8a3a"), Color("c84a3a"), Color("e8d890")][randi() % 5])
+		it.position.y = shelf + it.mesh.size.y * 0.5
 	var fd := Node3D.new(); fd.position = Vector3(hx - 1.04, 0.15, -1.0); add_child(fd)
 	_piece(fd, Vector3(0.04, 1.8, 0.8), Vector3(0, 0.92, -0.4), Color("e8e8e8"))
 	_piece(fd, Vector3(0.05, 0.5, 0.05), Vector3(-0.04, 1.1, -0.7), Color("a0a0a8"))
-	_stash("fridge", fd, "swing", 1.6, Vector3(hx - 1.3, 1.0, -1.4), [Vector3(hx - 0.6, 1.25, -1.4), Vector3(hx - 0.6, 0.8, -1.5), Vector3(hx - 0.6, 0.35, -1.3)],
+	_stash("fridge", fd, "swing", 1.6, Vector3(hx - 1.3, 1.0, -1.4), [Vector3(hx - 0.55, 1.14, -1.3), Vector3(hx - 0.55, 0.59, -1.5), Vector3(hx - 0.5, 0.1, -1.4)],
 		randi() % 3, "fridge", [["water", 1]] if randf() < 0.6 else [])
 	_f(Vector3(0.02, 0.4, 0.3), Vector3(hx - 1.03, 1.3, -1.5), Color("fff8c0"))         # something on the fridge
 	# ---- living room
@@ -412,8 +596,16 @@ func _interior(body: StaticBody3D) -> void:
 			[[["rifle", 12], ["shells", 4], ["bandage", 2], ["ammo", 14]][randi() % 4], [["bandage", 1], ["water", 1], ["fruit", 2]][randi() % 3]])
 		hs.hidden = true
 		hs.goodies = true
-		for gg in hs.grabs:
-			gg.position.y -= 0.05
+		for gg in hs.grabs:   # under the floor until the board comes up, then they're sitting in the hole
+			_lay_flat(gg, 0.1)
+			gg.position.y -= 0.4
+		var hole := _piece(null, Vector3(0.86, 0.01, 0.22), Vector3(0.6, 0.152, -0.4), Color("140e0a"))
+		hole.visible = false
+		hs.on_open = func():
+			hole.visible = true
+			for gg in hs.grabs:
+				if is_instance_valid(gg):
+					gg.position.y += 0.4
 	var l := OmniLight3D.new(); l.position = Vector3(0, 2.6, 0); l.light_color = Color("ffe0b8")
 	l.light_energy = 0.55; l.omni_range = 7.5; add_child(l)
 
