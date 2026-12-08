@@ -110,23 +110,119 @@ func _build(r: Node3D, after: bool) -> void:
 	for cz in [-1.95, -0.05]:   # curtains on the side window
 		_box(r, Vector3(0.05, 1.5, 0.3), Vector3(-5.88, 1.75, cz), Color("3a4a8a"), false)
 	_box(r, Vector3(0.4, 0.12, 0.4), Vector3(3.6, 0.06, -2.6), Color("c83030"), false)          # Bella's bowl
+	_details(r, after)
 	if after:
 		_box(r, Vector3(1.66, 0.86, 0.01), Vector3(1.8, 1.35, -4.14), Color("1a2030"), false, 0.4)   # TV left on, no signal
 		_box(r, Vector3(0.3, 0.02, 0.22), Vector3(3.9, 0.79, 1.0), Color("fff8c0"), false)        # Mom's note
 		_label(r, "ELIJAH -\nread me", Vector3(3.9, 0.805, 1.0), 14, Color("202060"), 0.0).rotation.x = -PI * 0.5
 		_box(r, Vector3(0.5, 0.04, 0.4), Vector3(0.6, 0.02, 1.4), Color("e8e8e8"), false)         # spilled laundry
 		_box(r, Vector3(0.9, 0.12, 0.6), Vector3(2.6, 0.06, 2.4), Color("6a6a70"), false)         # blanket dragged out
+	if _deco != null:
+		MeshBake.bake(_deco, Tex.vc_mat())
+
+
+var _deco: Node3D
+
+
+## The little things people notice: trim, switches, a kitchen that's lived in, a bedroom that's a kid's.
+func _details(r: Node3D, after: bool) -> void:
+	var trim := Color("f0ece0")
+	# baseboards + crown moulding around the whole room and on both sides of the bedroom wall
+	for wl in [[Vector3(W - 0.3, 0.12, 0.03), Vector3(0, 0.06, -4.42)], [Vector3(W - 0.3, 0.12, 0.03), Vector3(0, 0.06, 4.42)],
+			[Vector3(0.03, 0.12, D - 0.3), Vector3(-5.92, 0.06, 0)], [Vector3(0.03, 0.12, D - 0.3), Vector3(5.92, 0.06, 0)]]:
+		_box(r, wl[0], wl[1], trim, false)
+		_box(r, wl[0] * Vector3(1, 0.7, 1), wl[1] + Vector3(0, 2.88, 0), trim, false)
+	for sx in [-1.58, -1.42]:
+		for zz in [-2.85, 2.85]:
+			_box(r, Vector3(0.02, 0.12, 3.3), Vector3(sx, 0.06, zz), trim, false)
+	for dz in [-1.22, 1.22]:   # bedroom door frame
+		_box(r, Vector3(0.22, 2.3, 0.08), Vector3(-1.5, 1.15, dz), trim, false)
+	_box(r, Vector3(0.22, 0.08, 2.5), Vector3(-1.5, 2.3, 0), trim, false)
+	for sp in [Vector3(-1.42, 1.2, 1.45), Vector3(-1.58, 1.2, -1.45), Vector3(5.9, 1.2, 3.5)]:   # light switches
+		_box(r, Vector3(0.02, 0.12, 0.08), sp, Color("f8f6f0"), false)
+	for op in [Vector3(-5.9, 0.3, -2.0), Vector3(0.6, 0.3, -4.4), Vector3(5.9, 0.3, 0.6), Vector3(-3.0, 0.3, -4.4)]:   # outlets
+		_box(r, Vector3(0.07 if absf(op.x) < 5 else 0.02, 0.1, 0.02 if absf(op.x) < 5 else 0.07), op, Color("f8f6f0"), false)
+	# ---- living room: cushions, pillows, a throw, magazines, a speaker, a plant on the shelf
+	for cx in [1.3, 2.3]:
+		_box(r, Vector3(0.95, 0.12, 0.75), Vector3(cx, 0.5, -0.45), Color("7a5a7a"), false)
+		_box(r, Vector3(0.95, 0.42, 0.14), Vector3(cx, 0.78, -0.08), Color("6e4e6e"), false)
+	_box(r, Vector3(0.36, 0.32, 0.1), Vector3(1.0, 0.72, -0.2), Color("e8c860"), false)
+	_box(r, Vector3(0.34, 0.3, 0.1), Vector3(2.6, 0.72, -0.2), Color("3a7a8a"), false)
+	_box(r, Vector3(0.6, 0.04, 0.9), Vector3(2.5, 0.58, -0.5), Color("c8b8a0"), false)          # throw blanket
+	_box(r, Vector3(0.28, 0.02, 0.2), Vector3(2.0, 0.41, -1.75), Color("d84a4a"), false)        # magazines
+	_box(r, Vector3(0.26, 0.02, 0.2), Vector3(2.05, 0.43, -1.72), Color("4a8ad8"), false)
+	_box(r, Vector3(0.09, 0.1, 0.09), Vector3(2.2, 0.45, -1.9), Color("f0f0e8"), false)         # mug
+	_box(r, Vector3(1.0, 0.08, 0.12), Vector3(1.8, 0.56, -4.0), Color("202024"), false)         # sound bar
+	_box(r, Vector3(0.3, 0.06, 0.2), Vector3(1.0, 0.53, -4.0), Color("2a2a2e"), false)          # cable box
+	_box(r, Vector3(0.02, 0.02, 0.02), Vector3(1.1, 0.53, -3.9), Color("40ff60"), false)
+	_box(r, Vector3(0.18, 0.18, 0.18), Vector3(-0.6, 2.1, -4.15), Color("8a5a3a"), false)       # plant on top of the shelf
+	_box(r, Vector3(0.36, 0.24, 0.3), Vector3(-0.6, 2.3, -4.15), Color("4a8a3a"), false)
+	for i in 8:   # more books, the bottom shelf too
+		_box(r, Vector3(0.1, 0.28, 0.24), Vector3(-1.2 + i * 0.11, 0.2, -4.05),
+			[Color("6a3a7a"), Color("d0d0c0"), Color("3a7a5a"), Color("a05a30")][i % 4], false)
+	_box(r, Vector3(0.4, 0.5, 0.03), Vector3(0.0, 1.9, -4.42), Color("c0a060"), false)          # framed picture
+	_box(r, Vector3(0.34, 0.44, 0.02), Vector3(0.0, 1.9, -4.4), Color("7a9ab8"), false)
+	# ---- kitchen: burners, kettle, toaster, microwave, paper towels, cabinet handles, a fruit bowl
+	for bx in [5.25, 5.55]:
+		for bz in [-4.15, -3.85]:
+			_box(r, Vector3(0.2, 0.012, 0.2), Vector3(bx, 1.03, bz), Color("3a3a3a"), false)
+	_box(r, Vector3(0.18, 0.18, 0.16), Vector3(5.55, 1.13, -3.85), Color("c0c4c8"), false)      # kettle
+	_box(r, Vector3(0.26, 0.18, 0.16), Vector3(3.2, 1.1, -4.2), Color("b8b8c0"), false)         # toaster
+	_box(r, Vector3(0.5, 0.3, 0.36), Vector3(4.7, 1.16, -4.18), Color("2a2a2e"), false)         # microwave
+	_box(r, Vector3(0.3, 0.2, 0.01), Vector3(4.65, 1.16, -3.99), Color("101418"), false)
+	_box(r, Vector3(0.05, 0.03, 0.01), Vector3(4.88, 1.24, -3.99), Color("40ff80"), false)
+	_box(r, Vector3(0.1, 0.25, 0.1), Vector3(3.6, 1.13, -4.25), Color("f4f4f0"), false)         # paper towels
+	_box(r, Vector3(0.2, 0.25, 0.12), Vector3(5.75, 1.13, -4.25), Color("6a4a30"), false)       # knife block
+	_box(r, Vector3(0.32, 0.1, 0.24), Vector3(4.05, 1.06, -4.0), Color("c8c8cc"), false)        # dishes in the sink
+	for k in 6:   # cabinet handles
+		_box(r, Vector3(0.12, 0.02, 0.02), Vector3(3.2 + k * 0.48, 0.85, -3.59), Color("909498"), false)
+		_box(r, Vector3(0.02, 0.12, 0.02), Vector3(3.2 + k * 0.48, 1.95, -3.97), Color("909498"), false)
+	_box(r, Vector3(0.36, 0.08, 0.36), Vector3(4.3, 0.82, 1.0), Color("e8e0d0"), false)         # fruit bowl
+	for k in 4:
+		_box(r, Vector3(0.09, 0.09, 0.09), Vector3(4.22 + (k % 2) * 0.14, 0.89, 0.94 + (k / 2) * 0.12),
+			[Color("d83030"), Color("f0c030"), Color("e88020"), Color("60a030")][k], false)
+	for pz in [0.75, 1.65]:
+		_box(r, Vector3(0.4, 0.01, 0.3), Vector3(4.2, 0.785, pz), Color("6a8aa8"), false)        # placemats
+	_box(r, Vector3(0.35, 0.55, 0.35), Vector3(3.0, 0.27, -2.9), Color("8a8a90"), false)        # trash can
+	_box(r, Vector3(0.6, 0.06, 0.4), Vector3(5.9, 1.95, -2.4), Color("f0f0e8"), false)          # kitchen calendar
+	_box(r, Vector3(0.02, 0.5, 0.4), Vector3(5.92, 1.6, -2.4), Color("f4f0e4"), false)
+	# fridge magnets + Ava's drawing
+	for k in 4:
+		_box(r, Vector3(0.02, 0.06, 0.06), Vector3(4.93, 1.65 + (k % 2) * 0.2, -1.95 + k * 0.22),
+			[Color("d83030"), Color("3080d8"), Color("40b040"), Color("f0c030")][k], false)
+	_box(r, Vector3(0.015, 0.34, 0.26), Vector3(4.935, 1.0, -1.35), Color("fafaf4"), false)
+	_box(r, Vector3(0.016, 0.1, 0.14), Vector3(4.93, 0.98, -1.35), Color("a06a3a"), false)     # a brown "dog"
+	# ---- Elijah's room: second pillow, folded hoodie, alarm clock, books and a cup on the desk, cables
+	_box(r, Vector3(0.5, 0.12, 0.35), Vector3(-4.55, 0.78, -3.95), Color("d8d8e8"), false)
+	_box(r, Vector3(1.5, 0.05, 0.5), Vector3(-4.8, 0.62, -2.4), Color("2a3a6a"), false)          # blanket fold
+	_box(r, Vector3(0.14, 0.08, 0.06), Vector3(-3.7, 0.59, -4.0), Color("1a1a1a"), false)        # alarm clock
+	_box(r, Vector3(0.1, 0.04, 0.01), Vector3(-3.7, 0.6, -3.97), Color("ff4030"), false)
+	_box(r, Vector3(0.3, 0.06, 0.22), Vector3(-2.0, 0.83, -3.9), Color("e8e0c0"), false)         # homework
+	_box(r, Vector3(0.24, 0.1, 0.18), Vector3(-2.95, 0.85, -3.8), Color("3a6a3a"), false)         # textbook
+	_box(r, Vector3(0.08, 0.11, 0.08), Vector3(-1.95, 0.86, -4.15), Color("e86a20"), false)       # sports drink
+	_box(r, Vector3(0.6, 0.02, 0.02), Vector3(-2.6, 0.75, -4.35), Color("101010"), false)         # cables
+	_box(r, Vector3(0.4, 0.3, 0.1), Vector3(-5.2, 1.15, 1.5), Color("1a1a1a"), false)            # speaker on the dresser
+	_box(r, Vector3(0.12, 0.2, 0.12), Vector3(-5.8, 1.1, 1.3), Color("d0b070"), false)           # photo frame
+	_box(r, Vector3(0.5, 0.06, 0.5), Vector3(-2.5, 0.53, -3.3), Color("3a5a8a"), false)          # hoodie on the chair
+	if not after:
+		_box(r, Vector3(0.6, 0.02, 0.02), Vector3(-4.9, 0.6, -2.9), Color("101010"), false)      # phone charger by the bed
 
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, solid := true, glow := 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new(); b.size = size
-	mi.mesh = b
-	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
-	if glow > 0.0:
-		m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
-	mi.material_override = m
+	mi.mesh = Tex.box(size)
 	mi.position = pos
+	if glow > 0.0:
+		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
+		m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
+		mi.material_override = m
+	else:
+		mi.material_override = Tex.mat(c, "", 1.0, 0.9)
+	if not solid and glow <= 0.0:   # merged into one mesh at the end
+		if _deco == null:
+			_deco = Node3D.new(); parent.add_child(_deco)
+		_deco.add_child(mi)
+		return mi
 	parent.add_child(mi)
 	if solid:
 		var body := StaticBody3D.new()

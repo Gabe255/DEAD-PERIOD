@@ -920,6 +920,8 @@ func _environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.9
+	env.ambient_light_sky_contribution = 0.6     # less blue sky light leaking into rooms
+	env.ambient_light_color = Color("e0d6c4")
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.9
 	env.fog_enabled = true

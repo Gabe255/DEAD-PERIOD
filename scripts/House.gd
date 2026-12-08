@@ -112,6 +112,112 @@ func _ready() -> void:
 	_bake_deco()
 
 
+## The little things: trim, switches, cushions, the stuff on the counters, the clutter of a life.
+## All merged into the house's one decoration mesh, so none of it costs a draw call.
+func _details(hx: float, hz: float, wood: Color, fab: Color) -> void:
+	var trim := Color("e8e2d4") if randf() < 0.6 else wood.darkened(0.25)
+	# baseboards and crown moulding on the painted walls
+	for wl in [[Vector3(0.03, 0.12, D - 0.5), Vector3(-hx + 0.14, 0.06, 0)], [Vector3(0.03, 0.12, D - 0.5), Vector3(hx - 0.14, 0.06, 0)],
+			[Vector3(W - 0.5, 0.12, 0.03), Vector3(0, 0.06, -hz + 0.14)]]:
+		_f(wl[0], wl[1], trim)
+		_f(wl[0] * Vector3(1, 0.6, 1), wl[1] + Vector3(0, WALL_H - 0.38, 0), trim)
+	# light switches and outlets
+	for sp in [Vector3(-hx + 0.14, 1.2, hz - 1.0), Vector3(-0.53, 1.2, -hz + 2.7), Vector3(hx - 0.14, 1.2, -0.4)]:
+		var sz := Vector3(0.02, 0.12, 0.08) if absf(sp.x) > 1.0 else Vector3(0.02, 0.12, 0.08)
+		_f(sz, sp, Color("f4f0e8"))
+	for op in [Vector3(-hx + 0.14, 0.3, 0.4), Vector3(hx - 0.14, 0.3, 2.4), Vector3(-hx + 0.14, 0.3, -2.0)]:
+		_f(Vector3(0.02, 0.1, 0.07), op, Color("f4f0e8"))
+	# ---- living room: cushions, a throw, pillows, a lamp, a rug with a border, the TV setup
+	var cx := -hx + 0.6
+	for cz in [1.25, 2.35]:
+		_f(Vector3(0.66, 0.12, 1.0), Vector3(cx + 0.05, 0.51, cz), fab.lightened(0.06))
+		_f(Vector3(0.18, 0.42, 0.98), Vector3(cx - 0.2, 0.75, cz), fab.lightened(0.02))
+	var pil: Color = [Color("e8d8b0"), Color("c84a3a"), Color("f0f0e8"), Color("3a6a8a")][randi() % 4]
+	_f(Vector3(0.14, 0.34, 0.34), Vector3(cx - 0.05, 0.72, 0.98), pil)
+	_f(Vector3(0.14, 0.3, 0.3), Vector3(cx - 0.05, 0.7, 2.62), pil.darkened(0.15))
+	if randf() < 0.7:   # a knitted throw over the arm
+		_f(Vector3(0.6, 0.04, 0.5), Vector3(cx, 0.68, 2.85), Color("c8b088").lerp(Color("8a5a6a"), randf()))
+		_f(Vector3(0.6, 0.35, 0.04), Vector3(cx, 0.5, 3.1), Color("c8b088").lerp(Color("8a5a6a"), randf()))
+	_f(Vector3(0.04, 1.4, 0.04), Vector3(cx + 0.1, 0.7, 3.25), Color("2a2a2a"))          # floor lamp
+	_f(Vector3(0.32, 0.28, 0.32), Vector3(cx + 0.1, 1.5, 3.25), Color("f0e4c8"))
+	_f(Vector3(2.4, 0.015, 2.8), Vector3(-2.3, 0.008, 1.8), fab.darkened(0.35))           # rug + border
+	_f(Vector3(2.1, 0.018, 2.5), Vector3(-2.3, 0.01, 1.8), Color("c8b898").lerp(fab, 0.3))
+	# coffee table clutter
+	_f(Vector3(0.22, 0.01, 0.3), Vector3(-2.45, 0.365, 1.5), Color("d8504a"))            # magazine
+	_f(Vector3(0.2, 0.01, 0.28), Vector3(-2.35, 0.375, 1.55), Color("3a8ac8"))
+	_f(Vector3(0.08, 0.1, 0.08), Vector3(-2.3, 0.41, 2.1), Color("f0ece0"))              # mug
+	_f(Vector3(0.05, 0.02, 0.16), Vector3(-2.5, 0.37, 2.05), Color("1a1a1a"))            # remote
+	# TV: bezel, a dark screen with a sheen, a console and a controller
+	_f(Vector3(0.01, 0.6, 1.1), Vector3(-0.35, 0.86, 1.8), Color("1c2430"))
+	_f(Vector3(0.01, 0.2, 0.5), Vector3(-0.352, 1.0, 1.55), Color("2c3644"))
+	_f(Vector3(0.25, 0.06, 0.32), Vector3(-0.3, 0.53, 1.25), Color("e8e8ec"))            # console
+	_f(Vector3(0.1, 0.03, 0.14), Vector3(-0.3, 0.52, 2.3), Color("2a2a30"))              # controller
+	_f(Vector3(0.12, 0.12, 0.6), Vector3(-0.3, 0.56, 2.1), Color("1a1a1a"))              # speaker bar
+	# wall clock and a calendar
+	_f(Vector3(0.03, 0.34, 0.34), Vector3(-hx + 0.15, 2.05, 1.8), Color("2a2a2a"))
+	_f(Vector3(0.035, 0.28, 0.28), Vector3(-hx + 0.15, 2.05, 1.8), Color("f4f0e4"))
+	_f(Vector3(0.04, 0.1, 0.015), Vector3(-hx + 0.17, 2.08, 1.8), Color("1a1a1a"))
+	_f(Vector3(0.04, 0.015, 0.09), Vector3(-hx + 0.17, 2.05, 1.84), Color("1a1a1a"))
+	_f(Vector3(0.02, 0.42, 0.3), Vector3(hx - 0.14, 1.55, -0.1), Color("f4f0e8"))       # calendar
+	_f(Vector3(0.022, 0.14, 0.3), Vector3(hx - 0.14, 1.7, -0.1), Color("c84a3a"))
+	# a full bookshelf: rows of spines, different heights and colours
+	for shelf_y in [0.2, 0.75, 1.3]:
+		var z := 1.38
+		while z < 1.8:
+			var bw := randf_range(0.03, 0.06)
+			var bh := randf_range(0.2, 0.3)
+			if randf() < 0.85:
+				_f(Vector3(0.2, bh, bw), Vector3(hx - 0.36, shelf_y + bh * 0.5, z + bw * 0.5),
+					[Color("8a2a2a"), Color("2a4a7a"), Color("c8a040"), Color("2a6a4a"), Color("e8e0d0"), Color("4a2a5a"), Color("1a1a1a")][randi() % 7])
+			z += bw + 0.005
+	# ---- kitchen: stuff on the counter
+	var top := 0.945
+	var kz := -hz + 0.42
+	for bx in [2.45, 2.75]:     # burners
+		for bz in [-0.1, 0.12]:
+			_f(Vector3(0.16, 0.012, 0.16), Vector3(bx, top + 0.03, kz + bz), Color("3a3a3a"))
+	_f(Vector3(0.18, 0.2, 0.18), Vector3(2.45, top + 0.13, kz - 0.1), Color("b8bcc4"))   # kettle
+	_f(Vector3(0.05, 0.04, 0.12), Vector3(2.45, top + 0.2, kz + 0.03), Color("2a2a2a"))
+	_f(Vector3(0.28, 0.18, 0.16), Vector3(0.65, top + 0.1, kz - 0.05), [Color("c8ccd0"), Color("c83a3a"), Color("2a2a30")][randi() % 3])   # toaster
+	_f(Vector3(0.48, 0.28, 0.34), Vector3(3.15, top + 0.15, kz - 0.02), Color("2a2a30"))  # microwave
+	_f(Vector3(0.02, 0.18, 0.24), Vector3(3.05, top + 0.15, kz + 0.16), Color("101418"))
+	_f(Vector3(0.12, 0.2, 0.1), Vector3(0.95, top + 0.11, kz - 0.12), Color("6a4a30"))   # knife block
+	_f(Vector3(0.1, 0.24, 0.1), Vector3(1.85, top + 0.13, kz - 0.15), Color("f4f4f0"))   # paper towels
+	_f(Vector3(0.3, 0.08, 0.22), Vector3(1.0, top + 0.05, kz + 0.02), Color("c8ccd0"))   # dish rack
+	for i in 3:
+		_f(Vector3(0.02, 0.2, 0.2), Vector3(0.92 + i * 0.07, top + 0.13, kz + 0.02), Color("f0f0e8"))
+	for hxp in [0.6, 1.4, 2.2, 3.0]:   # handles on the wall cabinets
+		_f(Vector3(0.12, 0.02, 0.025), Vector3(hxp, 1.82, -hz + 0.49), Color("b8bcc4"))
+	_f(Vector3(0.3, 0.5, 0.3), Vector3(-0.2, 0.25, -hz + 0.5), Color("5a5a60"))           # trash can
+	_f(Vector3(0.32, 0.03, 0.32), Vector3(-0.2, 0.51, -hz + 0.5), Color("3a3a40"))
+	# fruit bowl and placemats on the dining table
+	_f(Vector3(0.3, 0.07, 0.3), Vector3(2.1, 0.81, 0.6), Color("e8e0d0"))
+	for i in 3:
+		_f(Vector3(0.07, 0.07, 0.07), Vector3(2.04 + i * 0.06, 0.86, 0.58 + (i % 2) * 0.05), [Color("c83a2a"), Color("e0c040"), Color("e88a30")][i])
+	for pz in [0.35, 0.85]:
+		_f(Vector3(0.32, 0.005, 0.24), Vector3(1.85, 0.78, pz), fab.lightened(0.3))
+	# ---- bedroom: a second pillow, a folded blanket, clothes on the floor, shoes, a backpack, an alarm clock
+	_f(Vector3(0.5, 0.12, 0.35), Vector3(-3.15, 0.66, -3.0), Color("dcdce8"))
+	_f(Vector3(1.3, 0.1, 0.4), Vector3(-2.9, 0.58, -1.45), fab.lightened(0.15))
+	for i in randi() % 3 + 1:
+		_f(Vector3(randf_range(0.3, 0.5), 0.05, randf_range(0.25, 0.4)), Vector3(randf_range(-2.2, -1.2), 0.03, randf_range(-1.8, -0.6)),
+			[Color("3a5a8a"), Color("2a2a2e"), Color("c8c0b0"), Color("8a3a3a")][randi() % 4])
+	_f(Vector3(0.28, 0.08, 0.12), Vector3(-2.2, 0.04, -1.15), Color("e8e8e8"))           # shoes
+	_f(Vector3(0.28, 0.08, 0.12), Vector3(-2.2, 0.04, -1.0), Color("e8e8e8"))
+	if randf() < 0.6:
+		_f(Vector3(0.3, 0.42, 0.18), Vector3(-1.4, 0.21, -1.4), [Color("2a5a3a"), Color("8a2a3a"), Color("2a3a6a")][randi() % 3])   # backpack
+	_f(Vector3(0.12, 0.07, 0.06), Vector3(-1.48, 0.6, -3.08), Color("1a1a1a"))           # alarm clock
+	_f(Vector3(0.09, 0.04, 0.005), Vector3(-1.48, 0.61, -3.048), Color("ff4030"))
+	# by the front door: coat hooks with a jacket, an umbrella, shoes on a mat
+	var door_x := dx
+	_f(Vector3(0.6, 0.04, 0.03), Vector3(door_x + 1.2, 1.7, hz - 0.16), wood.darkened(0.2))
+	_f(Vector3(0.32, 0.6, 0.1), Vector3(door_x + 1.1, 1.35, hz - 0.2), [Color("6a4a2a"), Color("2a3a5a"), Color("5a2a2a")][randi() % 3])
+	_f(Vector3(0.7, 0.01, 0.45), Vector3(door_x, 0.006, hz - 0.45), Color("6a5a40"))
+	_f(Vector3(0.26, 0.09, 0.11), Vector3(door_x - 0.15, 0.05, hz - 0.45), Color("3a2a1a"))
+	_f(Vector3(0.26, 0.09, 0.11), Vector3(door_x + 0.18, 0.05, hz - 0.5), Color("3a2a1a"))
+	_f(Vector3(0.05, 0.8, 0.05), Vector3(door_x + 0.6, 0.4, hz - 0.25), Color("1a1a3a"))   # umbrella
+
+
 const GOODS := [Color("c84a3a"), Color("e0c040"), Color("3a7ac0"), Color("40a060"), Color("e88a30"), Color("e8e4d8"),
 	Color("8a4ab0"), Color("6a3a2a"), Color("d86a8a"), Color("2a6a6a")]
 
@@ -603,6 +709,7 @@ func _interior(body: StaticBody3D) -> void:
 	if randf() < 0.5:
 		chair.rotation = Vector3(0, 0.6, 1.4)   # knocked over
 		chair.position.y = 0.36
+	_details(hx, hz, wood, fab)
 	# signs of what happened: a blood smear, papers, a dropped bag
 	if randf() < 0.6:
 		_f(Vector3(0.9, 0.01, 0.5), Vector3(randf_range(-1.5, 1.5), 0.005, randf_range(0.3, 2.5)), Color(0.35, 0.03, 0.03))

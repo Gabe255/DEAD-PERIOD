@@ -55,6 +55,10 @@ const HALL_CHAT := [
 var _door: Usable
 var _mom: SpriteRig
 var _caf_door: Usable
+var _school_bus: Node3D
+var _bus_world: Node3D
+var _bus_doors: Array = []
+var _bus_flash: Array = []
 
 
 func _ready() -> void:
@@ -78,6 +82,9 @@ func _ready() -> void:
 	_bus()
 	_hall()
 	_cafeteria()
+	for d in _decos.values():
+		MeshBake.bake(d, Tex.vc_mat())
+	_decos.clear()
 	player = Player.new()
 	player.unarmed = true
 	add_child(player)
@@ -106,15 +113,26 @@ func _ready() -> void:
 
 
 # ---- building blocks ----------------------------------------------------------------------
-func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, solid := true, glow := 0.0) -> MeshInstance3D:
+## Plain, non-solid, non-glowing pieces go into a per-parent "deco" node that gets merged into one mesh
+## once the sets are built (hundreds of little props, a handful of draw calls). keep = it stays its own
+## mesh (it moves, hides or has its own texture later).
+var _decos := {}
+func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, solid := true, glow := 0.0, keep := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new(); b.size = size
-	mi.mesh = b
-	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
-	if glow > 0.0:
-		m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
-	mi.material_override = m
+	mi.mesh = Tex.box(size)
 	mi.position = pos
+	if glow > 0.0:
+		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
+		m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
+		mi.material_override = m
+	else:
+		mi.material_override = Tex.mat(c, "", 1.0, 0.9)
+	if not solid and glow <= 0.0 and not keep and c.a >= 1.0:
+		var k := parent.get_instance_id()
+		if not _decos.has(k):
+			var d := Node3D.new(); d.name = "Deco"; parent.add_child(d); _decos[k] = d
+		_decos[k].add_child(mi)
+		return mi
 	parent.add_child(mi)
 	if solid:
 		var body := StaticBody3D.new()
@@ -203,14 +221,18 @@ func _home() -> void:
 	var r := Node3D.new(); r.position = HOME; add_child(r)
 	_room(r, Vector3(12, 3, 9), Vector3.ZERO, Color("d8c8a8"), Color("8a6a4a"), [["s", 3.0, 1.3]])
 	HomeSet.build(r, false)
-	var pack := _box(r, Vector3(0.4, 0.45, 0.25), Vector3(-2.0, 1.02, -4.0), Color("2a6a4a"), false)
-	_usable(r, Vector3(-2.0, 0.9, -3.6), "E  Grab your backpack", func():
+	var pack := _box(r, Vector3(0.4, 0.45, 0.25), Vector3(-2.0, 1.02, -4.0), Color("2a6a4a"), false, 0.0, true)
+	var pu: Array = []
+	pu.append(_usable(r, Vector3(-2.0, 0.9, -3.6), "E  Grab your backpack", func():
+		pu[0].enabled = false
 		pack.visible = false
-		_check("pack", "Got your backpack."))
+		_check("pack", "Got your backpack.")))
 	_tv(r, Vector3(1.8, 1.35, -4.14), Vector2(1.66, 0.86))
-	var food := _box(r, Vector3(0.3, 0.05, 0.3), Vector3(3.6, 0.12, -2.6), Color("7a5030"), false)
+	var food := _box(r, Vector3(0.3, 0.05, 0.3), Vector3(3.6, 0.12, -2.6), Color("7a5030"), false, 0.0, true)
 	food.visible = false
-	_usable(r, Vector3(3.6, 0.5, -2.6), "E  Feed Bella", func():
+	var fu: Array = []
+	fu.append(_usable(r, Vector3(3.6, 0.5, -2.6), "E  Feed Bella", func():
+		fu[0].enabled = false
 		food.visible = true
 		Sfx.ui("eat", -6.0)
 		if is_instance_valid(bella):
@@ -221,12 +243,15 @@ func _home() -> void:
 			var shrink := food.create_tween()
 			shrink.tween_interval(2.5)
 			shrink.tween_property(food, "scale", Vector3(0.15, 0.4, 0.15), 6.0)
-		_check("feed", "Bella's eating."))
+		_check("feed", "Bella's eating.")))
 	# Mom at the counter, keys in hand, about to leave for her shift
 	_mom = _person(r, "mom", Vector3(3.3, 0, -3.2), "talk")
 	_light(r, Vector3(0, 2.7, 0), Color("fff0d8"), 1.3, 10.0)
 	_light(r, Vector3(-4, 2.7, -2), Color("ffe8c8"), 0.8, 6.0)
-	_door = _usable(r, Vector3(3.0, 1.0, 4.1), "E  Catch the bus", func(): _to_bus())
+	_door = _usable(r, Vector3(3.0, 1.0, 4.1), "E  Catch the bus", func(): _bus_stop())
+	_school_bus = _make_school_bus(r)
+	_school_bus.position = Vector3(60, 0, 14.9)
+	_school_bus.visible = false
 	_door.enabled = false
 	# ---- the front yard and street out the door
 	var lawn := _box(r, Vector3(40, 0.1, 30), Vector3(0, -0.05, 18), Color("5a8a4a"), true)          # lawn
@@ -284,16 +309,16 @@ func _tree(parent: Node3D, at: Vector3, h: float) -> void:
 	Tex.apply(bark, "bark", 1.5)
 	var t1 := _box(parent, Vector3(0.45, h * 0.4, 0.45), at + Vector3(0, h * 0.2, 0), Color.WHITE, true)
 	t1.material_override = bark
-	var t2 := _box(parent, Vector3(0.32, h * 0.32, 0.32), at + Vector3(0.05, h * 0.52, 0), Color.WHITE, false)
+	var t2 := _box(parent, Vector3(0.32, h * 0.32, 0.32), at + Vector3(0.05, h * 0.52, 0), Color.WHITE, false, 0.0, true)
 	t2.material_override = bark; t2.rotation.z = -0.08
 	for k in 3:   # branches reaching into the crown
 		var ang := k * TAU / 3.0 + randf()
-		var br := _box(parent, Vector3(0.13, h * 0.28, 0.13), at + Vector3(cos(ang) * 0.4, h * 0.6, sin(ang) * 0.4), Color.WHITE, false)
+		var br := _box(parent, Vector3(0.13, h * 0.28, 0.13), at + Vector3(cos(ang) * 0.4, h * 0.6, sin(ang) * 0.4), Color.WHITE, false, 0.0, true)
 		br.material_override = bark
 		br.rotation = Vector3(sin(ang) * 0.7, 0, -cos(ang) * 0.7)
 	for k in 4:   # roots
 		var ra := k * TAU / 4.0 + 0.4
-		var rt := _box(parent, Vector3(0.5, 0.14, 0.16), at + Vector3(cos(ra) * 0.35, 0.05, sin(ra) * 0.35), Color.WHITE, false)
+		var rt := _box(parent, Vector3(0.5, 0.14, 0.16), at + Vector3(cos(ra) * 0.35, 0.05, sin(ra) * 0.35), Color.WHITE, false, 0.0, true)
 		rt.material_override = bark; rt.rotation.y = -ra
 	var cy := h * 0.74
 	var R := h * 0.3
@@ -394,14 +419,38 @@ func _bus() -> void:
 		for z in [-0.75, 0.75]:
 			_box(r, Vector3(0.5, 0.5, 1.0), Vector3(-4.0 + i * 1.5, 0.65, z), Color("2a4a7a"), false)
 			_box(r, Vector3(0.15, 0.7, 1.0), Vector3(-4.25 + i * 1.5, 1.1, z), Color("2a4a7a"), false)
+	# the little things: ribbed rubber floor, ceiling lights, grab rails, seat-back handles, the driver's mirror
+	for i in 22:
+		_box(r, Vector3(0.04, 0.012, 0.7), Vector3(-5.2 + i * 0.5, 0.41, 0), Color("38383c"), false)
+	_box(r, Vector3(10.6, 0.06, 0.4), Vector3(0, 2.3, 0), Color("d0ccc0"), false)
+	for i in 5:
+		_box(r, Vector3(0.9, 0.03, 0.22), Vector3(-4.0 + i * 2.0, 2.27, 0), Color("fff6e0"), false, 1.2)
+	for z in [-1.15, 1.15]:
+		_box(r, Vector3(10.6, 0.04, 0.04), Vector3(0, 2.02, z * 0.93), Color("b8b8c0"), false)   # window ledge rail
+		for i in 7:
+			_box(r, Vector3(1.3, 0.04, 0.06), Vector3(-4.5 + i * 1.5, 1.0, z), Color("c8a018"), false)   # sill
+	for i in 6:
+		for z in [-0.75, 0.75]:
+			_box(r, Vector3(0.05, 0.05, 0.8), Vector3(-4.32 + i * 1.5, 1.47, z), Color("c0c0c8"), false)   # grab bar on the seat back
+			_box(r, Vector3(0.02, 0.14, 0.9), Vector3(-4.17 + i * 1.5, 1.1, z), Color("24406a"), false)    # seam
+	_box(r, Vector3(0.05, 0.2, 0.6), Vector3(5.3, 2.05, 0), Color("1a1a1a"), false)    # driver's mirror
+	_box(r, Vector3(0.03, 0.16, 0.56), Vector3(5.27, 2.05, 0), Color("a0b8c8"), false)
+	_box(r, Vector3(0.02, 0.22, 1.2), Vector3(-5.45, 2.1, 0), Color("c82020"), false)  # back door sign
+	_label(r, "EMERGENCY EXIT", Vector3(-5.42, 2.1, 0), 24, Color.WHITE, PI * 0.5)
+	_box(r, Vector3(0.3, 0.18, 0.02), Vector3(-3.3, 1.75, -1.2), Color("f0e8d0"), false)   # scribbled sticker on the window frame
+	_box(r, Vector3(0.35, 0.3, 0.25), Vector3(-1.0, 0.95, 0.8), Color("8a3a6a"), false)    # somebody's backpack on a seat
+	_box(r, Vector3(0.3, 0.25, 0.22), Vector3(2.0, 0.95, -0.75), Color("3a6a8a"), false)
+	_box(r, Vector3(0.08, 0.02, 0.05), Vector3(0.2, 0.42, 0.1), Color("e8e8e8"), false)     # gum wrapper on the floor
 	_person(r, "jordan", Vector3(0.55, 0.35, -0.85), "talk")   # across the aisle
 	_person(r, "tyler", Vector3(-3.0, 0.35, 0.7), "idle")
 	_person(r, "girl", Vector3(-4.5, 0.35, -0.75), "idle")
 	_person(r, "civ", Vector3(4.8, 0.35, 0.9), "idle")    # the driver up front
 	# the town sliding past the windows
-	_scenery = Node3D.new(); _scenery.position = BUS; add_child(_scenery)
-	_box(self, Vector3(400, 0.1, 60), BUS + Vector3(0, -0.05, 0), Color("5a8a4a"), false)
-	_box(self, Vector3(400, 0.12, 7), BUS + Vector3(0, 0.0, 0), Color("4a4a4e"), false)
+	# (only shown during the ride: it's 400 m long and would run right through the house set)
+	_bus_world = Node3D.new(); _bus_world.position = BUS; _bus_world.visible = false; add_child(_bus_world)
+	_scenery = Node3D.new(); _bus_world.add_child(_scenery)
+	_box(_bus_world, Vector3(400, 0.1, 60), Vector3(0, -0.05, 0), Color("5a8a4a"), false)
+	_box(_bus_world, Vector3(400, 0.12, 7), Vector3(0, 0.0, 0), Color("4a4a4e"), false)
 	var cols := [Color("8aa0ae"), Color("b8ac90"), Color("8a9a7c"), Color("b4b0a8"), Color("a88a7c")]
 	for i in 26:
 		var x := -40.0 - i * 13.0
@@ -410,6 +459,17 @@ func _bus() -> void:
 			_box(_scenery, Vector3(7, 3.4, 6), Vector3(x + randf_range(-2, 2), 1.7, hz), cols[randi() % cols.size()], false)
 			var tree := _box(_scenery, Vector3(1.6, 3.0, 1.6), Vector3(x + 5.5, 2.6, side * 6.2), Color("3a6a3a"), false)
 			tree.rotation.y = randf()
+	for i in 60:
+		var px := -20.0 - i * 6.5
+		for side in [-1, 1]:
+			_box(_scenery, Vector3(6.4, 0.14, 1.8), Vector3(px, 0.02, side * 4.6), Color("a8a49a"), false)   # sidewalk
+		if i % 4 == 0:
+			_box(_scenery, Vector3(0.18, 6.0, 0.18), Vector3(px, 3.0, -6.0), Color("6a5038"), false)        # power pole
+			_box(_scenery, Vector3(0.1, 0.1, 1.6), Vector3(px, 5.6, -6.0), Color("6a5038"), false)
+		if i % 7 == 3:   # parked car
+			var cc: Color = [Color("8a2a2a"), Color("2a4a7a"), Color("d0d0d0"), Color("3a3a3a")][i % 4]
+			_box(_scenery, Vector3(4.0, 0.8, 1.8), Vector3(px, 0.6, 4.5 if i % 2 else -4.5), cc, false)
+			_box(_scenery, Vector3(2.0, 0.6, 1.7), Vector3(px + 0.2, 1.3, 4.5 if i % 2 else -4.5), Color("1a1e26"), false)
 	# a coughing man at a bus stop, a cop car, a few more people out of it
 	var man := _person(_scenery, "civ", Vector3(-150, 0.0, -5.0), "idle")
 	man.scale = Vector3.ONE
@@ -456,10 +516,114 @@ const BUS_BEATS := [
 ]
 
 
-func _to_bus() -> void:
+## The big yellow school bus that pulls up out front. Built along x, nose toward -x, door on the -z side.
+func _make_school_bus(parent: Node3D) -> Node3D:
+	var b := Node3D.new(); parent.add_child(b)
+	var y := Color("e8a818"); var blk := Color("1a1a1c"); var gl := Color("27313c")
+	_box(b, Vector3(8.6, 2.0, 2.5), Vector3(0.9, 1.55, 0), y, false)                 # body
+	_box(b, Vector3(1.6, 1.0, 2.4), Vector3(-4.0, 1.0, 0), y, false)                 # hood
+	_box(b, Vector3(0.12, 0.35, 2.5), Vector3(-4.82, 0.75, 0), blk, false)           # front bumper
+	_box(b, Vector3(0.12, 0.35, 2.5), Vector3(5.22, 0.75, 0), blk, false)            # back bumper
+	_box(b, Vector3(0.06, 0.5, 1.2), Vector3(-4.82, 1.2, 0), Color("3a3a3e"), false) # grille
+	_box(b, Vector3(8.6, 0.25, 2.54), Vector3(0.9, 0.62, 0), blk, false)             # skirt
+	_box(b, Vector3(8.62, 0.06, 2.54), Vector3(0.9, 1.3, 0), blk, false)             # rub rails
+	_box(b, Vector3(8.62, 0.06, 2.54), Vector3(0.9, 1.0, 0), blk, false)
+	_box(b, Vector3(8.4, 0.2, 2.3), Vector3(0.9, 2.62, 0), Color("f0ead8"), false)   # white roof
+	_box(b, Vector3(0.06, 0.9, 2.2), Vector3(-3.37, 2.0, 0), gl, false)               # windshield
+	_box(b, Vector3(0.04, 0.9, 0.06), Vector3(-3.39, 2.0, 0), blk, false)
+	for k in 7:   # side windows, both sides
+		var wx := -1.9 + k * 1.05
+		for z in [-1.26, 1.26]:
+			if z < 0 and k == 0:
+				continue   # the door is there
+			_box(b, Vector3(0.86, 0.62, 0.04), Vector3(wx, 2.05, z), gl, false)
+	_box(b, Vector3(0.06, 0.7, 1.0), Vector3(5.22, 2.0, 0), gl, false)               # back window
+	_box(b, Vector3(0.04, 0.5, 1.6), Vector3(5.22, 1.25, 0), Color("c8c8c0"), false) # emergency door
+	_label(b, "SCHOOL BUS", Vector3(-3.42, 2.42, 0), 40, blk, -PI * 0.5)
+	_label(b, "HOLLOWBROOK SCHOOLS", Vector3(1.2, 1.62, -1.27), 46, blk, PI)
+	_label(b, "17", Vector3(4.4, 2.05, -1.27), 60, blk, PI)
+	for z in [-0.85, 0.85]:
+		_box(b, Vector3(0.06, 0.2, 0.3), Vector3(-4.84, 1.05, z), Color("fff4d0"), false, 2.0)   # headlights
+		_box(b, Vector3(0.06, 0.2, 0.2), Vector3(5.24, 1.05, z), Color("a02020"), false, 0.6)    # tail lights
+	for p in [Vector3(-3.35, 2.6, -0.8), Vector3(-3.35, 2.6, 0.8), Vector3(5.24, 2.6, -0.8), Vector3(5.24, 2.6, 0.8)]:
+		var fl := _box(b, Vector3(0.08, 0.16, 0.16), p, Color("ff2a1a"), false, 0.01)   # warning lights: flash when stopped
+		_bus_flash.append(fl)
+	for d in [-0.25, 0.25]:   # folding doors
+		_bus_doors.append(_box(b, Vector3(0.5, 1.85, 0.05), Vector3(-2.95 + d, 1.4, -1.27), gl, false, 0.0, true))
+	_box(b, Vector3(0.6, 0.1, 0.4), Vector3(-2.95, 0.45, -1.15), blk, false)          # step
+	_box(b, Vector3(0.5, 0.06, 0.04), Vector3(-3.3, 2.2, -1.32), blk, false)          # mirror arm
+	_box(b, Vector3(0.1, 0.4, 0.25), Vector3(-3.6, 2.2, -1.5), blk, false)
+	var sa := _box(b, Vector3(0.05, 0.5, 0.5), Vector3(-2.2, 1.6, 1.3), Color("c81818"), false, 0.0, true)   # stop arm (driver side)
+	sa.set_meta("stop_arm", true)
+	_label(sa, "STOP", Vector3(0.03, 0, 0), 30, Color.WHITE, PI * 0.5)
+	_person(b, "civ", Vector3(-2.6, 0.55, 0.5), "idle").rotation.y = -PI * 0.5   # the driver
+	CarParts.wheels(b, 3.4, 1.05, 0.5, 999.0, false)
+	return b
+
+
+const STOP_BEATS := [
+	[0.3, "sub", "Elijah", "Bye, Bella! Be good!"],
+	[0.8, "bark", "", ""],
+	[1.6, "busin", "", ""],
+	[2.6, "sub", "Elijah", "Oh, there it is. Right on time for once."],
+	[6.4, "busdoor", "", ""],
+	[6.9, "sub", "Driver", "Morning! Hop on, hop on. Half my route's out sick today."],
+	[9.6, "walk", "", ""],
+	[10.2, "bark", "", ""],
+	[11.2, "fade", "", ""],
+	[12.6, "end", "", ""],
+]
+
+
+## Out the front door: the porch, the street, and the bus pulling up.
+func _bus_stop() -> void:
 	_door.enabled = false
 	Sfx.ui("door_open", -4.0)
 	await _fade_out()
+	_line("", "", 0.0)
+	_q.clear()
+	_sub.say("", "")
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	player.visible = false
+	cam.current = true
+	cam.position = HOME + Vector3(2.6, 1.6, 6.2)
+	_yaw = PI + 0.35; _yaw_goal = PI + 0.25
+	_stage = "stop"
+	_goal.text = ""
+	_start_beats(STOP_BEATS)
+	_fade_in()
+
+
+func _bus_arrive() -> void:
+	_school_bus.visible = true
+	Sfx.ui("engine_start", -8.0)
+	var tw := _school_bus.create_tween()
+	tw.tween_property(_school_bus, "position:x", 6.0, 4.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "_yaw_goal", PI - 0.05, 4.0)
+	await tw.finished
+	if _stage != "stop":
+		return
+	Sfx.ui("hiss", -14.0)   # air brakes
+	var nose := _school_bus.create_tween()          # the bus rocks forward when it stops
+	nose.tween_property(_school_bus, "rotation:z", 0.015, 0.25)
+	nose.tween_property(_school_bus, "rotation:z", 0.0, 0.5)
+	for c in _school_bus.get_children():
+		if c.has_meta("stop_arm"):
+			c.create_tween().tween_property(c, "position:z", 1.55, 0.6)
+	_flash_loop()
+
+
+func _flash_loop() -> void:
+	var on := false
+	while _stage == "stop" and is_instance_valid(_school_bus):
+		on = not on
+		for i in _bus_flash.size():
+			var m: StandardMaterial3D = _bus_flash[i].material_override
+			m.emission_energy_multiplier = 3.0 if (on == (i % 2 == 0)) else 0.05
+		await get_tree().create_timer(0.45).timeout
+
+
+func _to_bus() -> void:
 	_line("", "", 0.0)
 	_q.clear()
 	_sub.say("", "")
@@ -468,6 +632,7 @@ func _to_bus() -> void:
 	player.visible = false
 	cam.current = true
 	cam.position = BUS + Vector3(0.6, 1.5, 0.55)
+	_bus_world.visible = true
 	_yaw = -0.2; _yaw_goal = -0.2
 	_stage = "bus"
 	_goal.text = ""
@@ -493,8 +658,27 @@ func _hall() -> void:
 				continue   # nurse's door
 			if absf(lx + 1.5) < 1.0 and z < 0:
 				continue   # trophy case
-			_box(r, Vector3(0.75, 2.0, 0.4), Vector3(lx, 1.0, z), Color("3a5a9a") if i % 2 else Color("34528c"))
-			_box(r, Vector3(0.6, 0.06, 0.02), Vector3(lx, 1.6, z + (0.22 if z < 0 else -0.22)), Color("202830"), false)
+			var lc: Color = Color("3a5a9a") if i % 2 else Color("34528c")
+			_box(r, Vector3(0.75, 2.0, 0.4), Vector3(lx, 1.0, z), lc)
+			var f: float = z + (0.205 if z < 0 else -0.205)     # the front face
+			var fd: float = 0.01 if z < 0 else -0.01
+			_box(r, Vector3(0.7, 0.1, 0.03), Vector3(lx, 0.05, f), Color("26324a"), false)              # kick plate
+			_box(r, Vector3(0.025, 1.86, 0.03), Vector3(lx + 0.37, 1.02, f), Color("1e2a40"), false)    # gap between doors
+			for vy in [1.78, 1.70, 1.62, 0.34, 0.26, 0.18]:                                            # vent slots
+				_box(r, Vector3(0.36, 0.025, 0.02), Vector3(lx, vy, f + fd), Color("18202c"), false)
+			_box(r, Vector3(0.05, 0.2, 0.03), Vector3(lx + 0.26, 1.05, f + fd), Color("b8bcc4"), false)  # latch handle
+			_box(r, Vector3(0.06, 0.06, 0.02), Vector3(lx + 0.26, 0.9, f + fd * 2.0), Color("c8ccd0") if (i * 7 + int(z)) % 3 else Color("d03030"), false)   # padlock
+			for hy in [0.4, 1.6]:
+				_box(r, Vector3(0.03, 0.1, 0.03), Vector3(lx - 0.35, hy, f + fd), Color("8a8e96"), false)   # hinges
+			_box(r, Vector3(0.12, 0.06, 0.01), Vector3(lx, 1.9, f + fd), Color("e8e4d8"), false)          # number plate
+			if (i * 5 + int(z * 10.0)) % 4 == 0:   # stickers, a photo, a little dent of scuffs
+				_box(r, Vector3(0.12, 0.12, 0.01), Vector3(lx - 0.1, 1.25, f + fd), [Color("f0c040"), Color("e85a8a"), Color("50c0a0")][i % 3], false)
+			if (i * 3 + int(z * 10.0)) % 5 == 1:
+				_box(r, Vector3(0.18, 0.14, 0.01), Vector3(lx + 0.05, 1.42, f + fd), Color("f4f0e4"), false)
+			if i % 6 == 2:
+				_box(r, Vector3(0.2, 0.02, 0.01), Vector3(lx - 0.05, 0.7, f + fd), Color("1e2c48"), false)
+	for z in [-2.25, 2.25]:
+		_box(r, Vector3(29, 0.06, 0.42), Vector3(-0.7, 2.03, z), Color("26324a"), false)   # cap along the top
 	# one locker hanging open: somebody's OCTAVE poster taped inside
 	_box(r, Vector3(0.05, 1.9, 0.72), Vector3(-8.32, 1.0, -1.68), Color("3a5a9a"), false)
 	_box(r, Vector3(0.66, 1.9, 0.02), Vector3(-8.7, 1.0, -2.04), Color("141820"), false)
@@ -548,6 +732,30 @@ func _hall() -> void:
 	for i in 4:
 		_light(r, Vector3(-12 + i * 8, 2.9, 0), Color("f4f8ff"), 1.0, 9.0)
 		_box(r, Vector3(1.2, 0.04, 0.4), Vector3(-12 + i * 8, 3.15, 0), Color("ffffff"), false, 1.0)
+	# ceiling tiles, a clock, a water fountain, a fire extinguisher, backpacks, a bulletin board
+	for i in 33:
+		_box(r, Vector3(0.03, 0.02, 5.0), Vector3(-16 + i * 1.0, 3.14, 0), Color("c8c4b8"), false)
+	for z in [-1.25, 1.25]:
+		_box(r, Vector3(32, 0.02, 0.03), Vector3(0, 3.14, z), Color("c8c4b8"), false)
+	for z in [-2.42, 2.42]:
+		_box(r, Vector3(32, 0.14, 0.03), Vector3(0, 0.07, z * 0.995), Color("3a3a40"), false)   # rubber base
+	_box(r, Vector3(0.36, 0.36, 0.04), Vector3(-6.0, 2.95, 2.4), Color("f4f4f0"), false)          # clock
+	_box(r, Vector3(0.02, 0.14, 0.02), Vector3(-6.0, 2.98, 2.37), Color("101010"), false)
+	_box(r, Vector3(0.1, 0.02, 0.02), Vector3(-6.04, 2.94, 2.37), Color("101010"), false)
+	_box(r, Vector3(0.5, 0.12, 0.35), Vector3(-4.6, 0.95, -2.2), Color("c8ccd0"), false)          # water fountain
+	_box(r, Vector3(0.3, 0.8, 0.2), Vector3(-4.6, 0.45, -2.3), Color("b0b4b8"), false)
+	_box(r, Vector3(0.14, 0.4, 0.14), Vector3(7.6, 1.1, -2.32), Color("c82020"), false)          # fire extinguisher
+	_box(r, Vector3(0.4, 0.12, 0.02), Vector3(7.6, 1.55, -2.38), Color("c82020"), false)
+	_box(r, Vector3(1.6, 1.0, 0.04), Vector3(10.6, 1.65, -2.38), Color("8a6a4a"), false)         # bulletin board
+	_box(r, Vector3(1.5, 0.9, 0.02), Vector3(10.6, 1.65, -2.35), Color("c8a878"), false)
+	for k in 6:
+		_box(r, Vector3(0.3, 0.36, 0.01), Vector3(10.05 + (k % 3) * 0.55, 1.88 - (k / 3) * 0.45, -2.33),
+			[Color("f4f0e0"), Color("f0d040"), Color("a0d0f0"), Color("f0a0b0")][k % 4], false)
+	_label(r, "FLU SEASON:\nWASH YOUR HANDS", Vector3(10.6, 2.28, -2.31), 18, Color("a02020"))
+	for bp in [Vector3(-9.6, 0.15, -1.9), Vector3(-2.4, 0.15, 1.95), Vector3(11.4, 0.15, 2.15)]:
+		_box(r, Vector3(0.36, 0.32, 0.22), bp, [Color("8a3a6a"), Color("3a6a3a"), Color("2a3a6a")][int(absf(bp.x)) % 3], false)
+	_box(r, Vector3(0.5, 0.7, 0.5), Vector3(14.6, 0.35, 2.1), Color("4a6a9a"))                  # recycle bin
+	_box(r, Vector3(0.25, 0.25, 0.02), Vector3(14.6, 0.55, 1.84), Color("f0f0f0"), false)
 	# kids everywhere; a couple of them look really sick
 	_person(r, "student", Vector3(-9, 0, -1.3), "talk")
 	_person(r, "girl", Vector3(-8.2, 0, -1.4), "idle")
@@ -645,6 +853,7 @@ func _walker(parent: Node3D, sprite: String, a: Vector3, b: Vector3, speed: floa
 
 func _to_hall() -> void:
 	await _fade_out()
+	_bus_world.visible = false
 	_stage = "hall"
 	cam.current = false
 	player.process_mode = Node.PROCESS_MODE_INHERIT
@@ -683,12 +892,35 @@ func _talk_anna() -> void:
 # ---- 4. lunch -----------------------------------------------------------------------------
 func _cafeteria() -> void:
 	var r := Node3D.new(); r.position = CAF; add_child(r)
-	_room(r, Vector3(20, 3.6, 16), Vector3.ZERO, Color("e0d8c0"), Color("c8c0b0"))
+	_room(r, Vector3(20, 3.6, 16), Vector3.ZERO, Color("d4ccb4"), Color("b4ac9c"))
 	for i in 10:
-		_box(r, Vector3(2.0, 0.01, 16), Vector3(-9 + i * 2.0, 0.005, 0), Color("b8b0a0") if i % 2 else Color("d0c8b8"), false)
+		_box(r, Vector3(2.0, 0.01, 16), Vector3(-9 + i * 2.0, 0.005, 0), Color("a8a090") if i % 2 else Color("bcb4a4"), false)
 	# windows down the west wall
 	for wz in [-4.0, 0.0, 4.0]:
-		_box(r, Vector3(0.05, 1.4, 2.4), Vector3(-9.9, 2.0, wz), Color("cfe6ff"), false, 0.9)
+		_box(r, Vector3(0.05, 1.4, 2.4), Vector3(-9.9, 2.0, wz), Color("9cc4e4"), false, 0.35)
+		_box(r, Vector3(0.1, 1.55, 0.08), Vector3(-9.86, 2.0, wz), Color("6a6a70"), false)        # mullion
+		_box(r, Vector3(0.1, 0.08, 2.5), Vector3(-9.86, 2.0, wz), Color("6a6a70"), false)
+		_box(r, Vector3(0.1, 0.1, 2.6), Vector3(-9.86, 1.25, wz), Color("6a6a70"), false)        # sill
+		_box(r, Vector3(0.1, 0.1, 2.6), Vector3(-9.86, 2.75, wz), Color("6a6a70"), false)
+		_box(r, Vector3(0.06, 0.45, 2.4), Vector3(-9.84, 2.5, wz), Color("e8e0c8"), false)       # blinds half down
+		for k in 5:
+			_box(r, Vector3(0.07, 0.015, 2.4), Vector3(-9.83, 2.3 + k * 0.09, wz), Color("c8c0a8"), false)
+	# wainscot band, rubber base, a big clock, school banners, a lost-and-found table
+	for wl in [[Vector3(20, 1.0, 0.04), Vector3(0, 0.5, 7.9)], [Vector3(0.04, 1.0, 16), Vector3(9.9, 0.5, 0)], [Vector3(0.04, 1.0, 16), Vector3(-9.88, 0.5, 0)]]:
+		_box(r, wl[0], wl[1], Color("3a5a9a"), false)
+		_box(r, wl[0] * Vector3(1, 0.06, 1) + Vector3(0.01, 0, 0.01), wl[1] + Vector3(0, 0.52, 0), Color("e8c040"), false)
+	_box(r, Vector3(0.6, 0.6, 0.05), Vector3(0, 3.0, 7.9), Color("f4f4f0"), false)
+	_box(r, Vector3(0.03, 0.24, 0.02), Vector3(0, 3.05, 7.86), Color("101010"), false)
+	_box(r, Vector3(0.18, 0.03, 0.02), Vector3(0.07, 2.98, 7.86), Color("101010"), false)
+	for k in 3:
+		_box(r, Vector3(0.04, 1.4, 0.9), Vector3(9.88, 2.4, -4.0 + k * 3.5), [Color("c83030"), Color("2a4a8a"), Color("e8c040")][k], false)
+	_label(r, "GO\nHAWKS", Vector3(9.84, 2.45, -4.0), 44, Color.WHITE, -PI * 0.5)
+	_label(r, "READ\nMORE", Vector3(9.84, 2.45, -0.5), 44, Color.WHITE, -PI * 0.5)
+	_label(r, "BE\nKIND", Vector3(9.84, 2.45, 3.0), 44, Color("2a2a2a"), -PI * 0.5)
+	for i in 11:
+		_box(r, Vector3(0.03, 0.02, 16), Vector3(-10 + i * 2.0, 3.54, 0), Color("c8c4b8"), false)   # ceiling grid
+	for i in 9:
+		_box(r, Vector3(20, 0.02, 0.03), Vector3(0, 3.54, -8 + i * 2.0), Color("c8c4b8"), false)
 	var tables := [[-5.0, -4.0], [0.0, -4.0], [5.0, -4.0], [-5.0, 1.0], [0.0, 1.0], [5.0, 1.0], [-5.0, 5.0], [0.0, 5.0], [5.0, 5.0]]
 	for t in tables:
 		var tx: float = t[0]; var tz: float = t[1]
@@ -707,6 +939,18 @@ func _cafeteria() -> void:
 	for k in 6:   # Jordan's extra fries spilling over
 		var fr := _box(r, Vector3(0.02, 0.02, 0.1), Vector3(0.62 + k * 0.03, 0.87, 1.18 + (k % 2) * 0.03), Color("f0c040"), false)
 		fr.rotation.y = k * 0.5
+	for t in tables:   # napkins, ketchup, salt and pepper on every table; trash on some
+		var tx: float = t[0]; var tz: float = t[1]
+		_box(r, Vector3(0.14, 0.14, 0.1), Vector3(tx + 1.2, 0.87, tz), Color("c0c0c8"), false)
+		_box(r, Vector3(0.1, 0.1, 0.02), Vector3(tx + 1.2, 0.9, tz + 0.05), Color("f8f8f4"), false)
+		_box(r, Vector3(0.05, 0.16, 0.05), Vector3(tx + 1.0, 0.88, tz), Color("c82020"), false)
+		_box(r, Vector3(0.035, 0.07, 0.035), Vector3(tx + 0.9, 0.84, tz - 0.05), Color("f0f0f0"), false)
+		_box(r, Vector3(0.035, 0.07, 0.035), Vector3(tx + 0.9, 0.84, tz + 0.05), Color("303030"), false)
+		if absf(tx) > 1.0 and tz < 0:
+			_box(r, Vector3(0.45, 0.04, 0.32), Vector3(tx - 0.6, 0.82, tz - 0.2), Color("c86a3a"), false)   # left-behind tray
+			_box(r, Vector3(0.12, 0.06, 0.1), Vector3(tx - 0.6, 0.87, tz - 0.2), Color("e8e0d0"), false)
+	_box(r, Vector3(0.36, 0.3, 0.22), Vector3(-1.6, 0.15, 2.1), Color("2a6a4a"), false)    # Elijah's backpack on the floor
+	_box(r, Vector3(0.36, 0.3, 0.22), Vector3(1.9, 0.15, 2.3), Color("c84a2a"), false)     # Jordan's
 	# serving line along the north wall, lunch lady behind it
 	_box(r, Vector3(7.0, 1.0, 0.9), Vector3(0, 0.5, -6.6), Color("a8a8b0"))
 	_box(r, Vector3(7.0, 0.05, 1.0), Vector3(0, 1.02, -6.6), Color("d8d8e0"), false)
@@ -724,7 +968,7 @@ func _cafeteria() -> void:
 	_box(r, Vector3(0.6, 0.9, 0.6), Vector3(7.0, 0.45, 7.2), Color("3a6a3a"))              # trash bins
 	_box(r, Vector3(0.6, 0.9, 0.6), Vector3(7.8, 0.45, 7.2), Color("3a3a8a"))
 	for i in 3:
-		_light(r, Vector3(-6 + i * 6, 3.3, 0), Color("fff8e8"), 1.2, 12.0)
+		_light(r, Vector3(-6 + i * 6, 3.3, 0), Color("fff8e8"), 0.7, 11.0)
 		_box(r, Vector3(1.4, 0.04, 0.5), Vector3(-6 + i * 6, 3.55, 0), Color("ffffff"), false, 1.0)
 	# the crew, standing on the floor behind the bench (feet at y = 0)
 	_person(r, "jordan", Vector3(0.6, 0, 2.3), "talk")
@@ -802,7 +1046,9 @@ func _auto_tour() -> void:
 	await w.call(7.0)
 	player.yaw = 0.3; await w.call(5.0)
 	_check("pack", ""); _check("feed", ""); player.yaw = -1.2; await w.call(5.0)
-	_to_bus(); await w.call(8.0)
+	_bus_stop(); await w.call(5.0)
+	await w.call(4.0)
+	_end_cut(); await w.call(8.0)
 	_t = 14.5; await w.call(5.0)
 	_end_cut(); await w.call(5.0)
 	player.global_position = HALL + Vector3(4.5, 0.2, -0.2); player.yaw = PI * 0.5; await w.call(5.0)
@@ -813,10 +1059,10 @@ func _auto_tour() -> void:
 
 
 func _process(delta: float) -> void:
-	Game.cutscene = _stage in ["bus", "lunch"]
+	Game.cutscene = _stage in ["stop", "bus", "lunch"]
 	_bars_k = move_toward(_bars_k, 1.0 if Game.cutscene else 0.0, delta * 2.0)
 	Cine.set_bars(_bars, _bars_k)
-	_skip_lbl.visible = _stage in ["bus", "lunch"]
+	_skip_lbl.visible = _stage in ["stop", "bus", "lunch"]
 	# queued lines while you walk around
 	if not _q.is_empty():
 		_q_t -= delta
@@ -849,7 +1095,7 @@ func _process(delta: float) -> void:
 			var l: Array = HALL_CHAT[_chat_i % HALL_CHAT.size()]
 			_chat_i += 1
 			_line(l[0], l[1], 3.4)
-	if not _stage in ["bus", "lunch"]:
+	if not _stage in ["stop", "bus", "lunch"]:
 		return
 	_t += delta
 	_yaw = lerp_angle(_yaw, _yaw_goal, 1.0 - exp(-3.0 * delta))
@@ -895,6 +1141,17 @@ func _process(delta: float) -> void:
 				Sfx.ui("hurt", -8.0)
 				_play_music("prologue_uneasy", -6.0)
 			"teacher": _teacher.visible = true
+			"bark": Sfx.ui("bark" if randf() < 0.5 else "bark1", -12.0)
+			"busin": _bus_arrive()
+			"busdoor":
+				Sfx.ui("door_open", -6.0)
+				for k in _bus_doors.size():
+					var dn: Node3D = _bus_doors[k]
+					dn.create_tween().tween_property(dn, "position:x", dn.position.x + (-0.22 if k == 0 else 0.22), 0.5)
+			"walk":   # down the front path to the bus door
+				_yaw_goal = PI - 0.1
+				var tw := create_tween()
+				tw.tween_property(cam, "position", HOME + Vector3(3.0, 1.6, 13.4), 2.6).set_trans(Tween.TRANS_SINE)
 			"cough": Sfx.ui("cough%d" % (randi() % 4), -7.0)
 			"bell": Sfx.ui("alert", -4.0)
 			"fade":
@@ -910,7 +1167,10 @@ func _process(delta: float) -> void:
 
 
 func _end_cut() -> void:
-	if _stage == "bus":
+	if _stage == "stop":
+		_stage = "to_bus"
+		_to_bus()
+	elif _stage == "bus":
 		_stage = "to_hall"
 		_sub.say("", "")
 		_to_hall()
@@ -927,7 +1187,7 @@ func _finish() -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if not _stage in ["bus", "lunch"]:
+	if not _stage in ["stop", "bus", "lunch"]:
 		_holding.clear()
 		return
 	var key := ""
