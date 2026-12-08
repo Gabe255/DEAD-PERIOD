@@ -29,6 +29,9 @@ var _poise_dmg := 0.0
 var _struck := false
 var _stagger_len := 0.35
 var _flash_t := 0.0
+var jolts := true          # Mite tilts its own body
+var _jolt := 0.0            # hit flinch: leans back and squashes for a moment
+var _jolt_side := 0.0
 var _tele := 0.0
 var _tele_red := false
 var _yaw := 0.0
@@ -153,6 +156,12 @@ func _physics_process(delta: float) -> void:
 		if rig and rig != visual:
 			rig.rotation.y = visual.rotation.y
 	_flash_t = maxf(_flash_t - delta, 0.0)
+	if visual and jolts and not dead and (_jolt > 0.0 or visual.rotation.x != 0.0):
+		_jolt = maxf(_jolt - delta * 6.0, 0.0)
+		var j := _jolt * _jolt
+		visual.rotation.x = -0.28 * j
+		visual.rotation.z = 0.12 * j * _jolt_side
+		visual.scale = Vector3(1.0 + 0.06 * j, 1.0 - 0.05 * j, 1.0 + 0.06 * j)
 	var c := Color(1, 1, 1)
 	var a := 0.0
 	if _flash_t > 0.0:
@@ -294,6 +303,8 @@ func take_hit(damage: float, knock: Vector3, from: Node = null) -> void:
 	damage *= _damage_taken_mult()
 	hp -= damage
 	_flash_t = 0.12
+	_jolt = 1.0 if not crit else 1.6
+	_jolt_side = randf_range(-1.0, 1.0)
 	Fx.number(get_parent(), global_position + Vector3(0, height + 0.3, 0), damage, crit)
 	Fx.burst(get_parent(), global_position + Vector3(0, height * 0.6, 0), Color("b4ff6a") if not crit else Color("ffb347"), 8 if not crit else 16, 4.0)
 	if ai == "idle":

@@ -547,6 +547,7 @@ static func _dispatch(w: Node) -> void:
 
 ## A road made of short pieces that follow the ground.
 static func _road(w: Node, a: Vector2, b: Vector2) -> void:
+	Look.ROADS.append([a, b, 5.0])
 	var len := a.distance_to(b)
 	var n := int(ceil(len / 6.0))
 	var dir := (b - a).normalized()

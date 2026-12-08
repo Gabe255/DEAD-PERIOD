@@ -490,6 +490,7 @@ func _build_ui() -> void:
 	_settings.visibility_changed.connect(func(): if not _settings.visible and _menu.visible: b_new.grab_focus())
 	add_child(_settings)
 	b_new.call_deferred("grab_focus")
+	(func(): if _menu.visible: Fade.stagger(_menu, 0.07, 0.35)).call_deferred()
 	_diffbox = _vbox(cc)
 	_diffbox.visible = false
 	var note := Label.new()
@@ -508,7 +509,7 @@ func _build_ui() -> void:
 			"HARD - zombies are tougher and faster, hordes are brutal"][i], _start.bind(i))
 		if i == Game.difficulty:
 			_diff_first = bt
-	_button(_diffbox, "Back", func(): _diffbox.visible = false; _menu.visible = true; (_warn as ColorRect).color = Color(0, 0, 0, 0); b_new.grab_focus())
+	_button(_diffbox, "Back", func(): Fade.swap(_diffbox, _menu); Fade.stagger(_menu); (_warn as ColorRect).color = Color(0, 0, 0, 0); b_new.grab_focus())
 
 
 var _menu_hint: Label
@@ -567,8 +568,8 @@ func _button(parent: Control, text: String, cb: Callable) -> Button:
 
 
 func _show_diff() -> void:
-	_menu.visible = false
-	_diffbox.visible = true
+	Fade.swap(_menu, _diffbox)
+	Fade.stagger(_diffbox)
 	(_warn as ColorRect).color = Color(0.01, 0.01, 0.02, 0.72)   # dim the scene so the heads-up reads
 	_diff_first.grab_focus()
 

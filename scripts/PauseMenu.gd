@@ -5,6 +5,7 @@ extends CanvasLayer
 
 var _panel: PanelContainer
 var _box: VBoxContainer
+var _holder: Control
 var _first: Control
 var _info: Label
 var in_game := true      # false on the title screen: just settings, no pausing with Esc
@@ -21,6 +22,7 @@ func _ready() -> void:
 	_panel.custom_minimum_size = Vector2(560, 0)
 	var holder := Control.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_holder = holder
 	holder.add_child(dim)
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -153,6 +155,7 @@ func _build() -> void:
 	_title("Accessibility", 22)
 	_row("Camera shake", _slider("shake", 0.0, 1.0))
 	_row("Flash effects", _slider("flash", 0.0, 1.0))
+	_row("Slow-mo on headshot kills", _toggle("slowmo"))
 	_row("Subtitle size", _slider("sub_size", 0.8, 2.0))
 	_title("Sound", 22)
 	_row("Music", _slider("music", 0.0, 1.0))
@@ -217,6 +220,9 @@ func open() -> void:
 	_refresh_progress()
 	_refresh_info()
 	visible = true
+	_holder.modulate.a = 0.0
+	_holder.create_tween().tween_property(_holder, "modulate:a", 1.0, 0.18)
+	Fade.stagger(_box, 0.03, 0.2)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_first.grab_focus()

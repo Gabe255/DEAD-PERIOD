@@ -29,10 +29,13 @@ var story: Story2
 var memories: Memories
 var build: BuildMode
 var arcade: Arcade
+var look: Look
 var weather: Node
 var horde: Node
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
+var pine_mat: ShaderMaterial
+var grass_node: Node
 var sun: DirectionalLight3D
 var _spawn_t := 3.0
 var _flatten: Array = []      # [Vector2 center, radius, height]
@@ -53,6 +56,7 @@ var _runners: Array = []           # people running for their lives: [rig, veloc
 
 func _ready() -> void:
 	randomize()
+	Look.ROADS.clear()
 	noise.seed = 7
 	noise.frequency = 0.012
 	noise.fractal_octaves = 3
@@ -115,15 +119,22 @@ func _ready() -> void:
 	build = BuildMode.new()
 	build.w = self
 	add_child(build)
+	var post := Post.new()
+	post.w = self
+	add_child(post)
 	arcade = Arcade.new()
 	arcade.w = self
 	add_child(arcade)
 	arcade.build()
+	look = Look.new()
+	look.w = self
+	add_child(look)
+	look.build()
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
 	weather = load("res://scripts/Weather.gd").new()
-	weather.env = env; weather.sun = sun
+	weather.env = env; weather.sun = sun; weather.sky = sky_mat
 	add_child(weather)
 	daynight.f = 0.3     # early afternoon: school let out after 5th period
 	horde = load("res://scripts/Horde.gd").new()
@@ -170,7 +181,7 @@ func _ready() -> void:
 		add_child(tut)
 	Trails.build(self)
 	Minimap.take_area_labels(self)
-	var grass := Grass.new(); grass.world = self; add_child(grass)
+	var grass := Grass.new(); grass.world = self; add_child(grass); grass_node = grass
 	print("perf: culled ", Perf.cull(self), " meshes by distance")
 	Game.loading(false)
 	daynight.dawn.connect(func(d: int):
@@ -467,9 +478,9 @@ func _props() -> void:
 	Tex.apply(tm, "bark", 0.9)
 	var trunk_mm := _mmc(trunk, tm, trunk_x, [], 200.0)
 	var crown := _pine_tier()
-	var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = 0.9
-	cm.rim_enabled = false
-	Tex.apply(cm, "needles", 0.55)
+	var cm := ShaderMaterial.new(); cm.shader = load("res://shaders/pine.gdshader")
+	cm.set_shader_parameter("tex", Tex.get_tex("needles"))
+	pine_mat = cm
 	var crown_mm := _mmc(crown, cm, crown_x, crown_c, 200.0)
 	var shroom := CylinderMesh.new(); shroom.top_radius = 0.05; shroom.bottom_radius = 0.22; shroom.height = 0.25; shroom.radial_segments = 6; shroom.rings = 1
 	var smat := StandardMaterial3D.new(); smat.vertex_color_use_as_albedo = true
@@ -945,20 +956,19 @@ func _car_box(p: Node3D, s: Vector3, pos: Vector3, c: Color, glow := 0.0) -> voi
 func _environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/sky.gdshader")
 	sky_mat = sm
-	sm.sky_top_color = Color("4a78b0")
-	sm.sky_horizon_color = Color("cfe0ea")
-	sm.ground_horizon_color = Color("7a7060")
-	sm.ground_bottom_color = Color("2a2820")
-	sm.sun_angle_max = 20.0
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR     # DayNight tints it; cheaper than sky light
 	env.ambient_light_energy = 0.9
-	env.ambient_light_sky_contribution = 0.6     # less blue sky light leaking into rooms
-	env.ambient_light_color = Color("e0d6c4")
+	env.ambient_light_color = Color("c8ccd0")
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.fog_height = 2.0
+	env.fog_height_density = 0.0
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.9
 	env.fog_enabled = true

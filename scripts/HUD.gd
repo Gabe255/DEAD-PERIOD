@@ -124,7 +124,7 @@ func _process(delta: float) -> void:
 	_overlay.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Engine.has_meta("autoplay") \
 		and not Game.busy and Game.input_mode == "kb" and not _started_pad and (player == null or player.visible)
 	_hint.text = {"kb": HINT_KB, "pad": HINT_PAD, "touch": HINT_TOUCH}[Game.input_mode]
-	_hint.visible = not (Game.input_mode == "touch" and Game.busy)
+	_hint.visible = false    # controls list removed from the screen (it was clutter)
 	if Game.input_mode == "pad":
 		_started_pad = true
 	if _craft.visible and _craft_t > 0.2 and Input.is_action_just_pressed("ui_cancel"):

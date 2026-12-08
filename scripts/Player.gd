@@ -168,6 +168,32 @@ func forward() -> Vector3:
 	return -cam.global_basis.z
 
 
+var _mlight: OmniLight3D
+var _slow_cd := 0.0
+
+## The muzzle flash lights up the room for a blink.
+func _flash_light(e: float) -> void:
+	if _mlight == null:
+		_mlight = OmniLight3D.new()
+		_mlight.light_color = Color("ffc070"); _mlight.omni_range = 9.0; _mlight.light_energy = 0.0
+		_mlight.position = Vector3(0.15, -0.1, -0.9)
+		cam.add_child(_mlight)
+	_mlight.light_energy = e
+	_mlight.visible = true
+	var tw := _mlight.create_tween()
+	tw.tween_property(_mlight, "light_energy", 0.0, 0.07)
+	tw.tween_callback(func(): _mlight.visible = false)
+
+
+## A beat of slow motion on a headshot kill (not too often, and never in menus).
+func slowmo(scale := 0.3, secs := 0.22) -> void:
+	if _slow_cd > 0.0 or Game.busy or get_tree().paused or Game.setting("slowmo", 1.0) < 0.5:
+		return
+	_slow_cd = 7.0
+	Engine.time_scale = scale
+	get_tree().create_timer(secs, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount * Game.setting("shake", 1.0))
 
@@ -375,6 +401,7 @@ func _physics_process(delta: float) -> void:
 	# camera: look + recoil + shake + aim zoom
 	_recoil = move_toward(_recoil, 0.0, delta * 0.35)
 	_shake = maxf(_shake - delta * 1.6, 0.0)
+	_slow_cd -= delta
 	rotation.y = yaw
 	var sh := _shake * _shake
 	head.rotation = Vector3(pitch + _recoil + randf_range(-1, 1) * sh * 0.05, randf_range(-1, 1) * sh * 0.05, 0)
@@ -431,9 +458,12 @@ func _fire() -> void:
 				hit_targets[t][3] += dmg
 			any_hit = true
 			any_head = any_head or is_head
-			Fx.burst(get_parent(), h.position, Color("7a1a14"), 6 if not is_head else 12, 3.0)
-		else:
-			Fx.burst(get_parent(), h.position, Color("c8c0a8"), 4, 2.0)
+			if i < 3:
+				Fx.impact(get_parent(), h.position, h.get("normal", Vector3.UP), true)
+			if is_head:
+				Fx.burst(get_parent(), h.position, Color("7a1a14"), 12, 3.5)
+		elif i < 3:
+			Fx.impact(get_parent(), h.position, h.get("normal", Vector3.UP), false)
 	for t in hit_targets:
 		if is_instance_valid(t) and t.get("dead") != true:
 			crit_hit = hit_targets[t][1]
@@ -448,6 +478,9 @@ func _fire() -> void:
 		_streak_t = 2.5
 		Sfx.play("splat", global_position + forward() * 3.0, -8.0)
 		hit_marker.emit(any_head, kills > 0)
+	_flash_light(0.8 if sup else 3.2)
+	if kills > 0 and any_head:
+		slowmo()
 	_recoil += g["kick"] * (0.5 if aiming else 1.0) * (0.8 if sup else 1.0)
 	yaw += randf_range(-0.006, 0.006)
 	shake((0.18 if gun == "pistol" else 0.38) * (0.5 if sup else 1.0))
@@ -682,6 +715,9 @@ func take_hit(damage: float, knock: Vector3, _from: Node = null, _unblockable :=
 	var hud := get_tree().get_first_node_in_group("vm")
 	if hud and hud.has_method("hurt_flash"):
 		hud.hurt_flash()
+	var post := get_tree().get_first_node_in_group("post")
+	if post:
+		post.hurt(clampf(damage / 25.0, 0.5, 1.0))
 	if Game.hp <= 0.0:
 		_die()
 

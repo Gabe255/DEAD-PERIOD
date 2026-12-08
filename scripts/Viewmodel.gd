@@ -379,12 +379,6 @@ func _paint() -> void:
 		return
 	var vs := get_viewport().get_visible_rect().size
 	var c := vs * 0.5
-	if _hurt > 0.0:   # red edges
-		var a := _hurt * 0.45 * maxf(Game.setting("flash", 1.0), 0.3)
-		_draw.draw_rect(Rect2(0, 0, vs.x, 26), Color(0.7, 0, 0, a))
-		_draw.draw_rect(Rect2(0, vs.y - 26, vs.x, 26), Color(0.7, 0, 0, a))
-		_draw.draw_rect(Rect2(0, 0, 26, vs.y), Color(0.7, 0, 0, a))
-		_draw.draw_rect(Rect2(vs.x - 26, 0, 26, vs.y), Color(0.7, 0, 0, a))
 	var sup: bool = player.gun != "shotgun" and int(Game.supp.get(player.gun, 0)) > 0
 	if sup and gun_rect.visible:   # the suppressor: a dark tube on the end of the barrel
 		var a2 := _muzzle - _mdir * _msc * 2.0

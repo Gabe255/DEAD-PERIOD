@@ -299,6 +299,19 @@ func _decal(at: Vector3, size: Vector2, c: Color, life: float) -> MeshInstance3D
 	return d
 
 
+static var _dot: Texture2D
+## A soft round blob (white, alpha fades to the edge) for mist and smoke.
+static func soft_dot() -> Texture2D:
+	if _dot == null:
+		var im := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
+				im.set_pixel(x, y, Color(1, 1, 1, pow(clampf(1.0 - r, 0.0, 1.0), 1.8)))
+		_dot = ImageTexture.create_from_image(im)
+	return _dot
+
+
 # ---- breath fog: cold nights, rain, fog (every difficulty) ---------------------------------
 func _tick_fog(delta: float) -> void:
 	_fog_t -= delta * (1.6 if p.sprinting or p.winded > 0.0 else 1.0)
@@ -334,6 +347,7 @@ func _tick_fog(delta: float) -> void:
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mm.vertex_color_use_as_albedo = true
 	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mm.albedo_texture = soft_dot()
 	qm.material = mm
 	puff.mesh = qm
 	p.cam.add_child(puff)

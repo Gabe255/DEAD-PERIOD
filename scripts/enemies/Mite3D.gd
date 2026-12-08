@@ -7,6 +7,7 @@ var _leap_cd := 0.0
 
 
 func _init() -> void:
+	jolts = false
 	max_hp = 16.0
 	height = 0.55
 	radius = 0.3

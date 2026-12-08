@@ -5,6 +5,7 @@ extends Node
 
 var env: Environment
 var sun: DirectionalLight3D
+var sky: ShaderMaterial
 var state := "clear"
 var rain := 0.0          # current rain amount 0..1 (eases toward the target)
 var fog := 0.0
@@ -106,6 +107,11 @@ func _process(delta: float) -> void:
 		env.fog_light_color = env.fog_light_color.lerp(Color("8a929a"), maxf(rain * 0.5, fog * 0.7))
 	if sun:
 		sun.light_energy *= 1.0 - 0.55 * rain - 0.35 * fog
+	if env:
+		env.adjustment_saturation *= 1.0 - 0.22 * rain - 0.2 * fog    # rain washes the colour out
+	if sky:
+		sky.set_shader_parameter("cover", clampf(0.28 + 0.15 * float(state == "cloudy") + rain * 0.7 + fog * 0.5, 0.0, 1.0))
+		sky.set_shader_parameter("flash", _flash if (_flash > 0.6 or (_flash > 0.25 and _flash < 0.4)) else 0.0)
 	# lightning
 	if state == "storm" and rain > 0.6:
 		_bolt_t -= delta
