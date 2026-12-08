@@ -203,7 +203,9 @@ func _play(a: String, speed := 1.0) -> void:
 	if a != _anim:
 		_anim = a
 		spr.play(a)
-	spr.speed_scale = speed
+		spr.speed_scale = speed
+	else:
+		spr.speed_scale = lerpf(spr.speed_scale, speed, 0.15)   # ease into a new pace
 
 
 func _drive(a: String, p: float) -> bool:
@@ -222,9 +224,13 @@ func pose_locomotion(t: float, s: float, guard: bool, pockets: bool) -> void:
 	_move = s
 	_lunge = 0.0
 	_windup = 0.0
-	if s < 0.08:
+	# hysteresis: a speed right on the edge doesn't flicker between idle / walk / run
+	var cur := _anim
+	var idle_cut := 0.12 if cur in ["walk", "run", "guard_run"] else 0.06
+	var run_cut := 0.55 if cur in ["run", "guard_run"] else 0.7
+	if s < idle_cut:
 		_play("guard_idle" if guard and has_anim("guard_idle") else "idle")
-	elif s < 0.62 and not guard:
+	elif s < run_cut and not guard:
 		_play("walk", lerpf(0.8, 1.25, s))
 	else:
 		if guard and has_anim("guard_run"):

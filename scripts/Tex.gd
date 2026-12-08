@@ -13,7 +13,7 @@ static func get_tex(n: String) -> Texture2D:
 
 static func apply(m: StandardMaterial3D, n: String, scale := 0.5, world := true) -> StandardMaterial3D:
 	m.albedo_texture = get_tex(n)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC   # sharp at grazing angles (roads, floors)
 	if world:
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true

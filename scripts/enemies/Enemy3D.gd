@@ -152,7 +152,7 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < -40.0:
 		queue_free()
 	if visual:
-		visual.rotation.y = lerp_angle(visual.rotation.y, _yaw, 1.0 - exp(-12.0 * delta))
+		visual.rotation.y = lerp_angle(visual.rotation.y, _yaw, 1.0 - exp(-8.0 * delta))
 		if rig and rig != visual:
 			rig.rotation.y = visual.rotation.y
 	_flash_t = maxf(_flash_t - delta, 0.0)

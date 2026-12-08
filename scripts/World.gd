@@ -234,6 +234,27 @@ func _terrain() -> void:
 	var grass_b := Color("4a6432")
 	var moss := Color("5a6a34")
 	var dirt := Color("5a4632")
+	# smooth ground: one normal and one colour per grid point, shared by every triangle that touches it
+	var vnrm := PackedVector3Array(); vnrm.resize(n * n)
+	var vcol := PackedColorArray(); vcol.resize(n * n)
+	for j in n:
+		for i in n:
+			var hl := heights[j * n + maxi(i - 1, 0)]; var hr := heights[j * n + mini(i + 1, n - 1)]
+			var hd := heights[maxi(j - 1, 0) * n + i]; var hu := heights[mini(j + 1, n - 1) * n + i]
+			var nrm := Vector3(hl - hr, 2.0 * STEP, hd - hu).normalized()
+			vnrm[j * n + i] = nrm
+			var x := -half + i * STEP; var z := -half + j * STEP
+			var t := clampf(detail.get_noise_2d(x * 0.6, z * 0.6) * 0.5 + 0.5, 0.0, 1.0)
+			var col := grass_a.lerp(grass_b, t)
+			col = col.lerp(moss, clampf(noise.get_noise_2d(x * 3.0, z * 3.0), 0.0, 1.0))
+			col = col.lerp(dirt, clampf(detail.get_noise_2d(x * 2.3 + 90.0, z * 2.3) * 1.6 - 0.45, 0.0, 0.55))   # worn dirt patches
+			col = col.lerp(Color("6a665c"), clampf((1.0 - nrm.y) * 3.0, 0.0, 0.8))
+			var rd := absf(z - _road_z(x))
+			if rd < 6.5:
+				col = Color("34343a").lerp(dirt, smoothstep(4.0, 6.5, rd))
+			if Vector2(x, z).length() < 6.0:
+				col = col.lerp(dirt, 0.6)
+			vcol[j * n + i] = col
 	for j in n - 1:
 		for i in n - 1:
 			var ck := Vector2i(i / cq, j / cq)
@@ -248,29 +269,17 @@ func _terrain() -> void:
 				var jj: int = j + o.y
 				quad.append(Vector3(-half + ii * STEP, heights[jj * n + ii], -half + jj * STEP))
 			for tri in [[0, 1, 2], [0, 2, 3]]:
-				var a: Vector3 = quad[tri[0]]; var b: Vector3 = quad[tri[1]]; var c: Vector3 = quad[tri[2]]
-				var nrm := (c - a).cross(b - a).normalized()
-				var mid := (a + b + c) / 3.0
-				var t := clampf(detail.get_noise_2d(mid.x * 0.6, mid.z * 0.6) * 0.5 + 0.5, 0.0, 1.0)
-				var col := grass_a.lerp(grass_b, t)
-				col = col.lerp(moss, clampf(noise.get_noise_2d(mid.x * 3.0, mid.z * 3.0), 0.0, 1.0))
-				var slope := 1.0 - nrm.y
-				col = col.lerp(Color("6a665c"), clampf(slope * 3.0, 0.0, 0.8))
-				var rd := absf(mid.z - _road_z(mid.x))
-				if rd < 6.5:
-					col = Color("34343a") if rd < 5.0 else dirt
-				for f in _flatten:
-					if Vector2(mid.x, mid.z).distance_to(f[0]) < 6.0 and f[0] == Vector2.ZERO:
-						col = col.lerp(dirt, 0.6)
-				col = col.lightened(randf() * 0.04)
-				st.set_color(col)
-				st.set_normal(nrm)
-				for v in [a, b, c]:
+				for vi in tri:
+					var v: Vector3 = quad[vi]
+					var ii: int = i + [0, 1, 1, 0][vi]
+					var jj: int = j + [0, 0, 1, 1][vi]
+					st.set_color(vcol[jj * n + ii])
+					st.set_normal(vnrm[jj * n + ii])
 					st.add_vertex(v)
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.95
-	Tex.apply(m, "grass", 0.4)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/terrain.gdshader")
+	m.set_shader_parameter("grass_tex", Tex.get_tex("grass"))
+	m.set_shader_parameter("rock_tex", Tex.get_tex("rock"))
 	for ck in tools:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (tools[ck] as SurfaceTool).commit()

@@ -405,7 +405,7 @@ func _idle_bits(delta: float, flat: float) -> void:
 
 func _face(d: Vector3, delta: float) -> void:
 	if Vector2(d.x, d.z).length() > 0.05:
-		_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), 1.0 - exp(-12.0 * delta))
+		_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), 1.0 - exp(-8.0 * delta))
 
 
 func _choose_target() -> void:

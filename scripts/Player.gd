@@ -169,6 +169,34 @@ func forward() -> Vector3:
 
 
 var _mlight: OmniLight3D
+var land_dip := 0.0          # 0..1 just after landing (camera and gun dip, then spring back)
+var _bob_ph := 0.0
+var _lean := 0.0
+var _was_floor := true
+var _air_vy := 0.0
+
+## Head bob in step with your feet, a dip when you land, a slight lean into strafes.
+## Scaled by the Camera shake setting, so turning that down calms all of it.
+func _cam_feel(delta: float) -> void:
+	var k := Game.setting("shake", 1.0)
+	var on := is_on_floor()
+	if not on:
+		_air_vy = minf(velocity.y, _air_vy) if not _was_floor else velocity.y
+	elif not _was_floor and _air_vy < -3.5:
+		land_dip = clampf(-_air_vy / 12.0, 0.25, 1.0)
+		_air_vy = 0.0
+	_was_floor = on
+	land_dip = move_toward(land_dip, 0.0, delta * 2.6)
+	var hv := Vector2(velocity.x, velocity.z).length()
+	if on:
+		_bob_ph += delta * hv * 1.85
+	var bk := clampf(hv / 6.0, 0.0, 1.0) * k * (0.35 if aiming else 1.0)
+	var dip := sin(land_dip * PI) * 0.11 * k
+	cam.position = Vector3(cos(_bob_ph) * 0.022 * bk, -absf(sin(_bob_ph)) * 0.032 * bk - dip, 0.0)
+	var side := Input.get_axis("move_left", "move_right") if not Game.busy else 0.0
+	_lean = lerpf(_lean, -side * (0.03 if sprinting else 0.018) * k, 1.0 - exp(-6.0 * delta))
+	cam.rotation.z = _lean + sin(_bob_ph) * 0.004 * bk
+
 var _slow_cd := 0.0
 
 ## The muzzle flash lights up the room for a blink.
@@ -406,6 +434,7 @@ func _physics_process(delta: float) -> void:
 	var sh := _shake * _shake
 	head.rotation = Vector3(pitch + _recoil + randf_range(-1, 1) * sh * 0.05, randf_range(-1, 1) * sh * 0.05, 0)
 	cam.fov = lerpf(cam.fov, 58.0 if aiming else (84.0 if sprinting else 78.0), 1.0 - exp(-12.0 * delta))
+	_cam_feel(delta)
 
 
 # ---- shooting -------------------------------------------------------------------------------

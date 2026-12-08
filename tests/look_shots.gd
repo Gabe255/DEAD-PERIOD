@@ -13,6 +13,8 @@ const VIEWS := [
 	[Vector3(50, 0, 92), Vector3(66, 1, 92), 0.4, "storm"],
 	[Vector3(0, 0, 92), Vector3(0, 30, 40), 0.86, "clear"],
 	[Vector3(-40, 0, 92), Vector3(0, 12, 92), 0.4, "cloudy"],
+	[Vector3(20, 0, 20), Vector3(60, -2, 40), 0.3, "clear"],
+	[Vector3(-20, 0, 92), Vector3(40, 6, 70), 0.62, "clear"],
 ]
 func _process(d: float) -> bool:
 	t += d

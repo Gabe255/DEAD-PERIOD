@@ -352,7 +352,7 @@ func _pick_activity() -> void:
 func _face_to(at: Vector3) -> void:
 	var d := at - global_position
 	if Vector2(d.x, d.z).length() > 0.05:
-		rig.rotation.y = atan2(-d.x, -d.z)
+		rig.rotation.y = lerp_angle(rig.rotation.y, atan2(-d.x, -d.z), 0.18)
 
 
 ## Walk around walls, tents and fences instead of through them: try straight, then angled off to each side.

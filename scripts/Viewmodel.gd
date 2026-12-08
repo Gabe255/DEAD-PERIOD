@@ -31,6 +31,9 @@ var _msc := 1.0
 var _hit := 0.0
 var _hit_kill := false
 var _hurt := 0.0
+var _sway := Vector2.ZERO     # gun lags behind your turns
+var _ly := 0.0
+var _lp := 0.0
 var _t := 0.0
 var _aim := 0.0
 var _hs_t := 0.0
@@ -151,7 +154,13 @@ func _process(delta: float) -> void:
 	var off := Vector2(sin(_t * rate * 0.5) * (5.0 + 4.0 * _sprint), absf(sin(_t * rate * 0.5)) * (3.5 + 3.5 * _sprint)) * bob
 	off += Vector2(sin(_t * 1.3), sin(_t * 2.1) * 0.8) * (1.0 - bob)          # breathing sway
 	off += Vector2(2.0, 10.0) * _kick + Vector2(0, 14.0) * _sprint - Vector2(4.0, 6.0) * _aim
-	var rot := -_kick * 0.06 + _sprint * 0.22
+	var dyaw := wrapf(player.yaw - _ly, -PI, PI) / maxf(delta, 0.001)
+	var dpit: float = (player.pitch - _lp) / maxf(delta, 0.001)
+	_ly = player.yaw; _lp = player.pitch
+	var want := Vector2(dyaw * 4.0, dpit * 3.5).limit_length(24.0) * (1.0 - 0.7 * _aim)
+	_sway = _sway.lerp(want, 1.0 - exp(-9.0 * delta))
+	off += _sway + Vector2(0, sin(player.land_dip * PI) * 16.0)
+	var rot := -_kick * 0.06 + _sprint * 0.22 + _sway.x * 0.003
 	# reload: tilt the gun, left hand drops away, comes back with a mag, slaps it in, back to the grip
 	var lh_tex: String = L["lh"]
 	var lh_off := Vector2.ZERO
