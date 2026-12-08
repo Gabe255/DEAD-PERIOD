@@ -48,8 +48,10 @@ const HALL_CHAT := [
 	["Girl", "Did you see OCTAVE dropped a new song at midnight? I've played it like forty times."],
 	["Kid", "My mom said the highway's backed up all the way to Port Ashford. Everybody's leaving."],
 	["Girl", "Why is the nurse's door locked? I just need an ice pack..."],
-	["Kid", "Yo, my cousin said somebody BIT a cop at the gas station last night."],
-	["Girl", "That's fake. That's so fake. ...Right?"],
+	["Kid", "Yo, there's a video of somebody BITING a cop at the gas station. It's on everybody's feed."],
+	["Girl", "That's AI. That's so obviously AI. ...Right?"],
+	["Kid", "Wi-fi's been down since second period. I'm actually losing it."],
+	["Girl", "Group chat says they're cancelling school tomorrow. No cap."],
 	["Teacher", "Keep moving, people. And cover your mouths when you cough, please!"],
 ]
 var _door: Usable
@@ -1022,14 +1024,14 @@ func _cafeteria() -> void:
 
 
 const LUNCH_BEATS := [
-	[0.6, "sub", "Jordan", "Mystery meat Thursday. Best day of the week."],
+	[0.6, "sub", "Jordan", "Mystery meat Thursday. Honestly? Peak."],
 	[3.6, "look", "", "2.85"],
 	[3.8, "sub", "Mina", "That's not meat. I've SEEN meat."],
 	[6.8, "look", "", "4.4"],
 	[7.0, "sub", "Anna", "...Half the tables are empty."],
 	[9.6, "look", "", "3.35"],
 	[9.8, "sub", "Jordan", "'Cause everybody's sick. More fries for us. Elijah, you eating those?"],
-	[13.4, "sub", "Elijah", "Touch my fries and you're getting sick too."],
+	[13.4, "sub", "Elijah", "Touch my fries and you're getting sick too. Try me."],
 	[16.4, "look", "", "2.05"],
 	[15.2, "cough", "", ""],
 	[16.0, "cough", "", ""],
@@ -1043,7 +1045,7 @@ const LUNCH_BEATS := [
 	[27.2, "look", "", "3.35"],
 	[27.4, "sub", "Anna", "...That's what my mom said. It's not the flu."],
 	[30.8, "bell", "", ""],
-	[31.2, "sub", "Jordan", "Aight, aight, don't make it weird. 5th period - Ms. Carter's free period. NAP TIME."],
+	[31.2, "sub", "Jordan", "Aight, aight, we're not doing this. 5th period - Ms. Carter's free period. Nap time, fr."],
 	[35.6, "fade", "", ""],
 	[37.0, "card", "", "5th period"],
 	[40.0, "end", "", ""],
