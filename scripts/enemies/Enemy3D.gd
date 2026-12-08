@@ -89,6 +89,18 @@ func use_sprite(sid: String) -> void:
 		visual = r
 
 
+## A generated look (NPCGen): same rig, painted by the palette shader.
+func use_gen(lk: Dictionary) -> void:
+	if visual:
+		visual.visible = false
+	var r := SpriteRig.new()
+	add_child(r)
+	r.build({"sprite": "gen", "gen": lk})
+	rig = r
+	if visual == null:
+		visual = r
+
+
 ## Subclasses build their look here (set rig or visual, add mats).
 func _build() -> void:
 	pass

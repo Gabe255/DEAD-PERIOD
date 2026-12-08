@@ -16,6 +16,31 @@ const FIRST := ["Sam", "Alex", "Jamie", "Chris", "Pat", "Morgan", "Taylor", "Jor
 
 static var _shader: Shader
 
+## Zombies are made the same way (assets/sprites/zgen: build x top x 5 hairstyles), with a "turned" palette:
+## grey-green skin, faded dirty clothes, blood in slot 4. Every walker looks like a different person from town.
+const ZHAIRS := ["short", "long", "afro", "bun", "cap"]
+
+
+static func zombie_look(seed := -1, runner := false) -> Dictionary:
+	var lk := look(seed)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("z%d" % seed) if seed >= 0 else randi()
+	var parts: PackedStringArray = (lk["sheet"] as String).split("_")
+	var b: String = "slim" if runner and r.randf() < 0.7 else parts[0]
+	lk["sheet"] = "%s_%s_%s" % [b, parts[1], ZHAIRS[r.randi() % ZHAIRS.size()]]
+	lk["zombie"] = true
+	lk["h"] = float(lk["h"]) + r.randf_range(-0.04, 0.06)
+	var grey := Color("6a6a62")
+	var pal: Dictionary = lk["pal"]
+	var sk := Color(str(pal[1])).lerp(Color("7a8c6a"), r.randf_range(0.5, 0.7)).darkened(r.randf_range(0.1, 0.25))
+	pal[1] = sk.to_html(false)
+	pal[2] = Color(str(pal[2])).lerp(grey, 0.2).darkened(0.15).to_html(false)
+	for k in [3, 5, 6]:
+		pal[k] = Color(str(pal[k])).lerp(grey, r.randf_range(0.45, 0.6)).darkened(r.randf_range(0.3, 0.45)).to_html(false)
+	pal[7] = Color(str(pal[7])).lerp(Color("2a2420"), 0.5).to_html(false)
+	pal[4] = Color("7a1410").lerp(Color("4a0a08"), r.randf()).to_html(false)
+	return lk
+
 
 ## A random person. Same seed -> same person (so the people you saved look the same after a reload).
 static func look(seed := -1) -> Dictionary:

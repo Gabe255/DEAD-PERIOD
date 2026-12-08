@@ -57,9 +57,6 @@ const PEOPLE := {
 }
 
 ## People the generator made up (NPCGen): random look, random name, generic lines. Stored in Game.npcs.
-const GEN_HELP := [["Help! Somebody! Over here!", "Please - they're all around me!"], ["Is anybody alive out there?!", "I can't hold this door much longer!"],
-	["HEY! Over here! Don't leave me!", "I hear you out there - HELP!"]]
-const GEN_JOBS := [["fruit", 1, "grew"], ["bandage", 1, "made"], ["scrap", 2, "pulled"], ["water", 1, "filled"], ["ammo", 3, "packed"], ["bottle", 1, "found"], ["battery", 1, "found"]]
 const GEN_GIVE := [{"fruit": 2}, {"bandage": 2}, {"ammo": 8}, {"water": 2}, {"scrap": 6}, {"smoke": 1}, {"firecracker": 2}]
 
 
@@ -68,17 +65,9 @@ static func make_generic(seed: int) -> String:
 	var id := "npc%d" % seed
 	var nm: String = lk["name"]
 	var r := RandomNumberGenerator.new(); r.seed = hash("job%d" % seed)
-	Game.npcs[id] = {"name": nm, "sprite": "gen", "gen": lk, "r": 9.0, "give": GEN_GIVE[r.randi() % GEN_GIVE.size()],
-		"help": GEN_HELP[r.randi() % GEN_HELP.size()],
-		"lines": ["%s: You're... you're real. Okay. Thank you. Thank you." % nm,
-			["%s: I've been hiding in here since yesterday. I ran out of water this morning." % nm,
-				"%s: My whole street's gone. I just ran and kept running." % nm,
-				"%s: I heard you shooting and I thought - finally. Somebody who fights back." % nm][r.randi() % 3],
-			"%s: Here, take this. It's all I've got." % nm,
-			"Elijah: Ray's camp, in the woods by the middle of town. You'll be safe there."],
-		"camp": ["%s: I'm pulling my weight. Check the supply crate." % nm, "%s: First night I slept in two days. Thank you." % nm,
-			"%s: Ray's tough, but he's fair. I like it here." % nm][r.randi() % 3],
-		"job": GEN_JOBS[r.randi() % GEN_JOBS.size()]}
+	var talk := NPCTalk.make(seed, nm)   # personality, old job, who they lost, all their lines
+	Game.npcs[id] = {"name": nm, "sprite": "gen", "gen": lk, "r": 9.0, "give": GEN_GIVE[r.randi() % GEN_GIVE.size()]}
+	Game.npcs[id].merge(talk)
 	return id
 
 var id := "rosa"
@@ -128,7 +117,14 @@ func interact(_p: Node) -> void:
 	var hud := get_tree().get_first_node_in_group("hud")
 	if state == "camp":
 		if hud:
-			hud.dialogue([info["camp"]], func(): pass)
+			if info.has("mood"):
+				var bl = world.get("bella") if world else null
+				var p := get_tree().get_first_node_in_group("player")
+				var dn = world.get("daynight") if world else null
+				hud.dialogue(NPCTalk.camp(info, bl != null and is_instance_valid(bl) and bl.global_position.distance_to(global_position) < 8.0,
+					float(p.get("hp")) if p else 100.0, dn != null and dn.is_night()), func(): pass)
+			else:
+				hud.dialogue([info["camp"]], func(): pass)
 		return
 	if state != "trapped" or not _clear:
 		return
@@ -243,6 +239,10 @@ func _camp_life(delta: float, p: Node3D) -> void:
 
 func _pick_activity() -> void:
 	var roll := randf()
+	match info.get("mood", ""):   # the nervous stay by the fire, the tough chop wood, the chatty go find someone
+		"nervous", "sweet": roll *= 0.6
+		"tough", "grumpy": roll = 0.35 + roll * 0.3 if roll < 0.5 else roll
+		"chatty", "funny": roll = 0.55 + roll * 0.25 if roll < 0.6 else roll
 	_buddy = null
 	var mates: Array = get_tree().get_nodes_in_group("survivors").filter(func(o): return o != self and o.state == "camp")
 	if roll < 0.35:
@@ -275,6 +275,8 @@ func _pick_activity() -> void:
 			var lines: Array = CAMP_CHAT[id]
 			var ln: String = lines[randi() % lines.size()]
 			b.say(ln.get_slice(":", 0), ln.get_slice(": ", 1))
+		elif b and pl and pl.global_position.distance_to(global_position) < 14.0 and info.has("mood") and randf() < 0.6:
+			b.say(info["name"], NPCTalk.chat(info))
 	else:
 		_act = "wander"
 		var a2 := randf() * TAU

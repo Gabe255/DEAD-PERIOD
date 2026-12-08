@@ -78,9 +78,10 @@ func build(s: Dictionary) -> void:
 	var gen_mat: ShaderMaterial = null
 	if s.has("gen"):   # a generated person (NPCGen): one body sheet, painted by a palette shader
 		var lk: Dictionary = s["gen"]
-		id = "gen"
-		cfg = {"front": true, "h": lk["h"], "anims": GEN_ROWS}
-		var g0: Array = _load_gen(lk["sheet"])
+		var zed: bool = lk.get("zombie", false)
+		id = "z_gen" if zed else "gen"
+		cfg = {"front": true, "h": lk["h"], "anims": ZGEN_ROWS if zed else GEN_ROWS}
+		var g0: Array = _load_gen(lk["sheet"], zed)
 		var px: float = float(lk["h"]) / g0[1]
 		c = [g0[0], px, g0[2] * px]
 		gen_mat = NPCGen.material(lk, g0[3])
@@ -114,22 +115,26 @@ func build(s: Dictionary) -> void:
 
 const GEN_ROWS := {"idle": 5, "walk": 9, "talk": 7, "wave": 6}
 const GEN_FRAMES := {"idle": 4, "walk": 8, "talk": 4, "wave": 4}
+const ZGEN_ROWS := {"idle": 5, "walk": 7, "run": 11, "attack": 12, "hurt": 10, "death": 10, "death_hs": 10, "crawl": 7, "crawl_death": 8}
+const ZGEN_FRAMES := {"idle": 4, "walk": 8, "run": 8, "attack": 5, "hurt": 2, "death": 7, "death_hs": 7, "crawl": 6, "crawl_death": 5}
 
 
 ## [SpriteFrames, drawn height in px, feet offset in px from the frame centre, sheet texture]
-static func _load_gen(sheet: String) -> Array:
-	var key := "gen:" + sheet
+static func _load_gen(sheet: String, zed := false) -> Array:
+	var key := ("zgen:" if zed else "gen:") + sheet
 	if _cache.has(key):
 		return _cache[key]
-	var tex: Texture2D = load(DIR + "gen/" + sheet + ".png")
+	var tex: Texture2D = load(DIR + ("zgen/" if zed else "gen/") + sheet + ".png")
 	var sf := SpriteFrames.new()
 	sf.remove_animation("default")
 	var row := 0
-	for a in GEN_ROWS:
+	var rows: Dictionary = ZGEN_ROWS if zed else GEN_ROWS
+	var frames: Dictionary = ZGEN_FRAMES if zed else GEN_FRAMES
+	for a in rows:
 		sf.add_animation(a)
-		sf.set_animation_speed(a, GEN_ROWS[a])
-		sf.set_animation_loop(a, true)
-		for i in GEN_FRAMES[a]:
+		sf.set_animation_speed(a, rows[a])
+		sf.set_animation_loop(a, a in ["idle", "walk", "run", "talk", "wave", "crawl"])
+		for i in frames[a]:
 			var at := AtlasTexture.new()
 			at.atlas = tex
 			at.region = Rect2(i * 100, row * 100, 100, 100)

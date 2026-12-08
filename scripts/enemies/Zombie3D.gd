@@ -61,7 +61,10 @@ func setup(k: String) -> Zombie3D:
 
 
 func _build() -> void:
-	use_sprite("z_" + SPRITE.get(kind, kind))
+	if kind in ["walker", "runner", "crawler"] and Game.settings.get("zgen", 1.0) > 0.5:
+		use_gen(NPCGen.zombie_look(-1, kind == "runner"))   # a different person from town every time
+	else:
+		use_sprite("z_" + SPRITE.get(kind, kind))
 	if kind == "crawler":
 		_start_crawl()
 	add_to_group("interact")
