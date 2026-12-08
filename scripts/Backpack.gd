@@ -140,3 +140,10 @@ func _fill() -> void:
 	var lines: Array = Game.journal.duplicate()
 	lines.reverse()
 	_journal.text = "\n\n".join(lines) if not lines.is_empty() else "Nothing written yet."
+	var mem = get_tree().current_scene.get("memories") if get_tree().current_scene else null
+	if mem:
+		var ml := []
+		for m in Memories.LIST:
+			var n: int = mem.found.get(m["id"], 0)
+			ml.append(("%s  -  remembered" % m["title"]) if mem.done.has(m["id"]) else ("%s  -  %d / 3 fragments" % [m["title"] if n > 0 else "???", n]))
+		_journal.text = "MEMORIES\n" + "\n".join(ml) + "\n\n" + _journal.text

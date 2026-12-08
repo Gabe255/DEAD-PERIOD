@@ -26,6 +26,7 @@ var banter: Node
 var daynight: Node
 var music: MusicDirector
 var story: Story2
+var memories: Memories
 var weather: Node
 var horde: Node
 var env: Environment
@@ -104,6 +105,10 @@ func _ready() -> void:
 	story.w = self
 	add_child(story)
 	story.build()
+	memories = Memories.new()
+	memories.w = self
+	add_child(memories)
+	memories.build()
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
@@ -1399,6 +1404,8 @@ func _rescue_check(day: int) -> void:
 
 
 func objective() -> String:
+	if memories and memories.active != "":
+		return memories.objective()
 	match quest:
 		-3:
 			var helped := Game.saved.filter(func(s): return s in ["rosa", "dev", "okafor", "tyler"]).size()
