@@ -27,12 +27,15 @@ var powered := false     # still on the grid: lit windows and an armed alarm, un
 var _alarm_armed := false
 var _glow: Array = []
 var _alarm_p: AudioStreamPlayer3D
+var size := Vector2.ZERO   # custom footprint (W, D): the supermarket, trailers
 
 
 func _ready() -> void:
 	add_to_group("houses")
 	if store:
 		W = 7.0; D = 5.0
+	if size != Vector2.ZERO:
+		W = size.x; D = size.y
 	if home:   # Elijah's house: same size and layout as the opening (HomeSet)
 		W = HomeSet.W; D = HomeSet.D; dx = HomeSet.DOOR_X
 	_wall_mat = StandardMaterial3D.new()
@@ -79,7 +82,19 @@ func _ready() -> void:
 	_make_door(dw, hz)
 	if powered:
 		_power_on(hx)
-	if store:
+	if store and size != Vector2.ZERO:
+		# a real supermarket: aisles of shelves, checkout counters by the door, a cooler wall at the back
+		var x0 := -hx + 2.0
+		while x0 < hx - 3.0:
+			_piece(body, Vector3(0.7, 1.6, D - 5.0), Vector3(x0, 0.8, -0.8), Color("8a8a90"))
+			for k in 6:   # stuff on the shelves
+				var cc: Color = [Color("c84a3a"), Color("e0c040"), Color("3a7ac0"), Color("40a060"), Color("e88a30")][(k + int(x0)) % 5]
+				_piece(null, Vector3(0.74, 0.22, 0.5), Vector3(x0, 0.45 + (k % 3) * 0.5, -0.8 - D * 0.3 + (k / 3) * D * 0.4), cc)
+			x0 += 2.8
+		for k in 2:
+			_piece(body, Vector3(1.6, 1.0, 0.6), Vector3(hx - 2.2 - k * 2.4, 0.5, hz - 1.6), Color("6a5a4a"))
+		_piece(body, Vector3(W - 1.0, 2.0, 0.6), Vector3(0, 1.0, -hz + 0.5), Color("b8c8d0"))   # coolers
+	elif store:
 		# shelves + counter
 		for sx in [-2.0, 0.4]:
 			_piece(body, Vector3(0.6, 1.5, 2.6), Vector3(sx, 0.75, -0.6), Color("8a8a90"))
@@ -130,10 +145,14 @@ func stock() -> void:
 	var spots := [Vector3(-1.6, 0.2, -1.6), Vector3(1.2, 0.2, -1.8), Vector3(0.6, 0.2, 2.4), Vector3(-1.0, 0.2, 0.8)]
 	if store:
 		spots = [Vector3(-2.9, 0.2, 1.4), Vector3(-0.8, 0.2, -1.6), Vector3(1.6, 0.2, -1.6), Vector3(2.6, 0.2, -1.2)]
+	if size != Vector2.ZERO:
+		spots = []
+		for k in 8:
+			spots.append(Vector3(randf_range(-W * 0.5 + 1.0, W * 0.5 - 1.0), 0.2, randf_range(-D * 0.5 + 1.5, D * 0.5 - 1.5)))
 	spots.shuffle()
 	var n := (randi() % 2 + (1 if randf() < 0.3 * Game.loot_mult() else 0)) if not home else 0
 	if store:
-		n = 3
+		n = 3 if size == Vector2.ZERO else 6
 	for i in n:
 		Loot.place(get_parent(), to_global(spots[i]), "box")
 	if randf() < 0.45:

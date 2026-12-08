@@ -33,7 +33,53 @@ const PEOPLE := {
 			"Tyler: I grabbed these from my dad's truck. Shotgun shells. I don't even have a shotgun.",
 			"Jordan: Tyler, go north. Ray's camp in the woods. Don't stop running."],
 		"camp": "Tyler: I'm on lookout. I can see like a mile from the tower. ...Okay, there's no tower. Build one?"},
+	"marcus": {"name": "Marcus", "sprite": "marcus", "r": 12.0, "give": {"fruit": 4},
+		"help": ["Up in the hayloft! They're in the barn!", "Hey! Down there! I can't get down!"],
+		"lines": ["Marcus: Took you long enough. Kidding. Thank you.",
+			"Marcus: This is my farm. Was my granddad's. They came through the corn last night.",
+			"Marcus: Here - apples from the cellar. Out here we eat what we grow.",
+			"Elijah: Ray's camp, in the woods by the middle of town. Come with us."],
+		"camp": "Marcus: Give me a patch of dirt and some seeds and nobody here goes hungry. Already started a garden."},
+	"keisha": {"name": "Keisha", "sprite": "keisha", "r": 11.0, "give": {"ammo": 10, "water": 2},
+		"help": ["I'm locked in the manager's office! HELP!", "They're in the aisles - I can hear them!"],
+		"lines": ["Keisha: Oh my God. Okay. Okay. I'm okay.",
+			"Keisha: I'm Keisha. I was closing up when everybody started screaming in the parking lot.",
+			"Keisha: The security guard left a box of bullets in the office. And water. Take it.",
+			"Elijah: There's a camp - Ray's camp, north of Main Street. Go."],
+		"camp": "Keisha: I ran a whole grocery store on two hours of sleep. I can run this camp's supplies."},
+	"lou": {"name": "Lou", "sprite": "lou", "r": 10.0, "give": {"firecracker": 3},
+		"help": ["Help! In the trailer! The blue one!", "They're under my steps! Get 'em away!"],
+		"lines": ["Lou: Well I'll be. Kids with guns. What a world.",
+			"Lou: Name's Lou. Forty years in this park and I never seen the neighbors this rowdy.",
+			"Lou: Take these - firecrackers. Fourth of July leftovers. Those things LOVE the noise.",
+			"Jordan: Grandpa, go to Ray's camp. In the woods. Please don't stop for snacks."],
+		"camp": "Lou: I make 'em myself now. Firecrackers. Don't ask what's in 'em. Works, don't it?"},
 }
+
+## People the generator made up (NPCGen): random look, random name, generic lines. Stored in Game.npcs.
+const GEN_HELP := [["Help! Somebody! Over here!", "Please - they're all around me!"], ["Is anybody alive out there?!", "I can't hold this door much longer!"],
+	["HEY! Over here! Don't leave me!", "I hear you out there - HELP!"]]
+const GEN_JOBS := [["fruit", 1, "grew"], ["bandage", 1, "made"], ["scrap", 2, "pulled"], ["water", 1, "filled"], ["ammo", 3, "packed"], ["bottle", 1, "found"], ["battery", 1, "found"]]
+const GEN_GIVE := [{"fruit": 2}, {"bandage": 2}, {"ammo": 8}, {"water": 2}, {"scrap": 6}, {"smoke": 1}, {"firecracker": 2}]
+
+
+static func make_generic(seed: int) -> String:
+	var lk := NPCGen.look(seed)
+	var id := "npc%d" % seed
+	var nm: String = lk["name"]
+	var r := RandomNumberGenerator.new(); r.seed = hash("job%d" % seed)
+	Game.npcs[id] = {"name": nm, "sprite": "gen", "gen": lk, "r": 9.0, "give": GEN_GIVE[r.randi() % GEN_GIVE.size()],
+		"help": GEN_HELP[r.randi() % GEN_HELP.size()],
+		"lines": ["%s: You're... you're real. Okay. Thank you. Thank you." % nm,
+			["%s: I've been hiding in here since yesterday. I ran out of water this morning." % nm,
+				"%s: My whole street's gone. I just ran and kept running." % nm,
+				"%s: I heard you shooting and I thought - finally. Somebody who fights back." % nm][r.randi() % 3],
+			"%s: Here, take this. It's all I've got." % nm,
+			"Elijah: Ray's camp, in the woods by the middle of town. You'll be safe there."],
+		"camp": ["%s: I'm pulling my weight. Check the supply crate." % nm, "%s: First night I slept in two days. Thank you." % nm,
+			"%s: Ray's tough, but he's fair. I like it here." % nm][r.randi() % 3],
+		"job": GEN_JOBS[r.randi() % GEN_JOBS.size()]}
+	return id
 
 var id := "rosa"
 var info: Dictionary
@@ -48,12 +94,15 @@ var _clear := false
 
 
 func _ready() -> void:
-	info = PEOPLE[id]
+	info = PEOPLE[id] if PEOPLE.has(id) else Game.npcs[id]
 	add_to_group("interact")
 	add_to_group("survivors")
 	rig = SpriteRig.new()
 	add_child(rig)
-	rig.build({"sprite": info["sprite"]})
+	if info.has("gen"):
+		rig.build({"sprite": "gen", "gen": info["gen"]})
+	else:
+		rig.build({"sprite": info["sprite"]})
 	rig.position.y = perch
 	rig._play("idle")
 

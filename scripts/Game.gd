@@ -48,6 +48,7 @@ const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "berries": "Berri
 	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo",
 	"firecracker": "Firecrackers", "smoke": "Smoke can"}
 const THROWABLES := ["bottle", "rock", "firecracker", "smoke"]
+var npcs := {}   # generated survivors (NPCGen): id -> their info, so camp can rebuild them
 var raid := {}   # the house you're in right now: was it clean? (ghost rating)
 var throw_pick := ""   # chosen in the backpack; empty = whatever you've got
 var journal: Array = []   # Elijah's notebook: "Day 2 - ..." lines, newest last
@@ -393,6 +394,7 @@ func push_style(v: float) -> void:
 func new_game() -> void:
 	journal = ["Day 1 - Last day of school. Then everything happened. Writing this down so I remember."]
 	_day_mark = {}
+	npcs = {}
 	throw_pick = ""
 	raid = {}
 	calm = false

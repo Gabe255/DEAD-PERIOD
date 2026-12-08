@@ -66,6 +66,7 @@ func _ready() -> void:
 	for hx in HOUSE_X:
 		_flatten.append([Vector2(hx, STREET.y - 12.0), 8.0, sh])
 		_flatten.append([Vector2(hx, STREET.y + 12.0), 8.0, sh])
+	Outskirts.flatten(self)
 	_environment()
 	_terrain()
 	_props()
@@ -97,6 +98,7 @@ func _ready() -> void:
 		_part_spot(a)
 	_maple_street()
 	_downtown()
+	Outskirts.build(self)
 	daynight = load("res://scripts/DayNight.gd").new()
 	daynight.env = env; daynight.sky = sky_mat; daynight.sun = sun
 	add_child(daynight)
@@ -632,7 +634,8 @@ func _part_spot(a: Dictionary) -> void:
 ## Low plank fence around camp: inside it you're safe, zombies won't follow you in.
 ## Everyone you rescued pulls their weight: Rosa cooks, Mr. Okafor makes bandages, Dev strips scrap,
 ## Tyler fills water bottles. It piles up in the crate by Ray until you come grab it.
-const CAMP_JOBS := {"rosa": ["cooked", 1, "Rosa cooked"], "okafor": ["bandage", 1, "Mr. Okafor made"], "dev": ["scrap", 3, "Dev pulled"], "tyler": ["water", 1, "Tyler filled"]}
+const CAMP_JOBS := {"rosa": ["cooked", 1, "Rosa cooked"], "okafor": ["bandage", 1, "Mr. Okafor made"], "dev": ["scrap", 3, "Dev pulled"], "tyler": ["water", 1, "Tyler filled"],
+	"marcus": ["fruit", 2, "Marcus grew"], "keisha": ["ammo", 5, "Keisha packed"], "lou": ["firecracker", 1, "Lou made"]}
 var camp_supply := {}
 var _supply_t := 0.0
 var _crate_use: Usable
@@ -688,7 +691,7 @@ func _camp_work(delta: float) -> void:
 		return
 	_supply_t = 0.0
 	for who in Game.saved:
-		var j: Array = CAMP_JOBS.get(who, [])
+		var j: Array = CAMP_JOBS.get(who, Game.npcs.get(who, {}).get("job", []))
 		if j.is_empty():
 			continue
 		var cap := 8 if j[0] != "scrap" else 20
@@ -1347,7 +1350,7 @@ func _rescue_check(day: int) -> void:
 func objective() -> String:
 	match quest:
 		-3:
-			var helped := Game.saved.size()
+			var helped := Game.saved.filter(func(s): return s in ["rosa", "dev", "okafor", "tyler"]).size()
 			return "Get home to Bella (Maple St)  -  %s%s" % [_point_to(home.global_position) if home else "", ("   ·   survivors helped: %d / 4" % helped) if helped < 4 else "   ·   everyone helped!"]
 		-2: return "Find Bella inside your house  -  " + (_point_to(bella.global_position) if bella else "")
 		-1: return "Get to Ray's camp in the woods  -  " + _point_to(Vector3(0, 0, 0))
