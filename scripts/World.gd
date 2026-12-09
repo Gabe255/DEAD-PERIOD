@@ -110,6 +110,7 @@ func _ready() -> void:
 	_downtown()
 	Outskirts.build(self)
 	Landmarks.build(self)
+	Clutter.build(self)
 	story = Story2.new()
 	story.w = self
 	add_child(story)
