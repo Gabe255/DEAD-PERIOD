@@ -64,7 +64,7 @@ var recruited := {}
 var difficulty := 1        # 0 easy, 1 normal, 2 hard
 var settings := {"sens": 1.0, "shake": 1.0, "aim_assist": 1.0, "invert_y": 0.0, "toggle_aim": 0.0,
 	"sub_size": 1.0, "music": 0.7, "sfx": 1.0, "flash": 1.0, "slowmo": 1.0, "seen_warning": 0.0, "terms_ok": 0.0, "tutorial": 1.0, "fps": 60.0,
-	"minimap": 1.0, "shadows": 1.0, "shadows_lo": 0.0, "fps_v3": 1.0}
+	"minimap": 1.0, "shadows": 1.0, "shadows_lo": 0.0, "fps_v3": 1.0, "show_fps": 0.0}
 const SETTINGS_PATH := "user://settings.cfg"
 signal crafted(id: String)
 var _hitstop_until := 0
@@ -72,7 +72,7 @@ var _hitstop_until := 0
 const ITEM_NAMES := {"scrap": "Scrap", "fruit": "Canned food", "berries": "Berries", "wood": "Wood", "fiber": "Cloth",
 	"stone": "Stone", "meat": "Raw meat", "cooked": "Cooked meat", "bandage": "Bandage",
 	"ammo": "Pistol ammo", "shells": "Shotgun shells", "rifle": "Rifle ammo", "part": "Radio part", "water": "Water bottle", "note": "Note", "battery": "Batteries", "bottle": "Empty bottle", "rock": "Rock", "photo": "Family photo", "badge": "Hospital badge", "suppressor": "Suppressor",
-	"firecracker": "Firecrackers", "smoke": "Smoke can"}
+	"firecracker": "Firecrackers", "smoke": "Smoke can", "gas": "Gas can"}
 const THROWABLES := ["bottle", "rock", "firecracker", "smoke"]
 var npcs := {}   # generated survivors (NPCGen): id -> their info, so camp can rebuild them
 var raid := {}   # the house you're in right now: was it clean? (ghost rating)

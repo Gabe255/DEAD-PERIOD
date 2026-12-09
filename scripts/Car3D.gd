@@ -195,6 +195,11 @@ func _stock() -> void:
 
 
 func _door_opened(driver: bool) -> void:
+	if driver and _first_open and battery > 0.0 and randf() < 0.14:
+		Drive.attach(self, randf_range(0.1, 0.45))
+		var b = get_tree().current_scene.get("banter")
+		if b:
+			b.say("Elijah", "Yo. The keys are still in it. We got a ride!")
 	for g in _cabin:
 		if is_instance_valid(g):
 			g.enabled = true
@@ -324,7 +329,8 @@ func _hotwire() -> void:
 			else:
 				var l: Array = RADIO[randi() % RADIO.size()]
 				b.say(l[0], l[1])
-			b.say("Mina", "Roads are too jammed to drive it anywhere. ...Yet."))
+			b.say("Mina", "Roads are a mess, but you can squeeze through. Hop in. Don't scratch it.")
+		Drive.attach(self, randf_range(0.18, 0.6)))
 
 
 func _process(delta: float) -> void:

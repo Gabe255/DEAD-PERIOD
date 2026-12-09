@@ -193,12 +193,13 @@ func _build() -> void:
 	_row("Toggle aim (tap, not hold)", _toggle("toggle_aim"))
 	_title("Performance", 22)
 	var fps := OptionButton.new()
-	var caps := [30, 45, 60, 0]
+	var caps := [30, 45, 60, 90, 120, 0]
 	for c in caps:
 		fps.add_item("No limit" if c == 0 else "%d FPS%s" % [c, "  (cooler, battery)" if c == 30 else ""])
 	fps.selected = maxi(0, caps.find(int(Game.setting("fps", 60.0))))
 	fps.item_selected.connect(func(i): Game.settings["fps"] = float(caps[i]); Game.save_settings())
 	_row("FPS limit", fps)
+	_row("Show FPS counter", _toggle("show_fps"))
 	var gq := OptionButton.new()
 	for t in ["Low - smoothest (phones)", "Medium", "High - best looking"]:
 		gq.add_item(t)

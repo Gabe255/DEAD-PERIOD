@@ -73,6 +73,7 @@ var noise := 0.0          # how far away a zombie can hear you right now (m)
 var _eye_y := EYE
 var stealth: Stealth
 var hidden_in: Node3D = null   # a closet you're hiding in
+var in_car: Node = null        # a Drive while you're behind the wheel
 var _spike_hold := -1.0         # controller: tap Create = spikes, hold = campfire
 var fired_t := 0.0              # seconds since the last gunshot (the guts disguise doesn't survive that)
 var speed01 := 0.0                   # 0..1 how fast we move (viewmodel bob)
@@ -254,6 +255,9 @@ func _physics_process(delta: float) -> void:
 	_streak_t -= delta
 	if _streak_t <= 0.0:
 		hit_streak = 0
+	if in_car:
+		velocity = Vector3.ZERO
+		return
 	if state == S.DEAD:
 		velocity.x = move_toward(velocity.x, 0, 20 * delta)
 		velocity.z = move_toward(velocity.z, 0, 20 * delta)
@@ -741,6 +745,13 @@ func _shove() -> void:
 func take_hit(damage: float, knock: Vector3, _from: Node = null, _unblockable := false) -> void:
 	if state == S.DEAD or _invuln > 0.0 or Game.busy:
 		return   # nobody gets hit mid-conversation
+	if in_car and is_instance_valid(in_car):
+		in_car.hurt(damage * 0.8)            # they claw at the car...
+		Game.damage(damage * 0.15 * Game.dmg_taken_mult())   # ...and get a hand through the window
+		_invuln = 0.45
+		if Game.hp <= 0.0:
+			_die()
+		return
 	if hidden_in:
 		leave_hiding()   # it found you and dragged you out
 	Game.damage(damage * Game.dmg_taken_mult())

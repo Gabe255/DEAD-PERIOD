@@ -902,6 +902,15 @@ func _gas_station(at: Vector2) -> void:
 	add_child(shop)
 	shop.global_position = base + Vector3(0, 0, 7.5)
 	shop.rotation.y = PI      # door faces the pumps
+	for px in [-1.6, 1.6]:    # the pumps still have gas in the tank if you know how to work them
+		var pu := Usable.new()
+		pu.position = Vector3(px, 1.0, -0.5)
+		pu.text = "E  Fill a gas can"
+		pu.on_use = func():
+			Game.add_item("gas", 1)
+			Sfx.play("squelch", root.global_position, -6.0)
+			Game.toast.emit("+1 Gas can")
+		root.add_child(pu)
 	shop.stock()
 	var sign := Label3D.new()
 	sign.text = "GAS"

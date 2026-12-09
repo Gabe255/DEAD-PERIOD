@@ -292,11 +292,14 @@ func apply(_delta: float, _speed_k := 18.0) -> void:
 var dance := 0.0   # 0..1: how hard this character is dancing right now
 
 
+var base_tint := Color(1, 1, 1)   # bloaters are sickly green, spitters yellow-ish
+
+
 func flash(c: Color, amount: float) -> void:
 	if spr == null:
 		return
 	var a := clampf(amount, 0.0, 1.0)
-	spr.modulate = Color(1, 1, 1).lerp(Color(c.r * 1.6, c.g * 1.6, c.b * 1.6), a)
+	spr.modulate = base_tint.lerp(Color(c.r * 1.6, c.g * 1.6, c.b * 1.6), a)
 
 
 func _process(delta: float) -> void:

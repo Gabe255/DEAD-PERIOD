@@ -36,6 +36,8 @@ static func can_save(w: Node) -> bool:
 		return false
 	if Game.busy or Game.cutscene or Game.building or Game.hp <= 0.0 or w.get_tree().paused:
 		return false
+	if w.player.get("in_car") != null:
+		return false
 	if int(w.quest) < 0 or int(w.quest) >= 12:
 		return false
 	if w.memories and w.memories.active != "":

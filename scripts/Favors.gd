@@ -693,6 +693,7 @@ func _after(id: String, fresh: bool) -> void:
 			b.box(Vector3(1.8, 0.3, 2.0), Vector3(0, 1.45, 1.2), Color("3a3a3a"))
 			b.finish()
 			CarParts.wheels(b, 1.5, 0.95)
+			Drive.attach(b, 1.0, "truck", Vector3(-1.4, 0.9, -0.5), Vector3(2.0, 1.0, 4.6))
 		"dino":   # Ben carries Rex everywhere now
 			for sv in get_tree().get_nodes_in_group("survivors"):
 				if sv.get("id") == "ben":

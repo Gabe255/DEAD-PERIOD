@@ -25,8 +25,16 @@ const STATS := {
 	"riot": {"hp": 90.0, "speed": [1.4, 1.8], "dmg": 14.0, "h": 1.9, "r": 0.42, "poise": 20.0, "w": 1.3},
 	"worker": {"hp": 75.0, "speed": [1.5, 2.0], "dmg": 13.0, "h": 1.88, "r": 0.42, "poise": 0.0, "w": 1.15},
 	"crawler": {"hp": 40.0, "speed": [0.8, 1.1], "dmg": 8.0, "h": 0.7, "r": 0.4, "poise": 0.0, "w": 0.9},
+	# swollen and slow; pops into a cloud of gas when it dies or reaches you. Shoot it from far away.
+	"bloater": {"hp": 40.0, "speed": [1.0, 1.3], "dmg": 10.0, "h": 1.9, "r": 0.55, "poise": 10.0, "w": 2.0},
+	# lies in the street like any other body. Walk past and it's up and sprinting.
+	"lurker": {"hp": 45.0, "speed": [2.6, 3.0], "dmg": 10.0, "h": 1.8, "r": 0.4, "poise": 0.0, "w": 1.0},
+	# hangs back and lobs acid; the puddle burns. Close the gap or find cover.
+	"spitter": {"hp": 35.0, "speed": [1.7, 2.1], "dmg": 8.0, "h": 1.8, "r": 0.38, "poise": 0.0, "w": 0.9},
 }
-const SPRITE := {"crawler": "walker"}
+const SPRITE := {"crawler": "walker", "bloater": "walker", "lurker": "walker", "spitter": "walker"}
+var _spit_cd := 3.0
+var _burst := false
 var crawling := false
 var _leg_dmg := 0.0
 var _hat := true          # worker: the hard hat eats the first headshot
@@ -43,6 +51,8 @@ func setup(k: String) -> Zombie3D:
 	if k == "walker" and variety:
 		var r := randf()
 		k = "worker" if r < 0.12 else ("riot" if r < 0.2 else ("screamer" if r < 0.27 else ("crawler" if r < 0.33 else "walker")))
+		if k == "walker":
+			k = "bloater" if r < 0.37 else ("spitter" if r < 0.41 else ("lurker" if r < 0.46 else "walker"))
 	kind = k
 	var st: Dictionary = STATS[k]
 	max_hp = st["hp"]
@@ -63,12 +73,13 @@ func setup(k: String) -> Zombie3D:
 func _build() -> void:
 	if has_meta("look"):
 		use_gen(get_meta("look"))    # a specific person (the driver who was buckled in)
-	elif kind in ["walker", "runner", "crawler"] and Game.settings.get("zgen", 1.0) > 0.5:
+	elif kind in ["walker", "runner", "crawler", "bloater", "lurker", "spitter"] and Game.settings.get("zgen", 1.0) > 0.5:
 		use_gen(NPCGen.zombie_look(-1, kind == "runner"))   # a different person from town every time
 	else:
 		use_sprite("z_" + SPRITE.get(kind, kind))
 	if kind == "crawler":
 		_start_crawl()
+	_special_look()
 	add_to_group("interact")
 	_groan_t = randf_range(1.0, 6.0)
 
@@ -256,6 +267,10 @@ func lure(at: Vector3) -> void:
 
 ## Something loud over there (a gunshot, an alarm).
 func hear(at: Vector3, amt: float) -> void:
+	if ai == "dormant":
+		if at.distance_to(global_position) < 7.0 or amt >= 1.0 and at.distance_to(global_position) < 14.0:
+			set_ai("rise")
+		return
 	if ai in ["idle", "search"]:
 		alert += amt
 		_heard = at
@@ -376,6 +391,25 @@ func _think(delta: float) -> void:
 		_groan_t = randf_range(4.0, 9.0)
 		Sfx.play("groan%d" % (randi() % 3), global_position, -10.0 if kind != "tank" else -4.0)
 	match ai:
+		"dormant":   # lurker playing dead
+			move_dir(Vector3.ZERO, 0, 30.0, delta)
+			_groan_t = 5.0
+			if player_alive() and dist < 4.5 and not Game.busy:
+				set_ai("rise")
+				Sfx.play("groan0", global_position, 0.0)
+		"swell":
+			move_dir(Vector3.ZERO, 0, 30.0, delta)
+			if rig:
+				var k := 1.35 + 0.25 * _state_t + 0.06 * sin(_state_t * 30.0)
+				rig.scale = Vector3(k, 1.0 + 0.1 * _state_t, k)
+			if _state_t >= 1.0:
+				take_hit(9999.0, Vector3.ZERO, null)
+		"rise":
+			move_dir(Vector3.ZERO, 0, 30.0, delta)
+			face_player(delta, 6.0)
+			if _state_t >= 0.9:
+				Sfx.play("snarl", global_position, 2.0)
+				set_ai("chase")
 		"idle":
 			_recall(delta)
 			_body_scan(delta)
@@ -440,6 +474,21 @@ func _think(delta: float) -> void:
 					move_dir(Vector3(out.x, 0, out.y), _speed * 0.8, 10.0, delta)
 				else:
 					move_dir(Vector3.ZERO, 0, 10.0, delta)
+			elif kind == "bloater" and dist < 2.2 and not Game.busy:
+				set_ai("swell")    # swells up for a second first: time to back off
+				Sfx.play("squelch", global_position, 2.0)
+			elif kind == "spitter" and dist > 2.5 and dist < 16.0 and Sight.sees(self, player):
+				_spit_cd -= delta
+				var d3 := to_player(); d3.y = 0
+				if dist < 6.0:
+					move_dir(-d3.normalized(), _speed * 0.8, 10.0, delta)   # back off
+				elif dist > 11.0:
+					move_dir(d3.normalized(), _speed, 10.0, delta)
+				else:
+					move_dir(Vector3.ZERO, 0, 10.0, delta)
+				if _spit_cd <= 0.0 and not Game.busy:
+					_spit_cd = randf_range(4.0, 5.5)
+					set_ai("spitwind")
 			elif dist < (1.7 if kind != "tank" else 2.3) * (0.8 if crawling else 1.0) and _cd <= 0.0 and not Game.busy and reach_clear(player):
 				set_ai("windup")
 				if randf() < 0.6:
@@ -449,6 +498,14 @@ func _think(delta: float) -> void:
 				move_dir(d.normalized(), _speed, 12.0, delta)
 				if is_on_wall() and is_on_floor():
 					velocity.y = 5.0
+		"spitwind":
+			face_player(delta, 8.0)
+			move_dir(Vector3.ZERO, 0, 14, delta)
+			telegraph(_state_t / 0.6, false)
+			if _state_t >= 0.6:
+				if player_alive():
+					_spit()
+				set_ai("chase")
 		"windup":
 			face_player(delta, 8.0)
 			move_dir(Vector3.ZERO, 0, 14, delta)
@@ -478,6 +535,15 @@ func _animate() -> void:
 		return
 	if ai == "scream":
 		rig._play("scream")
+		return
+	if ai == "dormant":
+		rig.pose_dead()
+		return
+	if ai == "rise" or ai == "swell":
+		rig.pose_hurt()
+		return
+	if ai == "spitwind":
+		rig.pose_attack("attack", 0.1 + 0.4 * clampf(_state_t / 0.6, 0.0, 1.0))
 		return
 	match ai:
 		"windup":
@@ -552,6 +618,8 @@ func _on_staggered() -> void:
 
 ## Falls over and lies there a moment instead of squashing flat.
 func _die() -> void:
+	if kind == "bloater":
+		_pop()
 	dead = true
 	remove_from_group("enemies")
 	collision_layer = 0
@@ -581,3 +649,41 @@ func _die() -> void:
 	var w := get_tree().current_scene
 	if w and w.has_method("zombie_killed"):
 		w.zombie_killed(self)
+
+
+# ---------------------------------------------------------------- special types
+func _special_look() -> void:
+	var sr := rig as SpriteRig
+	match kind:
+		"bloater":
+			if sr:
+				sr.base_tint = Color(0.75, 1.0, 0.6)
+				sr.flash(Color.WHITE, 0.0)
+			if rig:
+				rig.scale = Vector3(1.35, 1.0, 1.35)    # swollen
+		"spitter":
+			if sr:
+				sr.base_tint = Color(1.0, 1.0, 0.7)
+				sr.flash(Color.WHITE, 0.0)
+		"lurker":
+			ai = "dormant"
+			if rig:
+				rig.pose_dead()
+
+
+## Bloater: a cloud of gas that hurts everything in it, zombies included.
+func _pop() -> void:
+	if _burst:
+		return
+	_burst = true
+	Sfx.play("squelch", global_position, 4.0)
+	Fx.burst(get_parent(), global_position + Vector3(0, 1.0, 0), Color(0.5, 0.8, 0.2), 30, 5.0)
+	GasCloud.spawn(get_parent(), global_position, 3.2, 5.0)
+
+
+## Spitter: a glob of acid on an arc to where you're standing; the puddle burns for a few seconds.
+func _spit() -> void:
+	var from := global_position + Vector3(0, 1.6, 0)
+	var to: Vector3 = player.global_position
+	Sfx.play("hiss", global_position, 0.0)
+	AcidGlob.lob(get_parent(), from, to)

@@ -119,7 +119,25 @@ func _input(e: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+var _fps_lbl: Label
+func _fps_counter() -> void:
+	var on: bool = float(Game.settings.get("show_fps", 0.0)) > 0.5
+	if on and _fps_lbl == null:
+		_fps_lbl = Label.new()
+		_fps_lbl.add_theme_font_size_override("font_size", 16)
+		_fps_lbl.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+		_fps_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+		_fps_lbl.add_theme_constant_override("outline_size", 4)
+		_fps_lbl.position = Vector2(8, 4)
+		_fps_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_fps_lbl)
+	if _fps_lbl:
+		_fps_lbl.visible = on
+		_fps_lbl.text = "%d FPS" % Engine.get_frames_per_second()
+
+
 func _process(delta: float) -> void:
+	_fps_counter()
 	_place_map()
 	_overlay.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Engine.has_meta("autoplay") \
 		and not Game.busy and Game.input_mode == "kb" and not _started_pad and (player == null or player.visible)
