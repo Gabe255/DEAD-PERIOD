@@ -20,6 +20,7 @@ var alarm_chance := 0.25
 var zombie_chance := 0.16
 var battery := 0.0          # seconds of alarm left; 0 = dead battery
 var hotwired := false
+var runs := true            # false: the engine is dead no matter what you do
 var _alarm := false
 var _alarm_p: AudioStreamPlayer3D
 var _lights: Array = []     # headlight + taillight materials
@@ -39,6 +40,7 @@ static var _mom_heard := false
 func _ready() -> void:
 	collision_layer = 1
 	battery = 0.0 if randf() < 0.3 else randf_range(8.0, 26.0)
+	runs = randf() > 0.2
 	_build()
 	_stock()
 	# the body, cabin and glass that never move: a handful of meshes instead of ~40 (doors and lid merge
@@ -195,7 +197,8 @@ func _stock() -> void:
 
 
 func _door_opened(driver: bool) -> void:
-	if driver and _first_open and battery > 0.0 and randf() < 0.14:
+	if driver and _first_open and runs and randf() < 0.14 and not hotwired:
+		hotwired = true
 		Drive.attach(self, randf_range(0.1, 0.45))
 		var b = get_tree().current_scene.get("banter")
 		if b:
@@ -206,7 +209,7 @@ func _door_opened(driver: bool) -> void:
 	if not driver:
 		doors[3].enabled = true          # the glovebox is in reach now
 	if driver and _driver == null:
-		_hot_u.enabled = Game.recruited.has("mina") and not hotwired
+		_hot_offer()
 	if _driver:
 		_lunge(driver)
 	_first_touch()
@@ -287,7 +290,7 @@ func _lunge(driver_side: bool) -> void:
 		z.global_position = at
 		z.set_ai("chase")
 		Sfx.play("groan%d" % (randi() % 3), at, 2.0)
-	_hot_u.enabled = Game.recruited.has("mina") and not hotwired
+	_hot_offer()
 	Game.stat("drivers", 1)
 
 
@@ -299,17 +302,47 @@ func _crew(id: String) -> Node:
 	return null
 
 
+func _hot_offer() -> void:
+	_hot_u.text = "E  Mina, hotwire it" if _crew("mina") else "E  Hotwire it (takes a few seconds, it's loud)"
+	_hot_u.enabled = not hotwired
+
+
 func _hotwire() -> void:
-	var mina := _crew("mina")
-	if mina == null or hotwired:
+	if hotwired:
 		return
+	var mina := _crew("mina")
 	_hot_u.enabled = false
 	var b = get_tree().current_scene.get("banter")
-	mina.do_task(to_global(Vector3(-1.3, 0, -0.3)), 4.0, func():
-		if battery <= 0.5:
+	if mina:
+		mina.do_task(to_global(Vector3(-1.3, 0, -0.3)), 4.0, func(): _engine_on(b, "Mina"))
+		return
+	# no Mina: Elijah does it himself, slower, sparks and swearing, and zombies hear it
+	Game.toast.emit("Hotwiring... stay by the door")
+	Sfx.play("dryfire", global_position, 0.0)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.global_position.distance_to(global_position) < 22.0 and e.has_method("hear"):
+			e.hear(global_position, 0.6)
+	var tw := create_tween()
+	for i in 3:
+		tw.tween_interval(1.2)
+		tw.tween_callback(func(): Sfx.play("dryfire", global_position, -2.0))
+	tw.tween_callback(func():
+		var pl: Node3D = get_tree().get_first_node_in_group("player")
+		if pl == null or pl.global_position.distance_to(global_position) > 5.0:
+			Game.toast.emit("You walked off. Hotwire it again.")
+			_hot_u.enabled = true
+			return
+		_engine_on(b, "Elijah"))
+
+
+func _engine_on(b, who: String) -> void:
+		if not runs:
 			Sfx.play("dryfire", global_position, 0.0)
 			if b:
-				b.say("Mina", ["Battery's dead. Nothing to hotwire.", "...Nope. Dead. Somebody left the lights on."][randi() % 2])
+				if who == "Mina":
+					b.say("Mina", ["Engine's dead. Nothing to hotwire.", "...Nope. Dead. Try another one."][randi() % 2])
+				else:
+					b.say("Elijah", ["Nothing. This one's dead. Next car.", "Bro it won't even click. Dead."][randi() % 2])
 			return
 		hotwired = true
 		Sfx.play("engine_start", global_position, 2.0)
@@ -320,7 +353,7 @@ func _hotwire() -> void:
 		MusicDirector.octave_speaker(self, Vector3(0, 1, -0.6), -8.0)     # the station still plays Octave on loop
 		Game.stat("hotwired", 1)
 		if b:
-			b.say("Mina", "And... she LIVES. Don't ask where I learned that.")
+			b.say(who, "And... she LIVES. Don't ask where I learned that." if who == "Mina" else "Come on come on come on... YES!")
 			if not _mom_heard:
 				_mom_heard = true
 				b.say(MOM_LINE[0], MOM_LINE[1])
@@ -329,8 +362,11 @@ func _hotwire() -> void:
 			else:
 				var l: Array = RADIO[randi() % RADIO.size()]
 				b.say(l[0], l[1])
-			b.say("Mina", "Roads are a mess, but you can squeeze through. Hop in. Don't scratch it.")
-		Drive.attach(self, randf_range(0.18, 0.6)))
+			if who == "Mina":
+				b.say("Mina", "Roads are a mess, but you can squeeze through. Hop in. Don't scratch it.")
+			else:
+				b.say("Elijah", "YO. It started! Okay okay okay. Get in!")
+		Drive.attach(self, randf_range(0.25, 0.6))
 
 
 func _process(delta: float) -> void:

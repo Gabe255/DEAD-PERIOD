@@ -201,13 +201,73 @@ func _my_rids() -> Array[RID]:
 	return out
 
 
+## The terrain itself is on the world layer too: hills are handled by following height_at, not by crashing into them.
+static var _ground: Array[RID] = []
+func _ground_rids() -> Array[RID]:
+	if _ground.is_empty() or not _ground_ok():
+		_ground.clear()
+		for n in get_tree().current_scene.find_children("*", "CollisionShape3D", true, false):
+			if (n as CollisionShape3D).shape is HeightMapShape3D and n.get_parent() is CollisionObject3D:
+				_ground.append((n.get_parent() as CollisionObject3D).get_rid())
+		_ground_scene = get_tree().current_scene.get_instance_id()
+	return _ground
+
+
+func _ground_ok() -> bool:
+	return get_tree().current_scene != null and _ground_scene == get_tree().current_scene.get_instance_id()
+
+
+static var _ground_scene := 0
+
+
 func _blocked(pos: Vector3, yaw: float) -> bool:
+	var q := _query(pos, yaw)
+	var hits := get_world_3d().direct_space_state.intersect_shape(q, 8)
+	return not _keys(hits).is_empty()
+
+
+func _query(pos: Vector3, yaw: float) -> PhysicsShapeQueryParameters3D:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _shape
-	q.transform = Transform3D(Basis(Vector3.UP, yaw), pos + Vector3(0, 0.6 + size.y * 0.5, 0))
+	var pitch := 0.0
+	var w := get_tree().current_scene
+	if w and w.has_method("height_at"):
+		var f: Vector3 = pos + _dir(yaw) * 1.8
+		var b: Vector3 = pos - _dir(yaw) * 1.8
+		pitch = atan2(w.height_at(f.x, f.z) - w.height_at(b.x, b.z), 3.6)
+	q.transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), pos + Vector3(0, 0.6 + size.y * 0.5, 0))
 	q.collision_mask = 1
-	q.exclude = _my_rids()
-	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	var ex := _my_rids()
+	ex.append_array(_ground_rids())
+	q.exclude = ex
+	return q
+
+
+## Shapes the car touches here, minus anything it was already touching where it stands now
+## (a wreck parked against a tree can still back out instead of being stuck forever).
+var _already: Dictionary = {}
+func _keys(hits: Array) -> Array:
+	var out := []
+	for h in hits:
+		var k := "%d:%d" % [h["rid"].get_id(), h["shape"]]
+		if not _already.has(k):
+			out.append(k)
+	return out
+
+
+func _touching_now(pos: Vector3, yaw: float) -> void:
+	_already.clear()
+	var hits := _raw_hits(pos, yaw)
+	for h in hits:
+		_already["%d:%d" % [h["rid"].get_id(), h["shape"]]] = true
+
+
+func _raw_hits(pos: Vector3, yaw: float) -> Array:
+	var saved := _already
+	_already = {}
+	var q := _query(pos, yaw)
+	_already = saved
+	return get_world_3d().direct_space_state.intersect_shape(q, 8)
 
 
 func _physics_process(delta: float) -> void:
@@ -248,6 +308,7 @@ func _physics_process(delta: float) -> void:
 	var grip := clampf(absf(speed) / 6.0, 0.0, 1.0) * (1.0 - clampf((absf(speed) - 14.0) / 20.0, 0.0, 0.35))
 	var new_yaw := _yaw + steer * TURN * grip * signf(speed) * delta
 	var move := _dir(new_yaw) * speed * delta
+	_touching_now(vehicle.global_position, _yaw)
 	var pos := vehicle.global_position + move
 	if w and w.has_method("height_at"):
 		pos.y = w.height_at(pos.x, pos.z)
